@@ -33,9 +33,9 @@
           <thead><tr><th scope="col">Severity</th><th scope="col">When</th><th scope="col">Domain</th><th scope="col">Event</th><th scope="col">Subject</th></tr></thead>
           <tbody>
           <% events.forEach(function (e) { %>
-            <tr>
+            <tr<%- e.isNew ? " data-new" : "" %>>
               <td><span class="tw-sev" data-sev="<%= e.severity %>"><%= sevLabel(e.severity) %></span></td>
-              <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.at) %></td>
+              <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.at) %><% if (e.isNew) { %> <span class="tw-chip tw-chip-new">NEW</span><% } %></td>
               <td class="span"><a class="domain-name" href="/domains/<%= e.domainId %>"><%= e.domainName %></a></td>
               <td class="span"><%= eventLabel(e.kind) %></td>
               <td class="span"><%- include("partials/event-subject", { e: e }) %></td>

@@ -96,3 +96,28 @@ test("delete removes the domain's mentions too", async (t) => {
   await post(`/domains/${d._id}/delete`, {});
   assert.equal(await Mention.countDocuments({ domainId: d._id }), 0);
 });
+
+test("dashboard marks events newer than the previous visit, and only those", async (t) => {
+  const { fetchWithCookies, User, Domain, Event } = await signedIn(t);
+  const user = await User.findOne({ email: "d@example.com" });
+  const domain = await Domain.create({ userId: user._id, name: "acme-corp.com" });
+  const now = Date.now();
+  const ev = (kind, ago) => ({
+    userId: user._id,
+    domainId: domain._id,
+    kind,
+    severity: "medium",
+    at: new Date(now - ago),
+    payload: { lookalike: "acme-c0rp.com" },
+  });
+  await Event.create(ev("cert_issued", 60_000), ev("dns_live", 2 * 3600_000));
+  await User.updateOne(
+    { _id: user._id },
+    { prevVisitAt: new Date(now - 3600_000), lastSeenAt: new Date(now - 5 * 60_000) }
+  );
+  const html = await (await fetchWithCookies("/")).text();
+  const rows = html.split("<tr").slice(1);
+  const row = (label) => rows.find((r) => r.includes(label)) || "";
+  assert.match(row("TLS certificate issued"), /data-new/);
+  assert.doesNotMatch(row("Now resolves in DNS"), /data-new/);
+});

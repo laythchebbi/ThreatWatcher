@@ -1,4 +1,5 @@
 const { getIronSession } = require("iron-session");
+const { touchVisit } = require("../lib/visit");
 const { env, isProd } = require("../config");
 const logger = require("../logger");
 const User = require("../models/user");
@@ -40,6 +41,14 @@ async function readSession(req, res, next) {
       return next();
     }
     req.user = user;
+    const visit = touchVisit(user, new Date());
+    if (visit) {
+      // This render already compares against the visit that just ended.
+      if (visit.prevVisitAt) user.prevVisitAt = visit.prevVisitAt;
+      User.updateOne({ _id: user._id }, visit).catch((err) =>
+        logger.warn({ err: { message: err.message } }, "visit update failed")
+      );
+    }
     if (!session.issuedAt || Date.now() - session.issuedAt > ONE_DAY_MS) {
       session.issuedAt = Date.now();
       await session.save();

@@ -1104,7 +1104,29 @@ details.tw-panel[open] > summary::after {
   }
 }
 
+/* New since the previous visit: one cyan wash on load, then still. Never loops. */
+@keyframes tw-arrive {
+  from {
+    background-color: rgba(79, 195, 232, 0.2);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+[data-new] {
+  animation: tw-arrive 600ms var(--tw-ease) 1;
+}
+.tw-chip-new {
+  background: var(--tw-accent-soft);
+  color: var(--tw-accent);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [data-new] {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

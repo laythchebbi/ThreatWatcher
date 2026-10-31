@@ -17,6 +17,9 @@ const userSchema = new Schema(
     timezone: { type: String, default: "UTC" },
     // Last case number handed out to this user's domains (see services/targets.js).
     targetSeq: { type: Number, default: 0 },
+    // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
+    lastSeenAt: { type: Date },
+    prevVisitAt: { type: Date },
   },
   { timestamps: true, collection: "users" }
 );

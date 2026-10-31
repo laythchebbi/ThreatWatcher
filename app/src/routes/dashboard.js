@@ -45,7 +45,11 @@ router.get("/", requireAuth, async (req, res, next) => {
         openMentions,
         recentEvents,
       },
-      events: events.map((e) => ({ ...e, domainName: domainNames.get(String(e.domainId)) })),
+      events: events.map((e) => ({
+        ...e,
+        domainName: domainNames.get(String(e.domainId)),
+        isNew: Boolean(req.user.prevVisitAt && e.at > req.user.prevVisitAt),
+      })),
     });
   } catch (err) {
     next(err);
