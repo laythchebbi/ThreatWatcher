@@ -100,7 +100,30 @@ async function changePassword(user, { current, next }) {
   return { result: "ok", sessionVersion: updated.sessionVersion };
 }
 
+/**
+ * Collections whose rows belong to one user (each has userId). Later tasks add theirs here.
+ * @returns {any[]} mongoose models (a union of model types is not callable under checkJs)
+ */
+function ownedModels() {
+  const m = require("../models");
+  return [m.Domain, m.Sighting, m.Event, m.Mention];
+}
+
+/**
+ * Delete the account and every row it owns, after the typed email and password match.
+ * @returns {Promise<"deleted"|"mismatch"|"bad_password">}
+ */
+async function deleteAccount(user, { typedEmail, password }) {
+  if (normaliseEmail(typedEmail) !== user.email) return "mismatch";
+  if (!(await verifyPassword(password, user.passwordHash))) return "bad_password";
+  for (const Model of ownedModels()) await Model.deleteMany({ userId: user._id });
+  await User.deleteOne({ _id: user._id });
+  await mailer.send({ to: user.email, ...templates.accountDeleted() });
+  return "deleted";
+}
+
 module.exports = {
+  deleteAccount,
   TIMEZONES,
   TIMEZONE_SET,
   utcOffset,

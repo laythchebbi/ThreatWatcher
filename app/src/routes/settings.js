@@ -137,4 +137,31 @@ router.post("/sign-in/password", perUser("password", 10), async (req, res, next)
   }
 });
 
+const deleteBody = z.object({
+  typedEmail: z.string().max(254),
+  password: z.string().max(128),
+});
+
+router.get("/account", (req, res) => res.render("settings/account", view(req, "account")));
+
+router.post("/account/delete", perUser("delete", 5), async (req, res, next) => {
+  const parsed = deleteBody.safeParse(req.body);
+  const r = parsed.success
+    ? await account.deleteAccount(req.user, parsed.data).catch(next)
+    : "mismatch";
+  if (r === undefined) return undefined; // next(err) already called
+  if (r !== "deleted") {
+    return res.status(400).render("settings/account", {
+      ...view(req, "account"),
+      error:
+        r === "bad_password"
+          ? "Your password is wrong."
+          : "Type your sign-in email exactly to confirm.",
+    });
+  }
+  const session = await getSession(req, res);
+  session.destroy();
+  return res.redirect("/login?deleted=1");
+});
+
 module.exports = router;

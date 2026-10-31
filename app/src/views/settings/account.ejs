@@ -1,0 +1,19 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Your account and the data it holds.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="delete-h">
+  <div class="tw-panel-head"><h2 id="delete-h">Delete account</h2><span class="tw-meta">cannot be undone</span></div>
+  <form method="post" action="/settings/account/delete" class="tw-panel-section tw-form">
+    <p style="margin:0">This deletes your account, every watched domain, its lookalikes, events, leak mentions and alert settings. Alerts stop at once.</p>
+    <label class="tw-field"><span>Type your sign-in email (<span class="tw-mono"><%= user.email %></span>)</span><input class="tw-input tw-mono" name="typedEmail" type="email" autocomplete="off" required></label>
+    <label class="tw-field"><span>Password</span><input class="tw-input" name="password" type="password" autocomplete="current-password" required></label>
+    <div><button class="tw-btn tw-btn-danger" type="submit">Delete my account</button></div>
+  </form>
+</section>
