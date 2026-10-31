@@ -19,6 +19,10 @@ const userSchema = new Schema(
     name: { type: String, trim: true },
     company: { type: String, trim: true },
     jobTitle: { type: String, trim: true },
+    // Email change waiting for the new address to confirm (24 h).
+    pendingEmail: { type: String, lowercase: true, trim: true },
+    emailChangeTokenHash: { type: String },
+    emailChangeExpiresAt: { type: Date },
     // Last case number handed out to this user's domains (see services/targets.js).
     targetSeq: { type: Number, default: 0 },
     // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
