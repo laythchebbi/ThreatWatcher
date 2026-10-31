@@ -5,8 +5,8 @@ const NAV = [
   { id: "domains", label: "Domains", href: "/domains" },
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
   { section: "Account" },
-  { id: "alerts", label: "Alerts", href: "/alerts", soon: "Soon" },
-  { id: "settings", label: "Settings", href: "/settings", soon: "Soon" },
+  { id: "connectors", label: "Connectors", href: "/settings/connectors" },
+  { id: "settings", label: "Settings", href: "/settings/profile" },
 ];
 
 module.exports = { NAV };

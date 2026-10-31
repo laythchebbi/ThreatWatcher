@@ -117,8 +117,7 @@ body {
 }
 /* The map grid sits on the page only; panels are opaque, so text never meets it. */
 body {
-  background-image:
-    linear-gradient(var(--tw-grid) 1px, transparent 1px),
+  background-image: linear-gradient(var(--tw-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--tw-grid) 1px, transparent 1px);
   background-size: 24px 24px;
   background-attachment: fixed;
@@ -608,6 +607,32 @@ h1.tw-mono {
 }
 .tw-scan-bar input::placeholder {
   color: var(--tw-fg-3);
+}
+
+/* === Settings: sub-nav and stacked forms === */
+.tw-subnav {
+  display: flex;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  box-shadow: inset 0 -1px var(--tw-line);
+}
+.tw-subnav .tw-tab[aria-current="page"] {
+  color: var(--tw-fg-0);
+  border-bottom-color: var(--tw-accent);
+}
+.tw-form {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+}
+.tw-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--tw-fg-1);
+}
+.tw-field .tw-help {
+  margin: 0;
 }
 
 /* === Panels === */

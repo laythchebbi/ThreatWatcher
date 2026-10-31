@@ -15,6 +15,10 @@ const userSchema = new Schema(
     resetTokenHash: { type: String },
     resetTokenExpiresAt: { type: Date },
     timezone: { type: String, default: "UTC" },
+    // Profile (Settings → Profile); each optional, at most 80 characters.
+    name: { type: String, trim: true },
+    company: { type: String, trim: true },
+    jobTitle: { type: String, trim: true },
     // Last case number handed out to this user's domains (see services/targets.js).
     targetSeq: { type: Number, default: 0 },
     // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
