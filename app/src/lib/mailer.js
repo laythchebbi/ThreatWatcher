@@ -1,28 +1,43 @@
-const { env, isProd } = require("../config");
+const nodemailer = require("nodemailer");
+const { env, isProd, isTest } = require("../config");
 const logger = require("../logger");
 
-/** Sent mail in dev/test lands here so tests can read tokens. */
+/** Every message, kept in dev and test so a developer or a test can read links. */
 const outbox = [];
 
-if (env.SMTP_URL) {
-  logger.warn("SMTP_URL is set but the SMTP transport arrives in Plan 3; mail is logged, not sent");
+/** @type {{ sendMail: (m: object) => Promise<unknown> } | null} */
+let transport = null;
+
+function getTransport() {
+  if (!transport && env.SMTP_URL) transport = nodemailer.createTransport(env.SMTP_URL);
+  return transport;
 }
 
 /**
- * Send a plain-text email. Until Plan 3 wires nodemailer, every message is
- * kept in `outbox` and logged. Outside production the full text is logged at
- * info, so a developer can copy the verification or reset link from the log.
- * @param {{ to: string, subject: string, text: string }} msg
+ * Send one email. With SMTP_URL it goes through nodemailer from MAIL_FROM; without it the
+ * message is only logged. Production logs never carry the body (it holds tokens and links).
+ * @param {{ to: string, subject: string, text: string, html?: string, headers?: Record<string, string> }} msg
  */
 async function send(msg) {
-  outbox.push(msg);
-  if (isProd)
-    logger.info({ to: msg.to, subject: msg.subject }, "mail (not sent: no transport yet)");
-  else logger.info({ to: msg.to, subject: msg.subject, text: msg.text }, "mail (dev: not sent)");
+  if (!isProd) outbox.push(msg);
+  const t = getTransport();
+  if (t) {
+    await t.sendMail({ from: env.MAIL_FROM, ...msg });
+    logger.info({ to: msg.to, subject: msg.subject }, "mail sent");
+    return;
+  }
+  if (isProd) logger.info({ to: msg.to, subject: msg.subject }, "mail (not sent: SMTP_URL unset)");
+  else if (!isTest)
+    logger.info({ to: msg.to, subject: msg.subject, text: msg.text }, "mail (dev: not sent)");
+}
+
+/** Tests only: replace the SMTP transport. */
+function setTransport(t) {
+  transport = t;
 }
 
 function _reset() {
   outbox.length = 0;
 }
 
-module.exports = { send, outbox, _reset };
+module.exports = { send, setTransport, outbox, _reset };

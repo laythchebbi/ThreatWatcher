@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { env } = require("../config");
 const User = require("../models/user");
 const mailer = require("../lib/mailer");
+const templates = require("../lib/mail-templates");
 const { hashPassword, verifyPassword, DUMMY_HASH } = require("./password");
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -32,8 +33,7 @@ async function signup({ email, password }) {
   if (existing) {
     await mailer.send({
       to: existing.email,
-      subject: "Someone tried to sign up with your Threat Watcher email",
-      text: `This address already has an account. If that was you, sign in at ${env.BASE_URL}/login or reset your password at ${env.BASE_URL}/forgot. Otherwise you can ignore this.`,
+      ...templates.accountExists({ baseUrl: env.BASE_URL }),
     });
     return null;
   }
@@ -59,8 +59,7 @@ async function startVerify(user) {
   await user.save();
   await mailer.send({
     to: user.email,
-    subject: "Verify your Threat Watcher email",
-    text: `Confirm this address to start watching domains:\n${env.BASE_URL}/verify/${token}\n\nThe link works for one hour.`,
+    ...templates.verifyEmail({ link: `${env.BASE_URL}/verify/${token}` }),
   });
 }
 
@@ -87,8 +86,7 @@ async function startReset(email) {
   await user.save();
   await mailer.send({
     to: user.email,
-    subject: "Reset your Threat Watcher password",
-    text: `Choose a new password here:\n${env.BASE_URL}/reset/${token}\n\nThe link works once, for one hour. Ignore this if you did not ask for it.`,
+    ...templates.resetPassword({ link: `${env.BASE_URL}/reset/${token}` }),
   });
 }
 
@@ -109,6 +107,8 @@ async function completeReset({ token, password }) {
 
 module.exports = {
   normaliseEmail,
+  createToken,
+  hashToken,
   signup,
   login,
   startVerify,

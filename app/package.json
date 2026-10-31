@@ -27,6 +27,7 @@
     "helmet": "8.0.0",
     "iron-session": "8.0.4",
     "mongoose": "8.24.4",
+    "nodemailer": "10.1.2",
     "pino": "9.5.0",
     "pino-http": "10.3.0",
     "pino-pretty": "11.3.0",
