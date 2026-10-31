@@ -15,6 +15,8 @@ const userSchema = new Schema(
     resetTokenHash: { type: String },
     resetTokenExpiresAt: { type: Date },
     timezone: { type: String, default: "UTC" },
+    // Last case number handed out to this user's domains (see services/targets.js).
+    targetSeq: { type: Number, default: 0 },
   },
   { timestamps: true, collection: "users" }
 );

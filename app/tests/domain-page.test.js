@@ -138,3 +138,17 @@ test("sightings sort worst first and the page opens on the tab holding the worst
   assert.match(html, /data-tab="new"(?![^>]*hidden)/, "New tab is the open one");
   assert.match(html, /data-tab="watched"[^>]*hidden/);
 });
+
+test("case numbers follow creation order and survive deleting an earlier domain", async (t) => {
+  const { fetchWithCookies, post, Domain, user, domain } = await setup(t);
+  const second = await Domain.create({ userId: user._id, name: "second-brand.com" });
+  const page = async (id) => (await fetchWithCookies(`/domains/${id}`)).text();
+  assert.match(await page(second._id), /TARGET 02/);
+  assert.match(await page(domain._id), /TARGET 01/);
+  assert.equal((await post(`/domains/${domain._id}/delete`, {})).status, 302);
+  assert.match(await page(second._id), /TARGET 02/, "number kept after the first is deleted");
+  const res = await post("/domains", { name: "third-brand.com" });
+  assert.equal(res.status, 302);
+  const third = await Domain.findOne({ name: "third-brand.com" });
+  assert.equal(third.target, 3, "new domains take max + 1, not a reused number");
+});

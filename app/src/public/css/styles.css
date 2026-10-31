@@ -394,6 +394,23 @@ a.tw-nav-item:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tw-clock {
+  font: 500 13px var(--tw-font-mono);
+  letter-spacing: 0.08em;
+  color: var(--tw-accent);
+}
+.tw-case {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--tw-accent);
+}
+/* A domain name as a heading keeps its exact spelling: no uppercase, mono. */
+h1.tw-mono {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--tw-font-mono);
+  font-weight: 500;
+}
 .tw-topbar-spacer {
   flex: 1;
 }

@@ -13,6 +13,7 @@
 %>
 <div class="tw-page-head">
   <div>
+    <p class="tw-case tw-display"><%= domain.target ? caseLabel(domain.target) + " // " : "" %><%= fileNo(domain._id) %></p>
     <h1 class="tw-mono"><%= domain.name %></h1>
     <p class="tw-lede">
       <% if (!domain.lastWatchedAt) { %>

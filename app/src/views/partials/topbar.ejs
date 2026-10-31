@@ -5,4 +5,5 @@
     <% }); %>
   </nav>
   <div class="tw-topbar-spacer"></div>
+  <% var now = new Date(); %><time class="tw-clock" data-zulu datetime="<%= now.toISOString() %>" title="Current time, UTC"><%= zuluNow(now) %></time>
 </header>

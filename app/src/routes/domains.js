@@ -7,6 +7,7 @@ const { termSchema, tooCommon, MAX_TERMS } = require("../schemas/terms");
 const { DarkwebPage, Mention } = require("../models");
 const { Domain, Sighting, Event } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
+const { nextTarget, ensureTargets } = require("../services/targets");
 
 const router = Router();
 router.use(requireAuth);
@@ -25,6 +26,7 @@ const NOTICES = {
 router.get("/", async (req, res, next) => {
   try {
     const userId = req.user._id;
+    await ensureTargets(userId);
     const domains = await Domain.find({ userId }).sort({ name: 1 }).lean();
     const counts = await Sighting.aggregate([
       { $match: { userId, state: "open" } },
@@ -57,7 +59,13 @@ router.post("/", requireVerified, validate(domainBody), async (req, res, next) =
     if (count >= env.MAX_DOMAINS_PER_ACCOUNT) return refuse(req, res, 422, "domain_limit");
     const existing = await Domain.findOne({ userId, name: req.body.name });
     if (existing) return refuse(req, res, 409, "domain_exists");
-    await Domain.create({ userId, name: req.body.name, nextWatchAt: new Date() });
+    await ensureTargets(userId);
+    await Domain.create({
+      userId,
+      name: req.body.name,
+      nextWatchAt: new Date(),
+      target: await nextTarget(userId),
+    });
     return res.redirect("/domains");
   } catch (err) {
     return next(err);
@@ -111,6 +119,10 @@ function tabOf(sighting, changedIds, now) {
 
 router.get("/:id", loadDomain, async (req, res, next) => {
   try {
+    if (req.domain.target == null) {
+      await ensureTargets(req.user._id);
+      req.domain = await Domain.findById(req.domain._id);
+    }
     const domainId = req.domain._id;
     const now = Date.now();
     const [events, sightings, changed, mentions] = await Promise.all([

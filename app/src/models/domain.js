@@ -23,6 +23,8 @@ const domainSchema = new Schema(
       findings: [{ type: String }],
     },
     baselineDoneAt: { type: Date, default: null },
+    // Stable case number ("TARGET 03") from the owner's counter; never reused.
+    target: { type: Number },
   },
   { timestamps: true, collection: "domains" }
 );

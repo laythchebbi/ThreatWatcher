@@ -31,7 +31,19 @@ const sevRank = (s) => LEVELS.indexOf(s);
 
 const byWorst = (a, b) => sevRank(b.severity) - sevRank(a.severity);
 
+/** "TARGET 01": a domain's case number, two digits until it needs three. */
+const caseLabel = (n) => `TARGET ${String(n).padStart(2, "0")}`;
+
+/** "TW-E5E9": a short file number from the last four hex characters of the id. */
+const fileNo = (id) => `TW-${String(id).slice(-4).toUpperCase()}`;
+
+/** "22:14Z": hours and minutes in UTC. */
+const zuluNow = (d = new Date()) => `${d.toISOString().slice(11, 16)}Z`;
+
 module.exports = {
+  caseLabel,
+  fileNo,
+  zuluNow,
   fmtTime,
   fmtDate,
   sevRank,

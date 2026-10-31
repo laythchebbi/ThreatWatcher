@@ -22,7 +22,7 @@
       <tbody>
       <% domains.forEach(function (d) { %>
         <tr>
-          <td><a class="domain-name" href="/domains/<%= d._id %>"><%= d.name %></a></td>
+          <td><a class="domain-name" href="/domains/<%= d._id %>"><%= d.name %></a><span class="tw-sub tw-display"><%= d.target ? caseLabel(d.target) + " · " : "" %><%= fileNo(d._id) %></span></td>
           <td class="tw-num"><%= d.openSightings %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= d.lastWatchedAt ? fmtTime(d.lastWatchedAt) : "not yet" %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(d.nextWatchAt) %></td>
