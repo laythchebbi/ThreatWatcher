@@ -31,3 +31,17 @@ test("Referrer-Policy lets browsers send our origin on form posts", async () => 
     server.close();
   }
 });
+
+test("CSP allows fonts from self only and pages load no Google Fonts", async () => {
+  const server = createApp().listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const res = await fetch(`${base}/login`);
+    const csp = res.headers.get("content-security-policy") || "";
+    assert.match(csp, /font-src 'self'(;|$)/);
+    assert.doesNotMatch(csp, /googleapis|gstatic/);
+    assert.doesNotMatch(await res.text(), /fonts\.googleapis\.com/);
+  } finally {
+    server.close();
+  }
+});

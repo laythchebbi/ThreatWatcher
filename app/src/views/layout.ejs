@@ -5,8 +5,7 @@
 <title><%= title %> · Threat Watcher</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try { document.documentElement.dataset.theme = localStorage.getItem("tw-theme") || "dark"; } catch (e) {}</script>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/styles.css">
+<%- include("partials/head") %>
 <%- typeof style !== "undefined" ? style : "" %>
 </head>
 <body>
