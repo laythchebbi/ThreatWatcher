@@ -281,14 +281,24 @@ h3 {
   display: block;
   flex: none;
 }
-.tw-brand .name {
-  font-weight: 500;
-  font-size: 14px;
+.tw-emblem {
+  display: block;
+  flex: none;
 }
-.tw-brand .sub {
-  font-family: var(--tw-font-mono);
-  font-size: 12px;
-  color: var(--tw-fg-2);
+.tw-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.tw-wordmark .name {
+  font: 700 15px var(--tw-font-display);
+  letter-spacing: 0.12em;
+  color: var(--tw-fg-0);
+}
+.tw-wordmark .sub {
+  font: 500 12px var(--tw-font-mono);
+  letter-spacing: 0.16em;
+  color: var(--tw-accent);
 }
 .tw-nav {
   display: flex;

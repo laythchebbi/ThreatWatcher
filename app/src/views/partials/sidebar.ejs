@@ -1,7 +1,7 @@
 <aside class="tw-sidebar">
-  <a class="tw-brand" href="/">
-    <svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M13 2 3 5v8c0 5.5 4.2 9.5 10 11 5.8-1.5 10-5.5 10-11V5l-10-3Z" fill="var(--tw-accent-soft)" stroke="var(--tw-accent)" stroke-width="1.4"/><circle cx="13" cy="12" r="3" fill="var(--tw-accent)"/></svg>
-    <span><span class="name">Threat Watcher</span><br><span class="sub">early warning</span></span>
+  <a class="tw-brand" href="/" aria-label="Threat Watcher, threat board">
+    <%- include("emblem", { size: 30 }) %>
+    <%- include("wordmark") %>
   </a>
   <nav class="tw-nav" aria-label="Main">
     <% nav.forEach(function (n) { %>

@@ -45,3 +45,19 @@ test("CSP allows fonts from self only and pages load no Google Fonts", async () 
     server.close();
   }
 });
+
+test("pages carry the radar emblem favicon and the wordmark, not the old shield", async () => {
+  const server = createApp().listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const html = await (await fetch(`${base}/login`)).text();
+    assert.match(html, /rel="icon" href="\/static\/img\/emblem\.svg"/);
+    assert.match(html, /THREAT WATCHER/);
+    assert.doesNotMatch(html, /M13 2 3 5v8/, "old shield path is gone");
+    const svg = await fetch(`${base}/static/img/emblem.svg`);
+    assert.equal(svg.status, 200);
+    assert.match(svg.headers.get("content-type") || "", /image\/svg\+xml/);
+  } finally {
+    server.close();
+  }
+});
