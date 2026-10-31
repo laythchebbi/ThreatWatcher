@@ -36,6 +36,18 @@ the SSRF-guarded fetch in `http.js`, and leak sources (`leaks.js`, `hibp.js`). D
 deletes them. `app/README.md` has the run instructions. Tests there use
 `mongodb-memory-server` (first run downloads a MongoDB binary).
 
+**Look (2026-11-01, branch `ops-center`):** the "Ops Center" design, a film-style
+ops room (spec `docs/superpowers/specs/2026-11-01-ops-center-account-sources-design.md`,
+`app/PRODUCT.md`). One dark theme, no light theme. Fonts are vendored WOFF2 in
+`app/src/public/fonts/` (Chakra Petch for headings and labels, JetBrains Mono for data,
+IBM Plex Sans for sentences; see its README to refresh), so the CSP is `font-src 'self'`.
+Two guard tests: `tests/contrast.test.js` parses the hex tokens in `styles.css` and fails
+below WCAG AA (keep tokens hex, not oklch, or the test cannot read them), and
+`tests/agency-words.test.js` keeps agency names and classification markings out of every
+view and asset. Domains carry a stored case number (`Domain.target`, from the per-user
+counter `User.targetSeq`); "new since your last visit" uses `User.prevVisitAt` from
+`lib/visit.js`.
+
 ## Commands (run from repo root)
 
 ```bash
@@ -123,6 +135,9 @@ amber DEMO banner). Live scans still use the real `domain-similarity` engine.
 - **helmet's default `Referrer-Policy: no-referrer` breaks every form.** Browsers then send
   `Origin: null` on same-origin POSTs and `originCheck` answers 403 `bad_origin`. Keep
   `referrerPolicy: same-origin` (tests/app.test.js pins it). Node `fetch` tests never see this.
+- **mongodb-memory-server can race for a port.** A root `npm test` once failed with
+  `Port "58408" already in use` (two test files' in-memory servers picked the same random
+  port); the rerun was green. Rerun before chasing it.
 - **Audit advisories drift.** The 2026-09-05 "0 vulnerabilities" state went to
   1 critical + 6 high by 2026-10-30 with no code change. Re-run `npm audit`
   before claiming the gate is green; the `qs` override must stay inside

@@ -34,6 +34,13 @@ link out of the log. Behind nginx set `TRUST_PROXY=loopback` so the per-IP
 rate limits see real client addresses. Add a domain, press **Scan now** or wait for the
 minute tick, and the first watch cycle (the baseline) fills the domain page.
 
+## Fonts and look
+
+The interface uses fonts served by the app itself from `src/public/fonts/`
+(no font CDN; `src/public/fonts/README.md` says how to refresh them). There is one
+dark theme. `tests/contrast.test.js` fails if a colour token in
+`src/public/css/styles.css` drops below WCAG AA contrast.
+
 ## Test data
 
 ```bash
