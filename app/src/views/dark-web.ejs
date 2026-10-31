@@ -23,7 +23,7 @@
           <span class="tw-meta"><%= fmtDate(m.firstSeenAt) %> · matched <%= (m.matchedTerms || []).join(", ") %></span>
         </span>
         <span class="excerpt"><%= m.excerpt %></span>
-        <span class="tw-meta" style="font-size:11px"><%= m.sourceRef %></span>
+        <span class="tw-meta"><%= m.sourceRef %></span>
       </li>
     <% }); %>
     <% if (mentions.length === 0) { %><li class="tw-empty">No open mentions. New matches appear here after each watch cycle.</li><% } %>
@@ -45,7 +45,7 @@
         <li>
           <span class="line"><strong style="font-weight:500"><%= p.title || p.pageUrl %></strong><span class="tw-meta"><%= fmtDate(p.crawledAt) %></span></span>
           <span class="excerpt"><%= p.excerpt %></span>
-          <span class="tw-meta" style="font-size:11px"><%= p.pageUrl %></span>
+          <span class="tw-meta"><%= p.pageUrl %></span>
         </li>
       <% }); %>
       <% if (results.length === 0) { %><li class="tw-empty">No crawled page matches <span class="tw-mono"><%= q %></span>.</li><% } %>
