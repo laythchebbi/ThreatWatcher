@@ -1,6 +1,6 @@
 <div class="tw-page-head">
   <div>
-    <h1>What changed</h1>
+    <h1>Threat board</h1>
     <p class="tw-lede">
     <% if (stats.domains === 0) { %>
       Nothing is watched yet. <a href="/domains">Add a domain</a> and the first watch runs within a minute.
@@ -23,7 +23,7 @@
 </ul>
 
 <div class="tw-grid-main">
-  <section class="tw-panel" aria-labelledby="events-h">
+  <section class="tw-panel tw-frame" aria-labelledby="events-h">
     <div class="tw-panel-head"><h2 id="events-h">Events</h2><span class="tw-meta">newest first · times in UTC</span></div>
     <div class="tw-panel-body">
       <% if (events.length === 0) { %>

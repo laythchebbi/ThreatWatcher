@@ -32,7 +32,7 @@
 </div>
 
 <div class="tw-grid-main">
-  <section class="tw-panel" aria-label="Lookalike domains">
+  <section class="tw-panel tw-frame" aria-label="Lookalike domains">
     <div class="tw-tabs" role="tablist" aria-label="Lookalikes by status">
       <% tabOrder.forEach(function (k) { %>
         <button class="tw-tab" role="tab" type="button" id="tab-<%= k %>" aria-controls="panel-<%= k %>" aria-selected="<%= k === openTab %>" tabindex="<%= k === openTab ? 0 : -1 %>" data-tab-btn="<%= k %>"><%= TAB_NAMES[k] %><span class="count"><%= counts[k] %></span></button>

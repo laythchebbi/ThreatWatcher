@@ -285,6 +285,12 @@ h3 {
   display: block;
   flex: none;
 }
+/* The sidebar is 216 px wide: the wordmark fits on one line at 13 px. */
+.tw-brand .tw-wordmark .name {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
 .tw-wordmark {
   display: flex;
   flex-direction: column;
@@ -1005,7 +1011,6 @@ details.tw-panel[open] > summary::after {
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: var(--tw-bg-0);
 }
 
 /* === Small screens: the sidebar becomes a top bar === */
