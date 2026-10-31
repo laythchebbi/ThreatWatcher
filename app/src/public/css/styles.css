@@ -60,74 +60,45 @@
 }
 
 :root {
-  /* Surfaces: cool slate, dark by default */
-  --tw-bg-0: #0b0e14; /* page */
-  --tw-bg-1: #11151c; /* panels */
-  --tw-bg-2: #161b24; /* raised, sidebar hover */
-  --tw-bg-3: #1c2230; /* inputs, chips */
-  --tw-bg-4: #232a3a; /* strong borders */
-  --tw-line: #1d2330;
-  --tw-line-strong: #2a3142;
+  /* Ops Center: one dark theme. Ratios are WCAG contrast against --tw-bg-1 unless noted;
+     tests/contrast.test.js fails the build if a pair drops below AA. */
+  --tw-bg-0: #05080d; /* page, under the grid */
+  --tw-bg-1: #0a121b; /* panels */
+  --tw-bg-2: #0f1a26; /* raised, hover */
+  --tw-bg-3: #142233; /* inputs, chips, counts */
+  --tw-grid: #0b1621; /* map grid lines on the page only, 1.1:1 on bg-0 */
+  --tw-line: #12293a; /* hairlines inside panels */
+  --tw-line-strong: #4a6e84; /* control borders, 3.2:1 */
 
-  /* Text */
-  --tw-fg-0: #e6e9ef; /* 15:1 */
-  --tw-fg-1: #b4bac6;
-  --tw-fg-2: #8b92a1; /* labels, 5.9:1 */
-  --tw-fg-3: #7d8494; /* placeholders, empty states, 4.9:1 */
+  --tw-fg-0: #e3f2f8; /* 16.4:1 */
+  --tw-fg-1: #b5cfda; /* 11.6:1 */
+  --tw-fg-2: #8aa8b6; /* labels, 7.5:1 */
+  --tw-fg-3: #7592a0; /* placeholders, empty states, 5.7:1 */
 
-  /* Accent: cobalt, for actions, links, selection only */
-  --tw-accent: oklch(0.72 0.13 240); /* 7.5:1 */
-  --tw-accent-hover: oklch(0.78 0.12 240);
-  --tw-accent-fg: #0b0e14;
-  --tw-accent-soft: oklch(0.72 0.13 240 / 0.14);
+  /* Accent: cyan, for actions, links, focus and the active state only */
+  --tw-accent: #4fc3e8; /* 9.2:1, 9.8:1 on bg-0 */
+  --tw-accent-hover: #7fd5f0;
+  --tw-accent-fg: #04121a; /* on accent, 9.3:1 */
+  --tw-accent-soft: rgba(79, 195, 232, 0.14);
 
-  /* Severity and state. Always paired with a word, never color alone. */
-  --tw-critical: oklch(0.7 0.17 25); /* 6.4:1 */
-  --tw-critical-soft: oklch(0.7 0.17 25 / 0.14);
-  --tw-warn: oklch(0.8 0.14 75); /* high, 9.6:1 */
-  --tw-warn-soft: oklch(0.8 0.14 75 / 0.14);
-  --tw-info: oklch(0.76 0.09 220); /* medium, 8.8:1 */
-  --tw-info-soft: oklch(0.76 0.09 220 / 0.14);
-  --tw-safe: oklch(0.76 0.13 155);
+  /* Severity and state. Always paired with a word and a shape, never colour alone. */
+  --tw-critical: #ff6b5f; /* 6.7:1 */
+  --tw-critical-soft: rgba(255, 107, 95, 0.14);
+  --tw-warn: #ffb000; /* high, 10.3:1 */
+  --tw-warn-soft: rgba(255, 176, 0, 0.13);
+  --tw-info: #8fb8c8; /* medium, 8.8:1 */
+  --tw-info-soft: rgba(143, 184, 200, 0.13);
+  --tw-safe: #4fd18b; /* 9.7:1 */
 
+  --tw-font-display: "Chakra Petch", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --tw-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --tw-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --tw-radius: 6px;
-  --tw-radius-lg: 8px;
+  --tw-radius: 3px;
+  --tw-radius-lg: 4px;
   --tw-ease: cubic-bezier(0.25, 1, 0.5, 1); /* ease-out-quart */
 
   color-scheme: dark;
-}
-
-[data-theme="light"] {
-  --tw-bg-0: #f7f8fa;
-  --tw-bg-1: #ffffff;
-  --tw-bg-2: #f1f3f7;
-  --tw-bg-3: #e8ecf2;
-  --tw-bg-4: #d8dde6;
-  --tw-line: #e3e7ee;
-  --tw-line-strong: #cdd3de;
-
-  --tw-fg-0: #14181f;
-  --tw-fg-1: #3a414e;
-  --tw-fg-2: #59606d; /* 6.3:1 */
-  --tw-fg-3: #6b7280; /* 4.8:1 */
-
-  --tw-accent: oklch(0.5 0.14 240); /* 5.8:1 */
-  --tw-accent-hover: oklch(0.44 0.14 240);
-  --tw-accent-fg: #ffffff;
-  --tw-accent-soft: oklch(0.5 0.14 240 / 0.1);
-
-  --tw-critical: oklch(0.52 0.19 25); /* 6.1:1 */
-  --tw-critical-soft: oklch(0.52 0.19 25 / 0.08);
-  --tw-warn: oklch(0.52 0.12 70); /* 5.7:1 */
-  --tw-warn-soft: oklch(0.52 0.12 70 / 0.1);
-  --tw-info: oklch(0.52 0.1 220); /* 5.3:1 */
-  --tw-info-soft: oklch(0.52 0.1 220 / 0.08);
-  --tw-safe: oklch(0.52 0.13 155);
-
-  color-scheme: light;
 }
 
 * {
@@ -141,8 +112,16 @@ body {
   color: var(--tw-fg-0);
   font-family: var(--tw-font-sans);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+/* The map grid sits on the page only; panels are opaque, so text never meets it. */
+body {
+  background-image:
+    linear-gradient(var(--tw-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tw-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
 }
 
 ::selection {
@@ -192,17 +171,60 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--tw-font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--tw-fg-0);
   text-wrap: balance;
 }
 h1 {
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 h2 {
   font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+h3 {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Short techno labels: case numbers, section labels. Never for sentences. */
+.tw-display {
+  font-family: var(--tw-font-display);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Corner brackets: marks the one main panel of a page. No glow. */
+.tw-frame {
+  position: relative;
+}
+.tw-frame::before,
+.tw-frame::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--tw-accent);
+  pointer-events: none;
+}
+.tw-frame::before {
+  top: -2px;
+  left: -2px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.tw-frame::after {
+  right: -2px;
+  bottom: -2px;
+  border-left: 0;
+  border-top: 0;
 }
 .tw-mono {
   font-family: var(--tw-font-mono);
@@ -265,7 +287,7 @@ h2 {
 }
 .tw-brand .sub {
   font-family: var(--tw-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--tw-fg-2);
 }
 .tw-nav {
@@ -286,7 +308,9 @@ h2 {
   padding: 7px 10px;
   border-radius: var(--tw-radius);
   color: var(--tw-fg-1);
-  font-size: 13px;
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   transition:
     background 120ms var(--tw-ease),
     color 120ms var(--tw-ease);
@@ -306,7 +330,7 @@ a.tw-nav-item:hover {
 }
 .tw-nav-badge {
   font-family: var(--tw-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--tw-fg-3);
 }
 .tw-sidebar-foot {
@@ -402,7 +426,9 @@ a.tw-nav-item:hover {
   height: 32px;
   padding: 0 12px;
   border-radius: var(--tw-radius);
-  font: 500 13px var(--tw-font-sans);
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   border: 1px solid var(--tw-line-strong);
   background: var(--tw-bg-2);
   color: var(--tw-fg-0);
@@ -570,7 +596,7 @@ a.tw-nav-item:hover {
   border-bottom: 1px solid var(--tw-line);
 }
 .tw-panel-head .tw-meta {
-  font-size: 11px;
+  font-size: 12px;
 }
 .tw-panel-section {
   padding: 14px 16px;
@@ -603,8 +629,11 @@ a.tw-nav-item:hover {
   padding-right: 16px;
 }
 .tw-table thead th {
+  font-family: var(--tw-font-display);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--tw-fg-2);
   border-bottom: 1px solid var(--tw-line);
   white-space: nowrap;
@@ -641,34 +670,51 @@ a.tw-nav-item:hover {
 .tw-sev {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font: 500 12px var(--tw-font-mono);
+  gap: 7px;
+  font: 600 12px var(--tw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
+/* One shape per level, so severity reads without colour: diamond, triangle, circle, ring. */
 .tw-sev::before {
   content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
+  width: 9px;
+  height: 9px;
   background: currentColor;
   flex: none;
 }
 .tw-sev[data-sev="critical"] {
   color: var(--tw-critical);
-  font-weight: 600;
+  font-weight: 700;
+}
+.tw-sev[data-sev="critical"]::before {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .tw-sev[data-sev="high"] {
   color: var(--tw-warn);
 }
+.tw-sev[data-sev="high"]::before {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
 .tw-sev[data-sev="medium"] {
   color: var(--tw-info);
 }
+.tw-sev[data-sev="medium"]::before {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
 .tw-sev[data-sev="low"] {
   color: var(--tw-fg-2);
+  font-weight: 500;
 }
 .tw-sev[data-sev="low"]::before {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
   background: transparent;
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 /* Evidence: the observed facts of one lookalike, in a fixed order. */
@@ -702,7 +748,7 @@ a.tw-nav-item:hover {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 4px;
-  font: 11px var(--tw-font-mono);
+  font: 12px var(--tw-font-mono);
   background: var(--tw-bg-3);
   color: var(--tw-fg-1);
   white-space: nowrap;
@@ -741,7 +787,9 @@ a.tw-nav-item:hover {
   border: 0;
   border-bottom: 2px solid transparent;
   color: var(--tw-fg-2);
-  font: 13px var(--tw-font-sans);
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
   transition: color 120ms var(--tw-ease);
@@ -754,7 +802,7 @@ a.tw-nav-item:hover {
   border-bottom-color: var(--tw-accent);
 }
 .tw-tab .count {
-  font: 11px var(--tw-font-mono);
+  font: 12px var(--tw-font-mono);
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--tw-bg-3);
