@@ -144,8 +144,39 @@ async function call(post, url, body, opts = {}) {
   return { ok: false, error };
 }
 
+/**
+ * Sends each ticket with `one(ticket)`, in order. A 401 or 403 stops the batch, since every
+ * later call would fail the same way. `ok` is true only when every ticket went through.
+ * @param {Array<{ key: string }>} tickets
+ * @param {(t: any) => Promise<{ ok: boolean, action?: string, ref?: string, error?: string }>} one
+ */
+async function sendEach(tickets, one) {
+  const results = [];
+  for (const t of tickets) {
+    const r = await one(t);
+    results.push({ key: t.key, ...r });
+    if (r.error === "auth_failed") return { ok: false, results, error: "auth_failed" };
+  }
+  const failed = results.find((r) => !r.ok);
+  return failed ? { ok: false, results, error: failed.error } : { ok: true, results };
+}
+
+/** @typedef {{ ok: true, value: any } | { ok: false, message: string }} Validation */
+
+/**
+ * Turns a zod result into the shape the connectors page uses.
+ * @returns {Validation}
+ */
+function fromZod(parsed) {
+  if (parsed.success) return { ok: true, value: parsed.data };
+  const issue = parsed.error.issues[0];
+  return { ok: false, message: String(issue?.message || "Check the connector settings.") };
+}
+
 module.exports = {
   RANK,
+  sendEach,
+  fromZod,
   keyFor,
   groupByKey,
   stripOnion,
