@@ -1,0 +1,43 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Supplier domains</h1>
+    <p class="tw-lede">Key suppliers' domains, watched for lookalikes the same way as your own. A lookalike of a supplier is how fake invoices and "our bank details changed" emails arrive, so these alerts go to your finance contact, not to your own alerts.</p>
+  </div>
+  <span class="tw-meta"><%= suppliers.length %> of <%= limit %> suppliers</span>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (contact) { %>
+  <p class="tw-meta" style="margin:0 0 12px">Alerts go to <span class="tw-mono"><%= contact.email %></span><%= contact.name ? " (" + contact.name + ")" : "" %> · <a href="/settings/finance">change</a></p>
+<% } else { %>
+  <div class="tw-banner tw-banner-critical" role="status">Supplier alerts are held until you set a finance contact. <a href="/settings/finance">Set one in Settings</a>.</div>
+<% } %>
+
+<form class="tw-scan-bar" method="post" action="/suppliers" style="flex-wrap:wrap">
+  <label for="add-supplier" class="tw-sr-only">Supplier domain to watch</label>
+  <input id="add-supplier" name="name" style="flex:2 1 16rem" placeholder="Supplier domain, e.g. northwind-paper.com" autocomplete="off" spellcheck="false" required pattern="^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\.?$" title="A domain name such as northwind-paper.com" <%= verified ? "" : "disabled" %>>
+  <label for="add-supplier-name" class="tw-sr-only">Supplier name (optional)</label>
+  <input id="add-supplier-name" name="supplierName" style="flex:1 1 9rem" placeholder="Name (optional)" maxlength="80" autocomplete="off" <%= verified ? "" : "disabled" %>>
+  <button class="tw-btn tw-btn-primary" type="submit" <%= verified ? "" : "disabled" %>>Watch</button>
+</form>
+<% if (!verified) { %><p class="tw-help" style="margin:0 0 16px">Verify your email first. The link is in your inbox.</p><% } %>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-label="Watched supplier domains">
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Supplier</th><th scope="col">Open sightings</th><th scope="col" class="tw-hide-sm">Last watched (UTC)</th><th scope="col">Next watch (UTC)</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% suppliers.forEach(function (d) { %>
+        <tr>
+          <td><a class="domain-name" href="/domains/<%= d._id %>"><%= d.name %></a><span class="tw-sub tw-display"><%= d.supplierName ? d.supplierName + " · " : "" %><%= fileNo(d._id) %></span></td>
+          <td class="tw-num"><%= d.openSightings %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= d.lastWatchedAt ? fmtTime(d.lastWatchedAt) : "not yet" %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(d.nextWatchAt) %></td>
+          <td class="end"><form method="post" action="/domains/<%= d._id %>/delete" style="margin:0" onsubmit="return confirm('Stop watching <%= d.name %> and delete its history?')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit" aria-label="Remove <%= d.name %>">Remove</button></form></td>
+        </tr>
+      <% }); %>
+      <% if (suppliers.length === 0) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty">No suppliers yet. Add the domains your company pays invoices to, starting with the largest.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -30,7 +30,9 @@ router.get("/", async (req, res, next) => {
   try {
     const userId = req.user._id;
     await ensureTargets(userId);
-    const domains = await Domain.find({ userId }).sort({ name: 1 }).lean();
+    const domains = await Domain.find({ userId, kind: { $ne: "supplier" } })
+      .sort({ name: 1 })
+      .lean();
     const counts = await Sighting.aggregate([
       { $match: { userId, state: "open" } },
       { $group: { _id: "$domainId", n: { $sum: 1 } } },
@@ -58,7 +60,7 @@ router.get("/", async (req, res, next) => {
 router.post("/", requireVerified, validate(domainBody), async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const count = await Domain.countDocuments({ userId });
+    const count = await Domain.countDocuments({ userId, kind: { $ne: "supplier" } });
     if (count >= env.MAX_DOMAINS_PER_ACCOUNT) return refuse(req, res, 422, "domain_limit");
     const existing = await Domain.findOne({ userId, name: req.body.name });
     if (existing) return refuse(req, res, 409, "domain_exists");
@@ -102,7 +104,7 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
       Mention.deleteMany({ domainId }),
       Domain.deleteOne({ _id: domainId }),
     ]);
-    return res.redirect("/domains");
+    return res.redirect(req.domain.kind === "supplier" ? "/suppliers" : "/domains");
   } catch (err) {
     return next(err);
   }
@@ -122,7 +124,8 @@ function tabOf(sighting, changedIds, now) {
 
 router.get("/:id", loadDomain, async (req, res, next) => {
   try {
-    if (req.domain.target == null) {
+    const isSupplier = req.domain.kind === "supplier";
+    if (req.domain.target == null && !isSupplier) {
       await ensureTargets(req.user._id);
       req.domain = await Domain.findById(req.domain._id);
     }
@@ -165,9 +168,10 @@ router.get("/:id", loadDomain, async (req, res, next) => {
     ).tab;
     res.render("domain", {
       title: req.domain.name,
-      active: "domains",
-      crumbs: ["Watch", "Domains", req.domain.name],
+      active: isSupplier ? "suppliers" : "domains",
+      crumbs: ["Watch", isSupplier ? "Suppliers" : "Domains", req.domain.name],
       domain: req.domain,
+      isSupplier,
       events,
       tabs,
       tabOrder: TAB_ORDER,

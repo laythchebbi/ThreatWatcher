@@ -1,0 +1,26 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Your profile, sign-in, where alerts go, and your account.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="finance-h">
+  <div class="tw-panel-head"><h2 id="finance-h">Finance contact</h2><span class="tw-meta">supplier alerts only</span></div>
+  <form method="post" action="/settings/finance" class="tw-panel-section tw-form">
+    <p class="tw-help" style="margin:0">Lookalikes of your <a href="/suppliers">supplier domains</a> are emailed here, usually accounts payable. They never go to your own alerts. Leave the address empty to stop them; they are held until an address is set.</p>
+    <label class="tw-field"><span>Email</span><input class="tw-input" name="email" type="email" maxlength="254" autocomplete="email" spellcheck="false" value="<%= values.email || "" %>"></label>
+    <label class="tw-field"><span>Name</span><input class="tw-input" name="name" maxlength="80" autocomplete="off" value="<%= values.name || "" %>"><span class="tw-help">Optional, for example "Accounts payable".</span></label>
+    <% if (contact && contact.email) { %>
+      <p class="tw-meta" style="margin:0">
+        <% if (contact.lastSentAt) { %>last alert sent <%= fmtTime(contact.lastSentAt) %> UTC<% } else { %>no alert sent yet<% } %>
+      </p>
+      <% if (contact.lastError) { %><div class="tw-banner tw-banner-critical" style="margin:0">The last alert to this address failed at <%= fmtTime(contact.lastErrorAt) %> UTC: <%= contact.lastError %>. It is retried every minute.</div><% } %>
+    <% } %>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save finance contact</button></div>
+  </form>
+</section>
