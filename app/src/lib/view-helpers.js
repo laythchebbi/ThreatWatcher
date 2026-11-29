@@ -13,6 +13,8 @@ const EVENT_LABELS = {
   page_mimics_login: "Login page copy is live",
   posture_weak: "Your email posture is weak",
   leak_mention: "Mentioned in a leak",
+  clone_beacon: "Login page copy loaded our beacon",
+  clone_beacon_flood: "Beacon flooded with new hosts",
 };
 
 const CHANGED_LABELS = { a: "A record", mx: "MX", ns: "name servers" };

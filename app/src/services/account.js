@@ -106,7 +106,7 @@ async function changePassword(user, { current, next }) {
  */
 function ownedModels() {
   const m = require("../models");
-  return [m.Domain, m.Sighting, m.Event, m.Mention];
+  return [m.Domain, m.Sighting, m.Event, m.Mention, m.Beacon, m.BeaconHit];
 }
 
 /**
@@ -123,6 +123,7 @@ async function deleteAccount(user, { typedEmail, password }) {
 }
 
 module.exports = {
+  _ownedModels: ownedModels,
   deleteAccount,
   TIMEZONES,
   TIMEZONE_SET,

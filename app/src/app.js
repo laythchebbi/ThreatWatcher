@@ -15,6 +15,7 @@ const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
 const domainRoutes = require("./routes/domains");
 const darkwebRoutes = require("./routes/darkweb");
+const beaconRoutes = require("./routes/beacon");
 const { NAV } = require("./nav");
 
 /** Build the Express app. Only server.js calls listen(); tests listen on port 0. */
@@ -60,6 +61,8 @@ function createApp() {
 
   app.locals.nav = NAV;
   Object.assign(app.locals, require("./lib/view-helpers"));
+  // Clone beacon asset: public, before the session so no cookie is read or set.
+  app.use(beaconRoutes.publicRouter);
   app.use(readSession);
   app.use((req, res, next) => {
     res.locals.user = req.user;
@@ -69,6 +72,7 @@ function createApp() {
   app.use(authRoutes);
   app.use(dashboardRoutes);
   app.use("/domains", domainRoutes);
+  app.use("/settings/beacon", beaconRoutes.settingsRouter);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
 

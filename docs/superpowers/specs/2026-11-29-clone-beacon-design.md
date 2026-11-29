@@ -173,6 +173,6 @@ hits, link to the domain page, Allow this host). Each POST is rate-limited per u
 ## Shared files touched
 
 `app/src/app.js` (one mount), `app/src/models/index.js` (two models),
-`app/src/services/account.js` (`ownedModels`), `app/src/lib/view-helpers.js` (two
+`app/src/services/account.js` (`ownedModels`, plus an `_ownedModels` export for the test), `app/src/lib/view-helpers.js` (two
 labels), `app/src/views/settings/_nav.ejs` (one tab), `app/package.json`,
 `backend/package.json` and `package-lock.json` (mongoose 8.24.11, as on f01).
