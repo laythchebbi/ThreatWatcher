@@ -35,6 +35,18 @@ const schema = z
         v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? Number(v) : v
       ),
     LOG_FILE: z.string().optional(),
+    // RFC 3161 timestamp authorities for evidence packages, comma separated; "" turns them off.
+    // FreeTSA states free use (1 request/s per IP); see the evidence package spec for others.
+    EVIDENCE_TSA_URLS: z
+      .string()
+      .transform((v) =>
+        v
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+      .pipe(z.array(z.string().url()))
+      .default(["https://freetsa.org/tsr"]),
   })
   .superRefine((v, ctx) => {
     if (v.SMTP_URL && !v.MAIL_FROM) {

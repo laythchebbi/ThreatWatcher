@@ -26,7 +26,7 @@ evidence-<lookalike>-<YYYYMMDDTHHMMSSZ>/
   records/certificates.json    the TLS chain seen during the capture + the CT record we hold
   records/sighting.json        Threat Watcher's history: first seen, signals, severity, events
   manifest-sha256.txt          sha256sum format, covers every file above
-  timestamps/<tsa>.tsr         RFC 3161 token over manifest-sha256.txt, one per TSA
+  timestamps/<tsa>.tsr         RFC 3161 reply (TimeStampResp) over manifest-sha256.txt, one per TSA
   timestamps/<tsa>-certs.pem   the certificates the token carries
   custody-log.txt              hash-chained log: request, every artifact, seal, timestamps, downloads
 ```
@@ -75,6 +75,8 @@ token stay valid for every copy.
    certificate with the timeStamping EKU). Whether the chain reaches a root in Node's Mozilla
    store is recorded, not required. Not checked in-app: the ESS signing-certificate attribute and
    revocation; `openssl ts -verify` does the first.
+   The `.tsr` file is the whole TimeStampResp, not the bare token: `openssl ts -verify -in` and
+   `openssl ts -reply -in` read the reply (the end-to-end test caught this).
 5. **Zip without a new dependency.** `zip.js` writes a standard zip (deflate via `zlib`, CRC via
    `zlib.crc32`, UTF-8 names, DOS time in UTC plus the extended-timestamp field). Tests read it
    back with an independent reader and with `unzip -t` when present.
@@ -95,7 +97,8 @@ this package).
 
 New: `app/src/services/evidence/{der,tsa,warc,capture,dns-snapshot,rdap-raw,custody,zip,inert,summary,package}.js`,
 `app/src/models/evidencePackage.js`, `app/src/routes/evidence.js`, `app/src/views/evidence.ejs`,
-tests under `app/tests/evidence-*.test.js`, `app/scripts/make-tsa-fixture.sh` and fixtures in
+tests under `app/tests/evidence-*.test.js` (`evidence-e2e.test.js` runs `sha256sum -c` and
+`openssl ts -verify` on an unzipped package; it skips without OpenSSL), `app/tests/helpers/unzip.js`, `app/scripts/make-tsa-fixture.sh` and fixtures in
 `app/tests/fixtures/tsa/`.
 
 Shared files touched (one or two lines each): `app/src/app.js` (mount), `app/src/config.js`

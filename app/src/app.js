@@ -68,6 +68,7 @@ function createApp() {
   app.use(originCheck(env.BASE_URL));
   app.use(authRoutes);
   app.use(dashboardRoutes);
+  app.use("/domains", require("./routes/evidence"));
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);

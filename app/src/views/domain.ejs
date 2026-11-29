@@ -75,6 +75,7 @@
               </td>
               <td class="span">
                 <div class="tw-row-actions">
+                  <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/domains/<%= domain._id %>/sightings/<%= s._id %>/evidence" aria-label="Evidence for <%= s.lookalike %>">Evidence</a>
                   <% if (s.state === "open") { %>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="dismiss" aria-label="Dismiss <%= s.lookalike %>">Dismiss</button>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="ignore" aria-label="Ignore <%= s.lookalike %>">Ignore</button>

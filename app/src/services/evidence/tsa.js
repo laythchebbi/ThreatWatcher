@@ -269,6 +269,8 @@ async function requestTimestamp(data, opts) {
       ...base,
       ...info,
       token: parsed.token,
+      // The whole TimeStampResp: what `.tsr` means and what `openssl ts -verify -in` reads.
+      reply,
       error: info.ok ? undefined : `invalid_token:${info.problems.join(",")}`,
     };
   } catch (err) {

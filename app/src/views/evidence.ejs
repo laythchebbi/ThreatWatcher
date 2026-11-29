@@ -1,0 +1,62 @@
+<%
+  var STATUS = { building: "Capturing", ready: "Sealed", failed: "Failed" };
+  var CHIP = { building: "tw-chip tw-chip-info", ready: "tw-chip", failed: "tw-chip tw-chip-warn" };
+%>
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<div class="tw-page-head">
+  <div>
+    <p class="tw-case tw-display"><%= domain.target ? caseLabel(domain.target) + " // " : "" %><%= fileNo(sighting._id) %></p>
+    <h1 class="tw-mono"><%= sighting.lookalike %></h1>
+    <p class="tw-lede">
+      Evidence packages for this lookalike of <a class="tw-mono" href="/domains/<%= domain._id %>"><%= domain.name %></a>.
+      Each one is a zip that a registrar, ICANN, a dispute panel or the police can check without this app.
+    </p>
+  </div>
+  <% if (verified) { %>
+    <form method="post" action="<%= base %>" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- building ? " disabled" : "" %>>Capture evidence now</button></form>
+  <% } %>
+</div>
+
+<section class="tw-panel tw-frame" aria-labelledby="pkg-h">
+  <div class="tw-panel-head"><h2 id="pkg-h">Packages</h2><span class="tw-meta">times in UTC</span></div>
+  <table class="tw-table tw-table-stack">
+    <thead><tr><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Page</th><th scope="col" class="end"><span class="tw-fg-3">Download</span></th></tr></thead>
+    <tbody>
+      <% packages.forEach(function (p) { var f = p.facts || {}; var stamped = (p.timestamps || []).filter(function (t) { return t.ok; }).length; %>
+        <tr>
+          <td class="tw-mono"><%= fmtTime(p.requestedAt) %><span class="tw-sub">by <%= p.requestedBy %></span></td>
+          <td>
+            <span class="<%= CHIP[p.status] %>"><%= STATUS[p.status] %></span>
+            <% if (p.status === "ready") { %>
+              <span class="tw-sub tw-mono"><%= stamped %> of <%= (p.timestamps || []).length %> timestamp<%= (p.timestamps || []).length === 1 ? "" : "s" %></span>
+              <span class="tw-sub tw-mono" title="SHA-256 of manifest-sha256.txt: <%= p.manifestSha256 %>">manifest <%= p.manifestSha256.slice(0, 12) %>…</span>
+            <% } %>
+            <% if (p.status === "failed") { %><span class="tw-sub tw-mono"><%= p.error %></span><% } %>
+          </td>
+          <td class="span">
+            <% if (f.finalUrl) { %><span class="tw-mono"><%= f.finalUrl %></span><span class="tw-sub">HTTP <%= f.finalStatus %><% if (f.hasPasswordForm) { %> · <span class="alert">login form</span><% } %></span>
+            <% } else if (p.status === "ready") { %><span class="tw-fg-3">no answer (<%= f.captureError %>)</span><% } %>
+          </td>
+          <td class="end">
+            <% if (p.status === "ready") { %><a class="tw-btn tw-btn-sm tw-btn-ghost" href="<%= base %>/<%= p._id %>/download" download>Download .zip</a><% } %>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (packages.length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty">No package yet. A capture takes a few seconds to a minute.</td></tr><% } %>
+    </tbody>
+  </table>
+</section>
+
+<section class="tw-panel" aria-labelledby="what-h">
+  <div class="tw-panel-head"><h2 id="what-h">What a package holds</h2></div>
+  <div class="tw-panel-section">
+    <p class="tw-help">A WARC of every HTTP exchange, an inert copy and the text of the page, DNS, RDAP and certificate records, Threat Watcher's history of the domain, a SHA-256 manifest with an RFC 3161 timestamp, a custody log that records every download, and a summary in English and French.</p>
+    <p class="tw-help">No screenshot: the page is recorded as data and never rendered on the server, so attacker code does not run here.</p>
+  </div>
+</section>
+
+<% if (building) { %>
+<script>
+  setTimeout(function () { location.reload(); }, 4000);
+</script>
+<% } %>

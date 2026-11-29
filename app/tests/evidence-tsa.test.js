@@ -159,6 +159,7 @@ test("requestTimestamp posts a timestamp query and checks the reply", async () =
   assert.deepEqual(der.children(imprint)[1].value, hash);
   assert.equal(out.ok, true);
   assert.ok(Buffer.isBuffer(out.token));
+  assert.deepEqual(out.reply, response("rsa"));
   assert.ok(out.genTime instanceof Date);
   assert.match(out.serial, /^[0-9a-f]+$/);
 });

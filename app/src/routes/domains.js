@@ -97,6 +97,7 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
       Sighting.deleteMany({ domainId }),
       Event.deleteMany({ domainId }),
       Mention.deleteMany({ domainId }),
+      require("../models/evidencePackage").deleteMany({ domainId }),
       Domain.deleteOne({ _id: domainId }),
     ]);
     return res.redirect("/domains");
