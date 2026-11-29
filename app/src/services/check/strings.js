@@ -21,7 +21,7 @@ const en = {
     "Callers can fake the number they show. If in doubt, hang up and call us back on this number.",
   impostorHead: "Known impostor",
   impostorBody:
-    "{name} has confirmed that {subject} is not us. Do not click, reply or pay. Report it below so we can act on it.",
+    "We have confirmed that {subject} is not {name}. Do not click, reply or pay. Report it below so we can act on it.",
   unknownHead: "Not recognised, be careful",
   unknownBody:
     "{subject} is not one of {name}'s addresses. That does not prove it is a fraud, but do not enter a password or payment details, and contact us through a channel you already trust.",
@@ -69,7 +69,7 @@ const fr = {
     "Un appelant peut afficher un faux numéro. En cas de doute, raccrochez et rappelez-nous à ce numéro.",
   impostorHead: "Imposteur connu",
   impostorBody:
-    "{name} a confirmé que {subject} n'est pas à nous. Ne cliquez pas, ne répondez pas et ne payez rien. Signalez-le ci-dessous pour que nous puissions agir.",
+    "Nous avons confirmé que {subject} n'est pas {name}. Ne cliquez pas, ne répondez pas et ne payez rien. Signalez-le ci-dessous pour que nous puissions agir.",
   unknownHead: "Non reconnu, soyez prudent",
   unknownBody:
     "{subject} ne fait pas partie des adresses de {name}. Cela ne prouve pas qu'il s'agit d'une fraude, mais n'entrez ni mot de passe ni renseignements de paiement, et joignez-nous par un moyen auquel vous faites déjà confiance.",

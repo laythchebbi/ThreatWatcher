@@ -48,6 +48,16 @@ contact address. Reports land in `phish_reports`.
   working. Unknown, malformed and disabled slugs all get the same 404.
 - **Display name is required** to turn the page on ("Is this really <name>?"); it defaults to the
   profile's company.
+- **A verified email is required** to switch the page on.
+
+## Open risk before public launch
+
+The page is hosted on our domain, so it lends our credibility to whatever the owner lists. Nothing
+here proves the owner holds the domains or numbers they list: a fresh account could publish
+"Is this really <a bank>?" and answer "This is us" for its own phishing domain. The verified-email
+gate only slows that down. Before customers' clients are pointed at these pages, gate the switch
+on proof of ownership (a DNS TXT record on each listed domain, or an admin approval step). That
+needs a domain-verification flow this base does not have (feature 11's free scan plans one).
 
 ## Abuse and safety
 

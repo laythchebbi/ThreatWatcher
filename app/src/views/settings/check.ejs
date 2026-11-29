@@ -1,0 +1,57 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">A public page where your clients check a link, an email or a phone number that claims to be you.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="check-h">
+  <div class="tw-panel-head"><h2 id="check-h">Check page</h2><span class="tw-meta"><%= page.enabled ? "public" : "switched off" %></span></div>
+  <form method="post" action="/settings/check" class="tw-panel-section tw-form">
+    <label class="tw-field" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="enabled" value="on"<%- values.enabled ? " checked" : "" %>><span>Page is public</span></label>
+    <% if (!verified) { %><p class="tw-help" style="margin:0">Verify your email address before you switch the page on.</p><% } %>
+    <label class="tw-field"><span>Name shown on the page</span><input class="tw-input" name="displayName" maxlength="80" value="<%= values.displayName %>">
+      <span class="tw-help">The page asks "Is this really <em>name</em>?". Use the name your clients know.</span></label>
+    <label class="tw-field"><span>Domains that are yours</span><textarea class="tw-input tw-mono" name="ownedDomains" rows="5" spellcheck="false"><%= values.ownedDomains %></textarea>
+      <span class="tw-help">One per line, at most 100. Subdomains count as yours. A link or email on these answers "This is us".<% if (!page.saved) { %> Prefilled with your watched domains; nothing is public until you save.<% } %></span></label>
+    <label class="tw-field"><span>Phone numbers that are yours</span><textarea class="tw-input tw-mono" name="ownedPhones" rows="3" spellcheck="false"><%= values.ownedPhones %></textarea>
+      <span class="tw-help">One per line with the country code, at most 50.</span></label>
+    <label class="tw-field"><span>Known scam numbers</span><textarea class="tw-input tw-mono" name="impostorPhones" rows="3" spellcheck="false"><%= values.impostorPhones %></textarea>
+      <span class="tw-help">Numbers that called or texted your clients pretending to be you. They answer "Known impostor". Lookalike domains answer that on their own once a sighting is open at high or critical.</span></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save</button></div>
+  </form>
+  <div class="tw-panel-section">
+    <p style="margin:0 0 8px">Public link <span class="tw-help">(English; add <span class="tw-mono">?lang=fr</span> for French)</span></p>
+    <p class="tw-mono" style="margin:0 0 12px;overflow-wrap:anywhere"><%= publicUrl %></p>
+    <form method="post" action="/settings/check/new-link">
+      <button class="tw-btn tw-btn-ghost tw-btn-sm" type="submit">New link</button>
+      <span class="tw-help">The old link stops working at once.</span>
+    </form>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="reports-h">
+  <div class="tw-panel-head"><h2 id="reports-h">Reports from the page</h2><span class="tw-meta">latest 25</span></div>
+  <% if (!reports.length) { %>
+    <p class="tw-panel-section tw-empty">No reports yet.</p>
+  <% } else { %>
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">When (UTC)</th><th scope="col">Answer</th><th scope="col">Reported</th><th scope="col">Note</th><th scope="col">Contact</th></tr></thead>
+      <tbody>
+      <% reports.forEach(function (r) { %>
+        <tr>
+          <td class="tw-mono"><%= new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ") %></td>
+          <td><%= r.verdict === "impostor" ? "Known impostor" : "Not recognised" %></td>
+          <td class="tw-mono" style="overflow-wrap:anywhere"><%= r.value %></td>
+          <td style="overflow-wrap:anywhere"><%= r.note || "" %></td>
+          <td class="tw-mono"><%= r.contact || "" %></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  <% } %>
+</section>

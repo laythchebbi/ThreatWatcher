@@ -1,5 +1,5 @@
 <nav class="tw-subnav" aria-label="Settings">
-  <% [["profile", "Profile", "/settings/profile"], ["sign-in", "Sign-in", "/settings/sign-in"], ["connectors", "Connectors", "/settings/connectors"], ["account", "Account", "/settings/account"]].forEach(function (s) { %>
+  <% [["profile", "Profile", "/settings/profile"], ["sign-in", "Sign-in", "/settings/sign-in"], ["connectors", "Connectors", "/settings/connectors"], ["check", "Check page", "/settings/check"], ["account", "Account", "/settings/account"]].forEach(function (s) { %>
     <a class="tw-tab" href="<%= s[2] %>"<%- section === s[0] ? ' aria-current="page"' : "" %>><%= s[1] %></a>
   <% }); %>
 </nav>
