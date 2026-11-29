@@ -17,9 +17,11 @@ const domainRoutes = require("./routes/domains");
 const darkwebRoutes = require("./routes/darkweb");
 const beaconRoutes = require("./routes/beacon");
 const { NAV } = require("./nav");
+const { registerAdvisorSource } = require("./services/aiwatch/advisor-source");
 
 /** Build the Express app. Only server.js calls listen(); tests listen on port 0. */
 function createApp() {
+  registerAdvisorSource();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.TRUST_PROXY);

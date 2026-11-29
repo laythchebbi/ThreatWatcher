@@ -352,7 +352,7 @@ const sources = [];
  * @param {(domain: { name: string }) => string[] | Promise<string[]>} fn
  */
 function registerAiNameSource(fn) {
-  sources.push(fn);
+  if (!sources.includes(fn)) sources.push(fn);
 }
 
 /** Names from every registered source, de-duplicated; a failing source is logged and skipped. */
