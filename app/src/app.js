@@ -74,6 +74,7 @@ function createApp() {
   app.use("/domains", require("./routes/integrity"));
   app.use("/domains", domainRoutes);
   app.use("/settings/beacon", beaconRoutes.settingsRouter);
+  app.use("/domains", require("./routes/advisor"));
   app.use("/settings", require("./routes/settings"));
   app.use("/settings/people", require("./routes/people"));
   app.use("/dark-web", darkwebRoutes);

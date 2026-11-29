@@ -34,7 +34,10 @@
       last watched <%= fmtTime(domain.lastWatchedAt) %> UTC · next <%= fmtTime(domain.nextWatchAt) %> UTC<% if (domain.watchingSince) { %> · <span style="color:var(--tw-info)">watching now</span><% } %>
     </p>
   </div>
-  <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- domain.watchingSince ? " disabled" : "" %>>Scan now</button></form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="tw-btn tw-btn-ghost" href="/domains/<%= domain._id %>/advisor">Registration advisor</a>
+    <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- domain.watchingSince ? " disabled" : "" %>>Scan now</button></form>
+  </div>
 </div>
 
 <div class="tw-grid-main">
