@@ -80,3 +80,11 @@ stripped. EJS escapes it on output.
 - Severity `critical`, same as a login copy: the visitor runs malware with one paste.
 - No new dependency; cheerio is already used by `http.js`.
 - No Microsoft API is involved, so nothing needed checking on Microsoft Learn.
+- Rendered text for the lure search is built from text nodes with a line break at each block
+  element, so `<kbd>Win</kbd> + <kbd>R</kbd>` still reads as one instruction and a line does
+  not run into the next element's text.
+- A sighting dismissed at `critical` stays dismissed when `page_clickfix` fires, because the
+  existing rule reopens only on a higher severity. Same behaviour as `page_mimics_login`.
+- `npm audit` on `features-base` failed on a mongoose high advisory unrelated to this feature.
+  The branch carries the f01 session's commit (mongoose 8.24.11 in `app/` and `backend/`) so
+  every feature branch lands on the same version.
