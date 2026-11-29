@@ -50,6 +50,14 @@ const sightingSchema = new Schema(
       brandTermFound: { type: Boolean, default: false },
       similarity: Number,
       truncated: Boolean,
+      // Phone numbers, IBANs, WhatsApp and Telegram contacts on the page (feature #18).
+      contacts: [
+        {
+          _id: false,
+          kind: { type: String, enum: ["iban", "phone", "whatsapp", "telegram"] },
+          value: String,
+        },
+      ],
       fetchedAt: Date,
       error: String,
     },

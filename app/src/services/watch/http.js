@@ -65,6 +65,9 @@ function makePinnedDispatcher(address, family) {
 }
 
 const { termRegex } = require("./leaks");
+const { extractContacts } = require("../contacts/extract");
+
+const MAX_HREFS = 500;
 
 async function readCapped(res) {
   const reader = res.body?.getReader?.();
@@ -104,13 +107,18 @@ function analyse(html, { brandTerms, referenceText }) {
     })
     .get()
     .join(" ");
+  const hrefs = $("a[href]")
+    .map((_, a) => $(a).attr("href"))
+    .get()
+    .slice(0, MAX_HREFS);
+  const contacts = extractContacts({ text: `${title} ${visibleText}`, hrefs });
   const haystack = `${title} ${visibleText} ${linkHosts}`;
   const brandTermFound = brandTerms.some((t) => termRegex(t).test(haystack));
   const hasPasswordForm = $('input[type="password"]').length > 0;
   const similarity = referenceText
     ? Number(stringSimilarity.compareTwoStrings(visibleText, referenceText).toFixed(4))
     : null;
-  return { title, visibleText, brandTermFound, hasPasswordForm, similarity };
+  return { title, visibleText, brandTermFound, hasPasswordForm, similarity, contacts };
 }
 
 /**
@@ -140,6 +148,7 @@ async function fetchPage(name, opts) {
     visibleText: "",
     similarity: null,
     truncated: false,
+    contacts: [],
     fetchedAt: now(),
   };
   const schemes = insecure ? ["http"] : ["https", "http"];
