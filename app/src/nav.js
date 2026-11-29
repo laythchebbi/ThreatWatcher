@@ -9,6 +9,7 @@ const NAV = [
   { id: "codewatch", label: "Code & packages", href: "/code-watch" },
   { id: "aiwatch", label: "AI answers", href: "/ai-watch" },
   { id: "takedowns", label: "Takedowns", href: "/takedowns" },
+  { id: "briefings", label: "Staff briefings", href: "/briefings" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "settings", label: "Settings", href: "/settings/profile" },

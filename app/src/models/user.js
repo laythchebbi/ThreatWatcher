@@ -37,6 +37,8 @@ const userSchema = new Schema(
       lastError: String,
       lastErrorAt: Date,
     },
+    // Who staff report lookalike mail to, printed on briefing cards (routes/briefing.js).
+    briefingReportTo: { type: String, trim: true },
   },
   { timestamps: true, collection: "users" }
 );

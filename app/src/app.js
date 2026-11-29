@@ -88,6 +88,7 @@ function createApp() {
   app.use("/ai-watch", require("./routes/aiwatch"));
   app.use("/scan", require("./routes/free-scan"));
   app.use("/takedowns", require("./routes/takedowns"));
+  app.use("/briefings", require("./routes/briefing"));
 
   app.use(errors.notFound);
   app.use(errors.handler);
