@@ -37,13 +37,18 @@ lookalike is blocked in their own Microsoft 365 tenant in two places:
 | PowerShell version           | ExchangeOnlineManagement works in Windows PowerShell 5.1 (2.0.5 or later) and PowerShell 7 (3.10.0+ needs 7.6+, 3.5 to 3.9.2 need 7.4+)                                                                                                                                                                                                                                                                                                                                                                                                                                                   | About the Exchange Online PowerShell module                    |
 
 Not found on Learn, so not relied on: whether a `DomainName` indicator also covers subdomains
-(we push the exact host only), and whether `Get-TenantAllowBlockListItems` output carries
-`Notes` (the script tracks what it created in its own state file instead).
+(we push the exact host only); whether `Get-TenantAllowBlockListItems` output carries `Notes`
+(the script tracks what it created in its own state file instead); what
+`Get-TenantAllowBlockListItems -Entry` does for a value that is not in the list (the script
+treats an error and an empty answer alike as "not present"); and how the REST-based cmdlets
+serialise a `DateTime` passed to `-ExpirationDate` (the script passes a UTC `DateTime`, as the
+cmdlet page asks).
 
 ## Guards
 
-All guards live in `services/blocking/guards.js` and run at confirm time, again at activation,
-and again every night. The script re-checks what it can on the tenant side.
+All guards live in `services/blocking/guards.js` and run at confirm time, at activation, before
+every Defender push, on every feed pull, and every night. The script re-checks what it can on
+the tenant side.
 
 - **Confirmed only.** An entry needs a sighting of the caller's that is `open` (not dismissed or
   ignored) and an explicit confirmation box. Nothing is ever created automatically by severity.
@@ -75,8 +80,10 @@ calls per minute per tenant; a 429 stops that tenant's pushes until the next tic
 
 ## Feed and signature
 
-`GET /blocking/feed/<token>` (no session; token is 32 random bytes, stored as a SHA-256 hash,
-shown once, rotatable). The body is:
+`GET /blocking/feed` with `Authorization: Bearer <token>` (no session; the token is 32 random
+bytes, stored as a SHA-256 hash, shown once, rotatable). The token travels in a header, not
+the path, because the request logger and any reverse proxy record paths while the logger
+redacts `authorization`. The body is:
 
 ```json
 { "v": 1, "alg": "RS256", "kid": "<16 hex>", "payload": "<base64 JSON>", "sig": "<base64>" }
@@ -98,8 +105,8 @@ Blocking page and pinned in the script's config file; the script never fetches a
 (no 7-only syntax; dates parsed for both, since 7 turns ISO strings into `DateTime` and 5.1
 does not). Run by Task Scheduler on the customer's server. It:
 
-1. reads a JSON config (feed URL, account id, pinned key, app id, organisation, certificate
-   thumbprint, local protected domains, state and log paths, `MaxNewPerRun`);
+1. reads a JSON config (feed URL and token, account id, pinned key, app id, organisation,
+   certificate thumbprint, local protected domains, state and log paths, `MaxNewPerRun`);
 2. downloads the feed, refuses it unless the signature checks, `kid`, `alg` and `account` match,
    `notAfter` is in the future and `generatedAt` is newer than the last applied feed;
 3. drops entries that fail its own checks (list type, host syntax, 250 characters, expiry in
@@ -116,7 +123,7 @@ Setup notes for the customer are in `app/scripts/m365/README.md`.
 - Node: guards, feed build and signature, Defender client against a stubbed `fetch`, jobs
   against mongodb-memory-server, routes through the real app.
 - PowerShell: `app/scripts/m365/tests/Harness.ps1` stubs the Exchange cmdlets and the web
-  call with an in-memory tenant, self-signs fixtures with a throwaway key, and runs ten cases.
+  call with an in-memory tenant, self-signs fixtures with a throwaway key, and runs 13 cases.
   `tests/blocking-script.test.js` runs it under `pwsh` when present and adds one case where the
   feed is signed by Node, to prove the two sides agree. Windows PowerShell 5.1 is not on this
   Mac, so the 5.1 run is still to do on a Windows host (`powershell -File Harness.ps1`).
@@ -132,6 +139,12 @@ Setup notes for the customer are in `app/scripts/m365/README.md`.
 - The Blocking page lists open sightings to review instead of adding buttons to the domain page.
   A "Block" link on the domain page is a small follow-up after merge.
 - Defender action `Block` with `generateAlert: true`, severity mapped from the sighting.
+- Each entry records the Defender tenant it was pushed to, so a later tenant ID change still
+  deletes the old indicators from the right tenant.
+- Account deletion removes the three collections. Indicators and TABL entries already in the
+  customer's tenant are not deleted then; they end at their expiry (90 days at most).
+- `npm audit` was red on `features-base` (mongoose 8.24.4, high). Pinned 8.24.11 in `app/` and
+  `backend/` in its own commit, the same pin the sibling branches use.
 
 ## Out of scope
 

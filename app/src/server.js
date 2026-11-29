@@ -6,6 +6,8 @@ const mlBridge = require("./services/ml-bridge");
 const { runCycle } = require("./services/watch/cycle");
 const { createScheduler } = require("./services/watch/scheduler");
 const warninglists = require("./services/watch/warninglists");
+const blockingConfig = require("./services/blocking/config");
+const { createBlockScheduler } = require("./services/blocking/jobs");
 
 async function start() {
   await db.connect();
@@ -21,6 +23,12 @@ async function start() {
   });
   scheduler.start();
 
+  // Fail at boot, not on the first request, if BLOCK_* or the feed key file is wrong.
+  blockingConfig.get();
+  require("./services/blocking/feed").signingKey();
+  const blocking = createBlockScheduler();
+  blocking.start();
+
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
   });
@@ -29,6 +37,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     server.close(async () => {
       await scheduler.stop().catch(() => {});
+      await blocking.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

@@ -1,0 +1,45 @@
+<style>
+  .tw-blk-check { display: flex; gap: 8px; align-items: flex-start; }
+  .tw-blk-steps { margin: 0; padding-left: 20px; color: var(--tw-fg-1); line-height: 1.6; }
+</style>
+
+<div class="tw-page-head">
+  <div>
+    <h1>Block <span class="tw-mono"><%= sighting.lookalike %></span></h1>
+    <p class="tw-lede">Lookalike of <span class="tw-mono"><%= domainName %></span> · <span class="tw-sev" data-sev="<%= sighting.severity %>"><%= sevLabel(sighting.severity) %></span></p>
+  </div>
+  <a class="tw-btn tw-btn-ghost tw-btn-sm" href="/blocking">Back</a>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (refusal) { %>
+  <div class="tw-banner tw-banner-critical" role="alert">This cannot be blocked. <%= refusal %></div>
+<% } else if (closed) { %>
+  <div class="tw-banner tw-banner-critical" role="alert">This lookalike is <%= sighting.state %>. Reopen it on its domain page before blocking it.</div>
+<% } else { %>
+  <section class="tw-panel tw-frame" aria-labelledby="what-h">
+    <div class="tw-panel-head"><h2 id="what-h">What happens</h2><span class="tw-meta">read before you confirm</span></div>
+    <div class="tw-panel-section">
+      <ol class="tw-blk-steps">
+        <% if (warnHours > 0) { %><li>The block waits <strong><%= warnHours %> hours</strong> (until <%= fmtTime(activateAt) %> UTC). We email you now, and you can cancel it on the Blocking page until then.</li><% } else { %><li>Your warning period is <strong>0 hours</strong>, so the block starts within minutes. Change the period on the Blocking page.</li><% } %>
+        <li>Then, <% if (defenderOn) { %>Defender for Endpoint gets a Block indicator for <span class="tw-mono"><%= sighting.lookalike %></span>: managed devices can no longer open it. Microsoft says this can take up to 48 hours to apply.<% } else { %>nothing goes to Defender for Endpoint: pushing is off for your account.<% } %></li>
+        <li>Your Tenant Allow/Block List script adds sender blocks for <span class="tw-mono"><%= sighting.lookalike %></span> and its subdomains and a URL block on its next run. Mail from it, and mail linking to it, goes to quarantine as high confidence phishing; your users also cannot send mail to it.<% if (!feedOn) { %> You have no feed URL yet, so this waits until you create one and schedule the script.<% } %></li>
+        <li>The block ends on its own at the expiry you choose, or earlier if you dismiss the lookalike or remove the block.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="tw-panel" aria-labelledby="confirm-h">
+    <div class="tw-panel-head"><h2 id="confirm-h">Confirm</h2><span class="tw-meta">recorded in the audit log</span></div>
+    <form method="post" action="/blocking/entries" class="tw-panel-section tw-form">
+      <input type="hidden" name="sightingId" value="<%= sighting._id %>">
+      <label class="tw-field"><span>Expires after</span>
+        <select class="tw-input" name="days"><% [1, 7, 30, 60, 90].forEach(function (d) { %><option value="<%= d %>"<%- String(d) === String(values.days) ? " selected" : "" %>><%= d %> day<%= d === 1 ? "" : "s" %></option><% }); %></select>
+      </label>
+      <label class="tw-field"><span>Phishing page URL (optional, for a Defender URL indicator)</span><input class="tw-input tw-mono" name="url" type="url" value="<%= values.url %>" placeholder="https://<%= sighting.lookalike %>/login" maxlength="400" spellcheck="false" autocomplete="off"></label>
+      <label class="tw-blk-check"><input type="checkbox" name="confirmed" value="yes" required> <span>I checked this lookalike and confirm it is malicious. It is not ours, a partner's or a supplier's.</span></label>
+      <div><button class="tw-btn tw-btn-danger" type="submit"><%= warnHours > 0 ? "Block after " + warnHours + " hours" : "Block now" %></button></div>
+    </form>
+  </section>
+<% } %>
