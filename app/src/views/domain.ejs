@@ -71,11 +71,14 @@
                   <% if (cert.notBefore) { %><li><span class="k">cert</span> <%= cert.issuer || "" %> <%= fmtDate(cert.notBefore) %></li><% } %>
                   <% if (http.status) { %><li class="wrap"><span class="k">page</span> <%= http.status %><% if (http.hasPasswordForm) { %> <span class="alert">login form</span><% } %><% if (http.title) { %> “<%= http.title.slice(0, 48) %><%= http.title.length > 48 ? "…" : "" %>”<% } %></li><% } %>
                   <% if (typeof s.similarity === "number") { %><li><span class="k">similarity</span> <%= s.similarity.toFixed(2) %></li><% } %>
+                  <%- include("partials/reach", { check: reach.checks.get(String(s._id)) || null, reach: reach }) %>
                 </ul>
               </td>
               <td class="span">
                 <div class="tw-row-actions">
-                  <% if (s.state === "open") { %>
+                  <% if (s.state === "open") { var rc = reach.checks.get(String(s._id)); var checking = rc && (rc.status === "queued" || rc.status === "running") && !reach.isStale(rc); %>
+                    <% if (!reach.connected) { %><a class="tw-btn tw-btn-sm tw-btn-ghost" href="/settings/microsoft" title="Connect Microsoft 365 to check who received mail from <%= s.lookalike %>">Check mail</a>
+                    <% } else { %><form method="post" action="/domains/<%= domain._id %>/sightings/<%= s._id %>/reach" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Check whether mail from <%= s.lookalike %> reached staff"<%- checking ? " disabled" : "" %>><%= rc && rc.status === "done" ? "Check again" : "Check mail" %></button></form><% } %>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="dismiss" aria-label="Dismiss <%= s.lookalike %>">Dismiss</button>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="ignore" aria-label="Ignore <%= s.lookalike %>">Ignore</button>
                   <% } else { %>

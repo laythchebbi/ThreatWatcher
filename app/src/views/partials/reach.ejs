@@ -1,0 +1,13 @@
+<%# "Did it reach us?" line in a sighting's evidence list. Locals: check (or null), reach. %>
+<% if (check) { var stale = reach.isStale(check); %>
+  <% if ((check.status === "queued" || check.status === "running") && !stale) { %>
+    <li><span class="k">mail</span> <span class="tw-fg-2">checking Microsoft 365…</span></li>
+  <% } else if (check.status === "done") { var hit = (check.mail && (check.mail.recipients || check.mail.outbound)) || (check.clicks && check.clicks.available && check.clicks.clicks); %>
+    <li class="wrap"><span class="k">mail</span> <%- hit ? '<span class="alert">' : "" %><%= reach.summary(check) %><%- hit ? "</span>" : "" %>
+      <span class="tw-fg-3">· <%= check.mail ? check.mail.windowDays || 90 : 90 %> d<% if (check.clicks && check.clicks.available) { %>, clicks <%= check.clicks.windowDays || 30 %> d<% } %> · checked <%= fmtDate(check.finishedAt) %></span>
+      <% if (check.clicks && check.clicks.available === false) { %><span class="tw-fg-3" title="<%= reach.errorText(check.clicks.error) %>">· clicks unavailable</span><% } %>
+    </li>
+  <% } else { %>
+    <li class="wrap"><span class="k">mail</span> <span class="alert">check failed</span> <span class="tw-fg-2"><%= reach.errorText(stale ? "failed" : check.error) %></span></li>
+  <% } %>
+<% } %>

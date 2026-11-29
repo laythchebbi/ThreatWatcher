@@ -106,7 +106,14 @@ async function changePassword(user, { current, next }) {
  */
 function ownedModels() {
   const m = require("../models");
-  return [m.Domain, m.Sighting, m.Event, m.Mention];
+  return [
+    m.Domain,
+    m.Sighting,
+    m.Event,
+    m.Mention,
+    require("../models/m365Connection"),
+    require("../models/reachCheck"),
+  ];
 }
 
 /**
