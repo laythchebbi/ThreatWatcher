@@ -132,7 +132,7 @@ SHA-256 and the last 4 characters. Rotating replaces it; turning the feed off de
 create, rotate or turn off the token, the minimum severity, the Sentinel connection form
 (tenant id, client id, client secret, workspace id, ingestion endpoint, DCR immutable id,
 stream name, two switches) and the last push status. The client secret is write-only: after
-saving the page shows that one is stored, never the value. POSTs need a verified email.
+saving the page shows that one is stored, never the value. Creating a token and saving settings need a verified email; turning the feed off or removing the connection does not.
 
 Input rules: tenant, client and workspace ids are GUIDs; the ingestion endpoint must be
 `https://<host>.ingest.monitor.azure.com` with no path, port or credentials; the DCR id matches
@@ -179,6 +179,9 @@ because resending the same object would fail again. Secrets and tokens are never
   scratch virtualenv on a bundle of the marking, the producer, a live indicator and an expired
   punycode indicator: "STIX JSON: Valid". Its only warnings are code 103, "not a valid UUIDv4
   ID", which follows from the UUIDv5 decision above.
+- Local preview (port 4290, in-memory MongoDB, a throwaway account): the Feeds page renders in
+  the Ops Center look, the token shows once, and `curl -u sentinel:<token>` on the objects
+  endpoint returned the indicator with the TAXII media type and date-added headers.
 
 ## What it cannot do
 
