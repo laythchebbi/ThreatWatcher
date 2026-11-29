@@ -260,8 +260,9 @@ async function runCycle(domain, deps) {
 
     // 5a'. Direct Send exposure, weekly (own TTL so existing domains get it next cycle)
     if (
-      !domain.directSend?.checkedAt ||
-      now.getTime() - new Date(domain.directSend.checkedAt).getTime() > DIRECT_SEND_TTL
+      !supplier &&
+      (!domain.directSend?.checkedAt ||
+        now.getTime() - new Date(domain.directSend.checkedAt).getTime() > DIRECT_SEND_TTL)
     ) {
       const directSend = await step(
         "direct-send",
@@ -273,20 +274,22 @@ async function runCycle(domain, deps) {
     }
 
     // 5c. own-domain integrity: registration, delegation, CAA, chain, retired domains
-    const integrity = await step(
-      "integrity",
-      domain,
-      () =>
-        runIntegrity(domain, {
-          resolver,
-          resolverFor: deps.resolverFor,
-          fetchImpl,
-          apiKey,
-          now,
-          cache,
-        }),
-      null
-    );
+    const integrity = supplier
+      ? null
+      : await step(
+          "integrity",
+          domain,
+          () =>
+            runIntegrity(domain, {
+              resolver,
+              resolverFor: deps.resolverFor,
+              fetchImpl,
+              apiKey,
+              now,
+              cache,
+            }),
+          null
+        );
     if (integrity) {
       update.integrity = integrity.snapshot;
       extraEvents = extraEvents.concat(integrity.events);
