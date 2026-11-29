@@ -264,7 +264,47 @@ async function fetchPages(sightings, deps, opts = {}) {
   return new Map(results);
 }
 
+/**
+ * One HTTPS GET with the same SSRF guard and pinned dispatcher as fetchPage,
+ * for JSON APIs: no redirects (a 3xx comes back as is), capped body.
+ * @param {string} url
+ * @param {{ fetchImpl?: Function, resolver?: object, allowPrivate?: boolean, accept?: string, timeoutMs?: number }} [opts]
+ * @returns {Promise<{ status: number | null, text: string, error?: string }>}
+ */
+async function fetchGuarded(url, opts = {}) {
+  const {
+    fetchImpl = undiciFetch,
+    resolver = dnsPromises,
+    allowPrivate = false,
+    accept = "application/json",
+    timeoutMs = TIMEOUT_MS,
+  } = opts;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { status: null, text: "", error: "bad_url" };
+  }
+  if (parsed.protocol !== "https:") return { status: null, text: "", error: "bad_scheme" };
+  const vetted = await guardHost(parsed.hostname, { resolver, allowPrivate });
+  if (vetted.error) return { status: null, text: "", error: vetted.error };
+  try {
+    const res = await fetchImpl(parsed.toString(), {
+      redirect: "manual",
+      headers: { "User-Agent": USER_AGENT, Accept: accept },
+      signal: AbortSignal.timeout(timeoutMs),
+      dispatcher: makePinnedDispatcher(vetted.address, vetted.family),
+      pinnedIp: vetted.address,
+    });
+    const { text } = await readCapped(res);
+    return { status: res.status, text };
+  } catch (err) {
+    return { status: null, text: "", error: err.code || err.name || String(err.message) };
+  }
+}
+
 module.exports = {
+  fetchGuarded,
   fetchPage,
   fetchPages,
   fetchCertificate,

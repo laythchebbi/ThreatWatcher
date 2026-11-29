@@ -62,6 +62,23 @@ const sightingSchema = new Schema(
       error: String,
       clickfix: { found: Boolean, signals: [{ type: String }], evidence: [{ type: String }] },
     },
+    // Mail-ready signals (spec 2026-11-29-mail-ready-signals-design.md).
+    mail: {
+      checkedAt: Date,
+      ready: Boolean,
+      ownTenant: Boolean,
+      providers: [{ type: String }],
+      spf: {
+        present: Boolean,
+        nullPolicy: Boolean,
+        providers: [{ type: String }],
+        includes: [{ type: String }],
+      },
+      dmarc: { present: Boolean, policy: String },
+      dkim: { selectors: [{ type: String }], providers: [{ type: String }] },
+      verifications: [{ type: String }],
+      m365: { tenantId: String, region: String, error: String, skipped: Boolean },
+    },
     ml: { label: { type: Number, default: null }, score: { type: Number, default: null } },
     similarity: { type: Number, min: 0, max: 1 },
     punycode: { type: Boolean, default: false },
@@ -83,6 +100,10 @@ const sightingSchema = new Schema(
 
 sightingSchema.index({ domainId: 1, lookalike: 1 }, { unique: true });
 sightingSchema.index({ userId: 1, state: 1 });
+sightingSchema.index(
+  { userId: 1, "mail.m365.tenantId": 1 },
+  { partialFilterExpression: { "mail.m365.tenantId": { $type: "string" } } }
+);
 
 module.exports = model("Sighting", sightingSchema);
 module.exports.SEVERITIES = SEVERITIES;
