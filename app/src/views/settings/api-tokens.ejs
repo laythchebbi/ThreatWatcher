@@ -22,7 +22,7 @@
   <div class="tw-panel-head"><h2 id="endpoint-h">MCP endpoint</h2><span class="tw-meta">streamable HTTP · read only</span></div>
   <div class="tw-panel-section tw-form">
     <label class="tw-field"><span>URL</span><input class="tw-input tw-mono" type="text" readonly value="<%= endpoint %>" onfocus="this.select()"></label>
-    <label class="tw-field"><span>Client config</span><textarea class="tw-input tw-mono" rows="9" readonly onfocus="this.select()"><%= clientConfig %></textarea></label>
+    <label class="tw-field"><span>Client config</span><textarea class="tw-input tw-mono" rows="11" style="height:auto;padding:8px 10px;resize:vertical" readonly onfocus="this.select()"><%= clientConfig %></textarea></label>
     <p class="tw-help" style="margin:0">Tools: list_domains, list_open_threats, get_sighting, posture_summary, list_leak_mentions. They return structured facts only: no page content, no page titles and no leak text, so a lookalike site cannot slip instructions to your assistant.</p>
   </div>
 </section>
