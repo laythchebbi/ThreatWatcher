@@ -71,6 +71,7 @@ function createApp() {
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
+  app.use("/scan", require("./routes/free-scan"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

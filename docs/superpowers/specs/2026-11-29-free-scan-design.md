@@ -15,7 +15,8 @@ row describes; the calls below were made in this session.
    - **Lookalikes**: permutations of the name that resolve (A record), wildcard TLDs removed.
    - **Live clones**: lookalikes whose page answers 2xx and either shows a password form with
      the brand name, or whose visible text is at least 50% similar to the real site.
-   - **Mail-ready**: lookalikes with an MX record or an SPF record. Feature #1 adds the deeper
+   - **Mail-ready**: lookalikes with an MX record or an SPF record that authorises a sender
+     (`v=spf1 -all` alone says the name sends no mail, so it does not count). Feature #1 adds the deeper
      signals (provider includes, DKIM, Microsoft 365 tenant); this count uses what the base
      already collects plus one TXT lookup per resolving name.
    - **Posture grade**: A to F from the existing `checkPosture` (SPF, DMARC, DKIM).
@@ -105,3 +106,11 @@ party. Candidates under a reserved TLD are dropped before DNS.
 - No link to `/scan` from the sign-in page or nav; the owner decides where to advertise it.
 - No CAPTCHA; the limits above are the only gate. Add one if the page is abused.
 - Counts are a one-off snapshot with no watch, events or email.
+- Two requests for the same uncached domain in the same instant can both queue a scan; the
+  second overwrites the first's row. Harmless (same result), so no lock.
+- The scanned name is refused when it points at carrier-grade NAT (100.64.0.0/10) as well as
+  private ranges. The shared `isPrivateIp` in `watch/http.js` (used by `fetchPage` for every
+  lookalike page) does not cover 100.64.0.0/10; left alone here because the watch cycle owns
+  that file. Worth adding there.
+- The posture finding "set your selector on this page" points at the signed-in domain page,
+  so the public page and the PDF drop that phrase.
