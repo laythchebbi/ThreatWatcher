@@ -85,15 +85,17 @@ that account until the next tick.
 ## Feeds
 
 One feed token per account: 32 random bytes, stored as a SHA-256 hash, shown once, rotatable.
-The token is part of the path, so the feed routes overwrite `req.originalUrl` before the
-request logger writes the line.
+The token is part of the path, and pino-http serialises the URL when the request starts, so
+`app.js` mounts the feed router ahead of the request logger; the feed handler writes its own log
+line with the token replaced by `[token]`. A test pins that order.
 
 - `GET /dns-filters/feed/<token>/rpz.zone`: `text/dns`. `$TTL 300`, an SOA with
   `localhost.` as primary, refresh 300, retry 60, expire 7 days, minimum 300, an NS of
   `localhost.`, then `host CNAME .` and `*.host CNAME .` for each active entry, sorted. Owner
   names are relative, so the customer picks the zone name. The serial is the Unix time (seconds)
   of the last change to the listed set (an activation, removal or expiry), so it moves only when
-  the content does.
+  the content does. `?origin=<zone>` adds a `$ORIGIN` line for loaders that do not supply the
+  zone name (PowerDNS's file loader is not confirmed either way).
 - `GET /dns-filters/feed/<token>/windows.json`: `{ v: 1, account, generatedAt, notAfter,
 protected, entries: [{ id, host, expiresAt }] }`, `notAfter` = generatedAt + 72 h.
 
@@ -121,10 +123,15 @@ on this Mac. It:
    A policy name that exists but is not in its state is left alone and logged;
 6. saves state atomically. `-WhatIf` reports without changing anything.
 
-Setup notes are in `app/scripts/windows-dns/README.md`. The harness is
+Exit codes: 0 ok, 1 bad config, 2 feed unreachable, 3 feed refused, 4 a DNS server failed.
+Setup notes are in `app/scripts/windows-dns/README.md` (and `app/scripts/rpz/README.md` for
+Unbound, BIND and PowerDNS). Signed-in customers download the script, its example config and
+both notes from `/dns-filters/downloads/<name>` (fixed names only). The harness is
 `app/scripts/windows-dns/tests/Harness.ps1` (stubbed DnsServer cmdlets and web call), run by
 `tests/dnsfilter-script.test.js` under `pwsh` when present, plus one case on a feed built by
-Node.
+Node. PSScriptAnalyzer's `PSUseCompatibleSyntax` rule (targets 5.1 and 7.0) reports nothing.
+Windows PowerShell 5.1 itself is not on this Mac, so a 5.1 run of the harness is still to do
+on a Windows host (`powershell -NoProfile -File Harness.ps1`).
 
 ## Data
 

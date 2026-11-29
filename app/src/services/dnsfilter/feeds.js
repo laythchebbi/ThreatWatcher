@@ -38,11 +38,18 @@ function rpzSerial(entries, now) {
 
 const isoSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/** @param {FeedEntry[]} entries */
-function rpzZone(entries, now) {
+/**
+ * @param {FeedEntry[]} entries
+ * @param {Date} now
+ * @param {{ origin?: string }} [opts] origin: emit `$ORIGIN` for loaders that do not supply the
+ *   zone name themselves. Ignored unless it is a plain host name.
+ */
+function rpzZone(entries, now, { origin } = {}) {
+  const o = typeof origin === "string" ? normaliseHost(origin) : null;
   const lines = [
     "; Threat Watcher response policy zone: confirmed lookalikes, each with an expiry.",
     `; Generated ${isoSecond(now)}. Owner names are relative to the zone name you configure.`,
+    ...(o ? [`$ORIGIN ${o}.`] : []),
     "$TTL 300",
     `@ IN SOA localhost. hostmaster.localhost. ( ${rpzSerial(entries, now)} 300 60 604800 300 )`,
     "@ IN NS localhost.",

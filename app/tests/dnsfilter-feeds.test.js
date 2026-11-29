@@ -119,3 +119,11 @@ test("the Windows feed carries account, times, protected names and entries", () 
     ],
   });
 });
+
+test("an origin, when asked for, becomes the first directive; a bad one is ignored", () => {
+  const zone = feeds.rpzZone(ENTRIES, NOW, { origin: "TW.rpz." });
+  const lines = zone.split("\n").filter((l) => l && !l.startsWith(";"));
+  assert.equal(lines[0], "$ORIGIN tw.rpz.");
+  const bad = feeds.rpzZone(ENTRIES, NOW, { origin: "x.\n@ NS evil." });
+  assert.doesNotMatch(bad, /\$ORIGIN|evil/);
+});

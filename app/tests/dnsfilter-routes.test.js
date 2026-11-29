@@ -174,6 +174,11 @@ test("the feed token is shown once; both feeds answer with it and 404 without it
   assert.match(text, /^acme-login\.com CNAME \.$/m);
   assert.match(text, /^\*\.acme-login\.com CNAME \.$/m);
 
+  const withOrigin = await (
+    await fetch(`${base}/dns-filters/feed/${token}/rpz.zone?origin=threatwatcher.rpz`)
+  ).text();
+  assert.match(withOrigin, /^\$ORIGIN threatwatcher\.rpz\.$/m);
+
   const win = await fetch(`${base}/dns-filters/feed/${token}/windows.json`);
   assert.equal(win.status, 200);
   const body = /** @type {any} */ (await win.json());
@@ -201,4 +206,28 @@ test("the feed routes are mounted before the request logger, so tokens never rea
   assert.ok(feedAt >= 0, "feed router found");
   assert.ok(loggerAt >= 0, "request logger found");
   assert.ok(feedAt < loggerAt, `feed router (${feedAt}) before logger (${loggerAt})`);
+});
+
+test("signed-in users can download the Windows script, its example config and the setup notes", async (t) => {
+  const { fetchWithCookies, base } = await signedIn(t);
+  const ps = await fetchWithCookies("/dns-filters/downloads/Sync-ThreatWatcherDnsPolicy.ps1");
+  assert.equal(ps.status, 200);
+  assert.match(
+    ps.headers.get("content-disposition"),
+    /attachment; filename="Sync-ThreatWatcherDnsPolicy\.ps1"/
+  );
+  assert.match(await ps.text(), /Add-DnsServerQueryResolutionPolicy/);
+  for (const name of ["dns-config.example.json", "windows-dns-README.md", "rpz-README.md"])
+    assert.equal((await fetchWithCookies(`/dns-filters/downloads/${name}`)).status, 200, name);
+  assert.equal(
+    (await fetchWithCookies("/dns-filters/downloads/..%2F..%2Fpackage.json")).status,
+    404
+  );
+  assert.equal((await fetchWithCookies("/dns-filters/downloads/Harness.ps1")).status, 404);
+  const anon = await fetch(`${base}/dns-filters/downloads/Sync-ThreatWatcherDnsPolicy.ps1`, {
+    redirect: "manual",
+  });
+  assert.equal(anon.status, 302);
+  const page = await (await fetchWithCookies("/dns-filters")).text();
+  assert.match(page, /href="\/dns-filters\/downloads\/Sync-ThreatWatcherDnsPolicy\.ps1"/);
 });

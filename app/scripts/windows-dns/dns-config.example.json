@@ -1,0 +1,10 @@
+{
+  "FeedUrl": "https://watch.example.com/dns-filters/feed/<token>/windows.json",
+  "AccountId": "<account id shown in the feed>",
+  "DnsServers": ["DNS01", "DNS02"],
+  "ProtectedDomains": ["corp.example.local", "example.com"],
+  "StatePath": "C:\\ProgramData\\ThreatWatcher\\dns-state.json",
+  "LogPath": "C:\\ProgramData\\ThreatWatcher\\dns-sync.jsonl",
+  "MaxNewPerRun": 50,
+  "Action": "DENY"
+}

@@ -1,3 +1,4 @@
+const path = require("node:path");
 const { Router } = require("express");
 const mongoose = require("mongoose");
 const { env } = require("../config");
@@ -77,7 +78,8 @@ async function serveFeed(req, res, next, which) {
     } else {
       const now = new Date();
       res.set("cache-control", "no-store");
-      if (which === "rpz") res.type("text/dns").send(await service.rpzFor(cfg, now));
+      const origin = typeof req.query.origin === "string" ? req.query.origin : undefined;
+      if (which === "rpz") res.type("text/dns").send(await service.rpzFor(cfg, now, { origin }));
       else res.json(await service.feedFor(cfg, now));
       await service.notePull(cfg, which, now);
     }
@@ -289,6 +291,26 @@ router.post("/partners", perUser, async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
+});
+
+// The customer-side files, by fixed name only (no path from the request reaches the disk).
+const SCRIPTS = path.join(__dirname, "../../scripts");
+const DOWNLOADS = {
+  "Sync-ThreatWatcherDnsPolicy.ps1": ["windows-dns/Sync-ThreatWatcherDnsPolicy.ps1", "text/plain"],
+  "dns-config.example.json": ["windows-dns/dns-config.example.json", "application/json"],
+  "windows-dns-README.md": ["windows-dns/README.md", "text/markdown"],
+  "rpz-README.md": ["rpz/README.md", "text/markdown"],
+};
+
+router.get("/downloads/:name", (req, res, next) => {
+  const hit = Object.prototype.hasOwnProperty.call(DOWNLOADS, req.params.name)
+    ? DOWNLOADS[req.params.name]
+    : null;
+  if (!hit) return next();
+  res.type(hit[1]);
+  return res.download(path.join(SCRIPTS, hit[0]), req.params.name, (err) => {
+    if (err && !res.headersSent) next(err);
+  });
 });
 
 // Shown once: the page renders the URLs directly instead of redirecting.

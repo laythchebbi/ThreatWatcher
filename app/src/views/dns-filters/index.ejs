@@ -45,15 +45,15 @@
   <div class="tw-panel-body">
     <% if (!entries.length) { %><p class="tw-panel-section tw-fg-2" style="margin:0">No block yet.</p><% } else { %>
     <table class="tw-table">
-      <thead><tr><th scope="col">Lookalike</th><th scope="col">State</th><th scope="col">Starts</th><th scope="col">Expires</th><th scope="col" class="tw-hide-sm">Filters</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">State</th><th scope="col" class="tw-hide-sm">Starts</th><th scope="col">Expires</th><th scope="col" class="tw-hide-sm">Filters</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
       <tbody>
       <% entries.forEach(function (e) { %>
         <tr>
           <td class="tw-mono"><%= e.host %></td>
           <td><span class="tw-chip<%= e.state === "active" ? " tw-chip-warn" : e.state === "pending" ? " tw-chip-info" : "" %>"><%= stateLabels[e.state] %></span><% if (e.endReason) { %><span class="tw-sub"><%= e.endReason.replace(/_/g, " ") %></span><% } %></td>
-          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.activatedAt || e.activatesAt) %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= fmtTime(e.activatedAt || e.activatesAt) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
-          <td class="tw-hide-sm"><% if (e.targets.length) { %><% e.targets.forEach(function (t) { %><span class="tw-sub"><%= t.kind %>: <%= targetLabels[t.state] %><%= t.error ? " (" + t.error + ")" : "" %></span><% }); %><% } else { %><span class="tw-fg-3">feeds only</span><% } %></td>
+          <td class="tw-hide-sm"><% if (e.targets.length) { %><% e.targets.forEach(function (t) { %><span class="tw-sub"><%= t.kind %>: <%= targetLabels[t.state] %><%= t.error ? " (" + t.error + ")" : "" %></span><% }); %><% } else if (e.state === "pending") { %><span class="tw-fg-3">after the warning</span><% } else { %><span class="tw-fg-3">feeds only</span><% } %></td>
           <td class="end">
             <% if (e.state === "pending" || e.state === "active") { %>
             <div class="tw-row-actions">
@@ -105,7 +105,7 @@
   <% }); %>
   <div class="tw-panel-section">
     <h3 style="margin:0 0 6px">RPZ feed and Windows DNS script</h3>
-    <p class="tw-help" style="margin:0 0 8px">Your resolver pulls the RPZ zone (Unbound takes it by URL; BIND and PowerDNS through a fetch-and-reload job). Windows DNS Server 2016 or later runs our PowerShell script on a schedule; it keeps one query resolution policy per block. Setup notes are in the script's README.</p>
+    <p class="tw-help" style="margin:0 0 8px">Your resolver pulls the RPZ zone (Unbound takes it by URL; BIND and PowerDNS through a fetch-and-reload job). Windows DNS Server 2016 or later runs our PowerShell script on a schedule; it keeps one query resolution policy per block. Download the <a href="/dns-filters/downloads/Sync-ThreatWatcherDnsPolicy.ps1">Windows script</a>, its <a href="/dns-filters/downloads/dns-config.example.json">example config</a> and <a href="/dns-filters/downloads/windows-dns-README.md">setup notes</a>, or the <a href="/dns-filters/downloads/rpz-README.md">RPZ setup notes</a> for Unbound, BIND and PowerDNS.</p>
     <p class="tw-help" style="margin:0 0 8px">Last pull: RPZ <span class="tw-mono"><%= cfg.lastPull && cfg.lastPull.rpz ? fmtTime(cfg.lastPull.rpz) + " UTC" : "never" %></span>, Windows <span class="tw-mono"><%= cfg.lastPull && cfg.lastPull.windows ? fmtTime(cfg.lastPull.windows) + " UTC" : "never" %></span></p>
     <form method="post" action="/dns-filters/feed-token" style="margin:0" <%- cfg.feedTokenHash ? "onsubmit=\"return confirm('Make a new feed token? The current addresses stop working.')\"" : "" %>>
       <button class="tw-btn tw-btn-sm" type="submit"><%= cfg.feedTokenHash ? "Make a new feed token" : "Create feed token" %></button>

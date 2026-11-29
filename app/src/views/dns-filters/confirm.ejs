@@ -21,7 +21,7 @@
   </div>
   <form method="post" action="/dns-filters/block/<%= sighting._id %>" class="tw-panel-section tw-form">
     <label class="tw-field"><span>Expiry (days after it starts, 1 to 90)</span><input class="tw-input tw-mono" name="days" type="number" min="1" max="90" step="1" value="<%= days %>" required></label>
-    <label class="tw-field" style="flex-direction:row;align-items:flex-start;gap:10px"><input type="checkbox" name="confirm" value="yes" style="margin-top:4px"><span>I have checked <span class="tw-mono"><%= sighting.lookalike %></span> and confirm it is malicious. Block it in the filters listed above.</span></label>
+    <label style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" name="confirm" value="yes" style="margin-top:3px;flex:none"><span>I have checked <span class="tw-mono"><%= sighting.lookalike %></span> and confirm it is malicious. Block it in the filters listed above.</span></label>
     <div><button class="tw-btn tw-btn-primary" type="submit">Schedule the block</button></div>
   </form>
 </section>

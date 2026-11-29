@@ -324,8 +324,8 @@ async function feedFor(cfg, now = new Date()) {
 }
 
 /** The RPZ zone text for a config row. */
-async function rpzFor(cfg, now = new Date()) {
-  return feeds.rpzZone(/** @type {any[]} */ (await feedEntries(cfg.userId)), now);
+async function rpzFor(cfg, now = new Date(), opts = {}) {
+  return feeds.rpzZone(/** @type {any[]} */ (await feedEntries(cfg.userId)), now, opts);
 }
 
 /** Record when a feed was last pulled (not an audit row; see spec "Audit log"). */
