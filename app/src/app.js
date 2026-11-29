@@ -75,6 +75,7 @@ function createApp() {
   app.use("/domains", domainRoutes);
   app.use("/settings/beacon", beaconRoutes.settingsRouter);
   app.use("/domains", require("./routes/advisor"));
+  app.use("/domains", require("./routes/dossier"));
   app.use("/settings", require("./routes/settings"));
   app.use("/settings/people", require("./routes/people"));
   app.use("/settings/check", require("./routes/check-settings"));
