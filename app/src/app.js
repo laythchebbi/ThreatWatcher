@@ -77,6 +77,8 @@ function createApp() {
   app.use("/domains", require("./routes/advisor"));
   app.use("/settings", require("./routes/settings"));
   app.use("/settings/people", require("./routes/people"));
+  app.use("/settings/check", require("./routes/check-settings"));
+  app.use("/check", require("./routes/check"));
   app.use("/dark-web", darkwebRoutes);
   app.use("/triage", require("./routes/triage"));
   app.use(require("./routes/suppliers"));

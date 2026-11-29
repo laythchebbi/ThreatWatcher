@@ -124,6 +124,8 @@ function ownedModels() {
     m.AiWatchState,
     m.AiWatchRun,
     m.AdvisorCandidate,
+    m.CheckPage,
+    m.PhishReport,
   ];
 }
 

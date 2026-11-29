@@ -34,6 +34,12 @@ link out of the log. Behind nginx set `TRUST_PROXY=loopback` so the per-IP
 rate limits see real client addresses. Add a domain, press **Scan now** or wait for the
 minute tick, and the first watch cycle (the baseline) fills the domain page.
 
+## "Is this really us?" page
+
+Settings → Check page sets the owned domains and numbers and the scam-number list, and gives the
+public link `/check/<slug>` (English, `?lang=fr` for French). Reports land in `phish_reports`.
+Design: `docs/superpowers/specs/2026-11-29-is-this-us-design.md`.
+
 ## Fonts and look
 
 The interface uses fonts served by the app itself from `src/public/fonts/`

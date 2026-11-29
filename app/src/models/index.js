@@ -17,4 +17,6 @@ module.exports = {
   AdvisorCandidate: require("./advisorCandidate"),
   FreeScan: require("./freeScan"),
   FreeScanClaim: require("./freeScanClaim"),
+  CheckPage: require("./checkPage"),
+  PhishReport: require("./phishReport"),
 };

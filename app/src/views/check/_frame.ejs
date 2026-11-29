@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+<meta charset="utf-8">
+<title><%= pageTitle %></title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<%- include("../partials/head") %>
+<style>
+  .chk-card { width: 100%; max-width: 560px; padding: 32px; background: var(--tw-bg-1); border: 1px solid var(--tw-line); border-radius: var(--tw-radius-lg); }
+  .chk-top { display: flex; justify-content: flex-end; font-size: 12px; margin-bottom: 8px; }
+  .chk-card h1 { font-family: var(--tw-font-display); font-size: 24px; line-height: 1.25; margin: 0 0 10px; color: var(--tw-fg-0); overflow-wrap: anywhere; }
+  .chk-lede { color: var(--tw-fg-1); font-size: 14px; line-height: 1.55; margin: 0 0 20px; }
+  .chk-card form { display: grid; gap: 12px; }
+  .chk-card textarea.tw-input { min-height: 72px; resize: vertical; }
+  .chk-verdict { margin-top: 22px; padding: 14px 16px; border: 1px solid var(--tw-line-strong); border-left-width: 4px; border-radius: var(--tw-radius); background: var(--tw-bg-2); }
+  .chk-verdict h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-family: var(--tw-font-display); font-size: 18px; }
+  .chk-verdict p { margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: var(--tw-fg-1); }
+  .chk-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; font: 700 14px var(--tw-font-mono); color: var(--tw-bg-0); }
+  .chk-ours { border-left-color: var(--tw-safe); }
+  .chk-ours h2 { color: var(--tw-safe); }
+  .chk-ours .chk-mark { background: var(--tw-safe); border-radius: 50%; }
+  .chk-impostor { border-left-color: var(--tw-critical); }
+  .chk-impostor h2 { color: var(--tw-critical); }
+  .chk-impostor .chk-mark { background: var(--tw-critical); border-radius: 2px; }
+  .chk-unknown { border-left-color: var(--tw-warn); }
+  .chk-unknown h2 { color: var(--tw-warn); }
+  .chk-unknown .chk-mark { background: var(--tw-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: 6px; }
+  .chk-checked { font-family: var(--tw-font-mono); font-size: 12px; color: var(--tw-fg-2); overflow-wrap: anywhere; }
+  .chk-msg { margin-top: 18px; border-radius: var(--tw-radius); padding: 10px 12px; font-size: 13px; border: 1px solid; color: var(--tw-fg-0); }
+  .chk-msg.error { background: var(--tw-critical-soft); border-color: var(--tw-critical); }
+  .chk-msg.info { background: var(--tw-info-soft); border-color: var(--tw-info); }
+  .chk-report { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--tw-line); }
+  .chk-report h2 { font-family: var(--tw-font-display); font-size: 16px; margin: 0 0 6px; }
+  .chk-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .chk-foot { margin-top: 24px; font-size: 12px; color: var(--tw-fg-3); line-height: 1.5; }
+</style>
+</head>
+<body>
+<main class="tw-frame-center">
+  <div class="chk-card tw-frame">
