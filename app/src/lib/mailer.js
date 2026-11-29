@@ -16,7 +16,7 @@ function getTransport() {
 /**
  * Send one email. With SMTP_URL it goes through nodemailer from MAIL_FROM; without it the
  * message is only logged. Production logs never carry the body (it holds tokens and links).
- * @param {{ to: string, subject: string, text: string, html?: string, headers?: Record<string, string> }} msg
+ * @param {{ to: string, subject: string, text: string, html?: string, headers?: Record<string, string>, attachments?: { filename: string, content: Buffer, contentType: string }[] }} msg
  */
 async function send(msg) {
   if (!isProd) outbox.push(msg);

@@ -74,6 +74,8 @@ module.exports = {
     mail("Your Threat Watcher account was deleted", [
       "Your account and everything it watched were deleted, as you asked. No further alerts will be sent.",
     ]),
+  // Scheduled report (services/reports/deliver.js): the wording arrives already localised.
+  scheduledReport: ({ subject, paragraphs, link }) => mail(subject, paragraphs, link),
   connectorTest: ({ connectorName }) =>
     mail("Threat Watcher test alert", [
       `This is a test from the connector "${connectorName}". Real alerts will arrive here the same way.`,

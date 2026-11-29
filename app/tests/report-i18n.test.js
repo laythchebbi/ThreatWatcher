@@ -39,7 +39,7 @@ test("numbers, percents and durations use each language's conventions", () => {
   assert.equal(fr.duration(84), `3,5${NBSP}jours`);
   assert.equal(en.duration(24 * 400), "400 days");
   assert.equal(en.duration(null), "n/a");
-  assert.equal(fr.duration(null), "s.o.");
+  assert.equal(fr.duration(null), "n.d.");
 });
 
 test("dates: long form per language, '1er' for the first of the month in French", () => {
@@ -60,6 +60,7 @@ test("period titles and ranges", () => {
   assert.equal(formatter("fr").periodName(m), "novembre 2026");
   assert.equal(formatter("en").periodName(q), "Q4 2026");
   assert.equal(formatter("fr").periodName(q), "4e trimestre 2026");
+  assert.equal(formatter("fr").periodName(periodFromKey("2027-Q1", "UTC")), "1er trimestre 2027");
   assert.equal(formatter("en").range(m), "November 1, 2026 to November 30, 2026");
   assert.equal(formatter("fr").range(m), `du 1er${NBSP}novembre 2026 au 30${NBSP}novembre 2026`);
   assert.equal(formatter("fr").t("footerPage", { i: 2, n: 3 }), "Page 2 de 3");
