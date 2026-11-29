@@ -117,6 +117,8 @@ function ownedModels() {
     m.TriageModel,
     m.Beacon,
     m.BeaconHit,
+    require("../models/personMatch"),
+    require("../models/watchedPerson"),
   ];
 }
 
