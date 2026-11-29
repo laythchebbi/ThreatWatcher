@@ -15,4 +15,6 @@ module.exports = {
   AiWatchState: require("./aiWatchState"),
   AiWatchRun: require("./aiWatchRun"),
   AdvisorCandidate: require("./advisorCandidate"),
+  FreeScan: require("./freeScan"),
+  FreeScanClaim: require("./freeScanClaim"),
 };

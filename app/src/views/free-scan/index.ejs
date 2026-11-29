@@ -1,0 +1,12 @@
+<%- include("_top") %>
+  <section class="fs-card tw-frame">
+    <h1>Who is pretending to be you?</h1>
+    <p class="tw-lede">Enter your domain. We look for registered lookalikes, pages that copy your site, lookalikes set up for email, and grade your own SPF, DMARC and DKIM. You get the counts now; the names follow once you prove the domain is yours.</p>
+    <% if (error) { %><div class="fs-msg error" role="alert"><%= error %></div><% } %>
+    <form class="fs-form" method="post" action="/scan">
+      <label class="tw-sr-only" for="domain">Domain to scan</label>
+      <input class="tw-input tw-mono" id="domain" name="domain" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="300" placeholder="acme.com" value="<%= domain %>" required>
+      <button class="tw-btn tw-btn-primary tw-btn-lg" type="submit">Scan</button>
+    </form>
+  </section>
+<%- include("_bottom") %>
