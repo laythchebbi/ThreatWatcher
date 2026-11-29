@@ -1,0 +1,106 @@
+<style>
+  .dossier-notice { border: 1px solid var(--tw-critical); background: var(--tw-critical-soft); color: var(--tw-fg-0); padding: 10px 14px; border-radius: var(--tw-radius); margin: 0 0 16px; }
+  .dossier-notice strong { color: var(--tw-critical); }
+  .dossier-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .dossier-el { border-top: 1px solid var(--tw-line); padding: 14px 16px; }
+  .dossier-el:first-of-type { border-top: 0; }
+  .dossier-el h3 { font-size: 14px; margin: 0 0 2px; }
+  .dossier-el h4 { font-family: var(--tw-font-display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tw-accent); margin: 12px 0 6px; }
+  .dossier-el ul, .dossier-forum ul { margin: 0; padding-left: 18px; }
+  .dossier-el li, .dossier-forum li { margin: 3px 0; }
+  .dossier-strength { font-family: var(--tw-font-mono); font-size: 12px; color: var(--tw-fg-2); }
+  .dossier-strength[data-s="supports"] { color: var(--tw-safe); }
+  .dossier-forum { padding: 14px 16px; border-top: 1px solid var(--tw-line); }
+  .dossier-forum h3 { font-size: 14px; margin: 0 0 4px; }
+  .dossier-rows { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 6px 16px; margin: 0; padding: 14px 16px; }
+  .dossier-rows dt { color: var(--tw-fg-2); font-size: 12px; }
+  .dossier-rows dd { margin: 0; overflow-wrap: anywhere; }
+  .dossier-foot { margin-top: 16px; }
+  @media (max-width: 640px) { .dossier-rows { grid-template-columns: 1fr; } .dossier-rows dd { margin-bottom: 6px; } }
+</style>
+<div lang="<%= d.lang === "fr" ? "fr-CA" : "en" %>">
+<div class="tw-page-head">
+  <div>
+    <p class="tw-case tw-display"><%= d.caseRef %></p>
+    <h1><%= d.title %></h1>
+    <p class="tw-mono" style="margin:4px 0 0;font-size:16px"><%= d.facts.lookalike %><% if (d.facts.unicode) { %> <span class="tw-fg-2" style="font-size:13px">(<%= d.labels.shownAs %> <%= d.facts.unicode %>)</span><% } %></p>
+    <p class="tw-meta" style="margin:6px 0 0"><%= d.prepared %></p>
+  </div>
+  <div class="tw-row-actions dossier-tools">
+    <a class="tw-btn tw-btn-primary" href="<%= pdfHref %>" download><%= d.labels.downloadPdf %></a>
+    <a class="tw-btn tw-btn-ghost" href="<%= otherHref %>" hreflang="<%= d.lang === "fr" ? "en" : "fr-CA" %>"><%= d.labels.otherLang %></a>
+    <a class="tw-btn tw-btn-ghost" href="<%= backHref %>"><%= d.labels.back %></a>
+  </div>
+</div>
+
+<p class="dossier-notice" role="note"><strong><%= d.noticeShort %>.</strong> <%= d.noticeRest %></p>
+
+<% d.warnings.forEach(function (w) { %><div class="tw-banner tw-banner-critical" role="alert" style="margin:0 0 16px"><%= w %></div><% }); %>
+
+<section class="tw-panel" aria-labelledby="dossier-facts-h" style="margin-bottom:16px">
+  <div class="tw-panel-head"><h2 id="dossier-facts-h"><%= d.labels.facts %></h2></div>
+  <dl class="dossier-rows">
+    <% d.factRows.forEach(function (f) { %><dt><%= f.label %></dt><dd<%- f.mono ? ' class="tw-mono"' : "" %>><%= f.value %></dd><% }); %>
+  </dl>
+</section>
+
+<section class="tw-panel" aria-labelledby="dossier-forum-h" style="margin-bottom:16px">
+  <div class="tw-panel-head"><h2 id="dossier-forum-h"><%= d.labels.forum %></h2></div>
+  <div class="tw-panel-section"><p style="margin:0"><%= d.forum.summary %></p></div>
+  <% d.forum.options.forEach(function (o) { %>
+    <div class="dossier-forum" data-policy="<%= o.id %>">
+      <h3><a href="<%= o.url %>"><%= o.name %></a></h3>
+      <p class="tw-meta" style="margin:0 0 8px"><%= o.policyLine %></p>
+      <ul>
+        <% o.notes.forEach(function (n) { %><li><%= n %></li><% }); %>
+        <% o.providers.forEach(function (p) { %>
+          <li><a href="<%= p.url %>"><%= p.name %></a><%= p.rest %>
+            <% if (p.fees.length) { %><ul><% p.fees.forEach(function (f) { %><li class="tw-fg-2"><%= f %></li><% }); %></ul><% } %>
+          </li>
+        <% }); %>
+      </ul>
+    </div>
+  <% }); %>
+  <% if (d.forum.registryNote) { %><div class="dossier-forum"><p style="margin:0"><%= d.forum.registryNote %></p></div><% } %>
+</section>
+
+<section class="tw-panel" aria-labelledby="dossier-el-h" style="margin-bottom:16px">
+  <div class="tw-panel-head"><h2 id="dossier-el-h"><%= d.labels.elements %></h2></div>
+  <% d.elements.forEach(function (el) { %>
+    <div class="dossier-el" data-element="<%= el.id %>">
+      <h3><%= el.title %></h3>
+      <p class="tw-meta tw-mono" style="margin:0"><%= el.refs %></p>
+      <h4><%= d.labels.observed %></h4>
+      <ul>
+        <% el.evidence.forEach(function (e) { %><li data-code="<%= e.code %>"><%= e.text %> <span class="dossier-strength" data-s="<%= e.strengthId %>">[<%= e.strength %><%= e.at ? ", " + e.at : "" %>]</span></li><% }); %>
+        <% if (!el.evidence.length) { %><li class="tw-fg-3"><%= d.labels.noEvidence %></li><% } %>
+      </ul>
+      <h4><%= d.labels.youAdd %></h4>
+      <ul><% el.gaps.forEach(function (g) { %><li><%= g %></li><% }); %></ul>
+    </div>
+  <% }); %>
+</section>
+
+<div class="tw-grid-main">
+  <section class="tw-panel" aria-labelledby="dossier-next-h">
+    <div class="tw-panel-head"><h2 id="dossier-next-h"><%= d.labels.nextSteps %></h2></div>
+    <div class="tw-panel-section"><ul style="margin:0;padding-left:18px"><% d.nextSteps.forEach(function (s) { %><li style="margin:3px 0"><%= s %></li><% }); %></ul></div>
+  </section>
+  <section class="tw-panel" aria-labelledby="dossier-log-h">
+    <div class="tw-panel-head"><h2 id="dossier-log-h"><%= d.labels.log %></h2><span class="tw-meta">UTC</span></div>
+    <ul class="tw-list">
+      <% d.log.forEach(function (e) { %><li><span class="line"><span class="tw-sev" data-sev="<%= e.severityId %>"><%= e.severity %></span><span><%= e.label %></span></span><span class="line tw-meta"><%= e.at %></span></li><% }); %>
+      <% if (!d.log.length) { %><li class="tw-empty"><%= d.labels.noLog %></li><% } %>
+    </ul>
+  </section>
+</div>
+
+<section class="tw-panel" aria-labelledby="dossier-src-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="dossier-src-h"><%= d.labels.sources %></h2></div>
+  <div class="tw-panel-section"><ul style="margin:0;padding-left:18px">
+    <% d.sources.forEach(function (s) { %><li style="margin:3px 0"><a href="<%= s.url %>"><%= s.label %></a> <span class="tw-meta">(<%= s.checked %>)</span></li><% }); %>
+  </ul></div>
+</section>
+
+<p class="dossier-notice dossier-foot" role="note"><strong><%= d.noticeShort %>.</strong> <%= d.noticeRest %></p>
+</div>

@@ -78,6 +78,7 @@
                   <% if (s.state === "open") { %>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="dismiss" aria-label="Dismiss <%= s.lookalike %>">Dismiss</button>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="ignore" aria-label="Ignore <%= s.lookalike %>">Ignore</button>
+                    <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/domains/<%= domain._id %>/sightings/<%= s._id %>/dossier" aria-label="Recovery dossier for <%= s.lookalike %>">Dossier</a>
                   <% } else { %>
                     <span class="tw-chip"><%= s.state %></span>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="reopen" aria-label="Reopen <%= s.lookalike %>">Reopen</button>
