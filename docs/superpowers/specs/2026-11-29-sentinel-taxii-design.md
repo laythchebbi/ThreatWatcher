@@ -157,13 +157,28 @@ because resending the same object would fail again. Secrets and tokens are never
   API supports neither SCOs nor observed-data. The indicator pattern carries the domain.
 - **Client secret encrypted at rest** with AES-256-GCM, key from HKDF over `SESSION_PASSWORD`
   (info `tw-intel-secret-v1`), so no new env var. Rotating `SESSION_PASSWORD` makes stored
-  secrets unreadable; the page then asks for the secret again. The connectors plan will need
-  the same helper; it can move there later.
+  secrets unreadable; the page then asks for the secret again. The f04 branch adds a similar
+  helper at `app/src/lib/secret-box.js` (different path, no file conflict); after both merge,
+  keep one and point the other's callers at it.
+- **Mongoose 8.24.11**, pinned in `app/` and `backend/` in its own commit, the same as the f01,
+  f04 and f07 branches: 8.24.4 had a high advisory (GHSA-gg4r-jv3p-qx3c and three others) on
+  2026-11-29. The nodemailer moderate is left alone.
+- **Unticked checkboxes are filled in before parsing.** zod 4 rejects a missing key with
+  "expected nonoptional" even when its union allows `undefined`; `parseConfig` sets `""` first.
 - **Public cloud only** (`login.microsoftonline.com`, `monitor.azure.com`,
   `api.ti.sentinel.azure.com`). Government and 21Vianet clouds can be added with a cloud field.
 - **Delivery uses the built-in `fetch`** without a dispatcher: the hosts are fixed Microsoft
   hosts, not customer-supplied URLs, so the SSRF-pinned client in `http.js` is not needed.
 - **Events and indicators share one minimum severity**, set on the feed.
+
+## Verification
+
+- The app's own validator (`stix-validate.js`) checks every object before it is stored and
+  again before upload; tests build each object type and break each rule.
+- Cross-check with the OASIS `stix2-validator` (strict types, all checks), run offline in a
+  scratch virtualenv on a bundle of the marking, the producer, a live indicator and an expired
+  punycode indicator: "STIX JSON: Valid". Its only warnings are code 103, "not a valid UUIDv4
+  ID", which follows from the UUIDv5 decision above.
 
 ## What it cannot do
 
@@ -177,8 +192,11 @@ because resending the same object would fail again. Secrets and tokens are never
 
 ## Files
 
-New: `models/intelFeed.js`, `models/stixObject.js`, `services/intel/{stix,stix-validate,feed-sync,secret-box,entra-token,logs-ingestion,sentinel-stix,job,feeds}.js`,
+New: `models/intelFeed.js`, `models/stixObject.js`,
+`services/intel/{stix,stix-validate,feed-sync,feeds,secret-box,entra-token,ms-http,sentinel-config,logs-ingestion,sentinel-stix,job}.js`,
 `routes/taxii.js`, `routes/feeds.js`, `views/settings/feeds.ejs`, `data/sentinel/dcr-stream.json`,
-tests for each. Shared edits (one or two lines each): `app.js` (mount two routers), `server.js`
-(start and stop the job), `models/index.js` (two models), `services/account.js` (delete the
-rows with the account), `views/settings/_nav.ejs` (the tab).
+tests for each. Shared edits (one or two lines each): `app.js` (mount `/taxii2` before
+`readSession`, `/settings/feeds` before `/settings`), `server.js` (start and stop the job),
+`models/index.js` (two models), `services/account.js` (`ownedModels` gains both),
+`views/settings/_nav.ejs` (a Feeds tab), and `app/package.json`, `backend/package.json`,
+`package-lock.json` (mongoose pin).
