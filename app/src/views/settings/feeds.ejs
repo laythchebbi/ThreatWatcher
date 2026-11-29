@@ -1,0 +1,93 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Send your lookalikes to Microsoft Sentinel, or let Sentinel, OpenCTI or MISP poll them over TAXII. Every object is marked TLP:AMBER.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+<% var s = feed.sentinel || {}; var tx = feed.taxii || {}; %>
+
+<section class="tw-panel tw-frame" aria-labelledby="taxii-h">
+  <div class="tw-panel-head"><h2 id="taxii-h">TAXII 2.1 feed</h2><span class="tw-meta">read-only, one collection</span></div>
+  <div class="tw-panel-section tw-form">
+    <% if (newToken) { %>
+      <div class="tw-banner tw-banner-info" role="status">
+        <p style="margin:0 0 6px">Feed token. Copy it now; it is not shown again.</p>
+        <input class="tw-input tw-mono" readonly value="<%= newToken %>" aria-label="Feed token">
+      </div>
+    <% } %>
+    <label class="tw-field"><span>API root URL</span><input class="tw-input tw-mono" readonly value="<%= apiRoot %>"></label>
+    <label class="tw-field"><span>Collection ID</span><input class="tw-input tw-mono" readonly value="<%= tx.collectionId %>"></label>
+    <p class="tw-help" style="margin:0">
+      Token: <% if (tx.tokenHint) { %><span class="tw-mono">twx_…<%= tx.tokenHint %></span>, created <%= fmtDate(tx.tokenCreatedAt) %><% } else { %>none, so the feed is off<% } %>.
+      Last poll: <%= tx.lastPolledAt ? fmtTime(tx.lastPolledAt) : "never" %>.
+    </p>
+    <div class="tw-inline-form">
+      <form method="post" action="/settings/feeds/taxii/token"><button class="tw-btn tw-btn-primary" type="submit"><%= tx.tokenHint ? "Rotate token" : "Create token" %></button></form>
+      <% if (tx.tokenHint) { %><form method="post" action="/settings/feeds/taxii/revoke"><button class="tw-btn tw-btn-danger" type="submit">Turn off feed</button></form><% } %>
+    </div>
+    <p class="tw-help" style="margin:0">
+      In Sentinel, open Data connectors, then Threat Intelligence - TAXII. Paste the API root URL and the collection ID, type any username, and use the token as the password.
+      OpenCTI and MISP take the same URL and collection, with the token as a bearer token or as the password.
+    </p>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="scope-h">
+  <div class="tw-panel-head"><h2 id="scope-h">What is shared</h2><span class="tw-meta">feed and Sentinel</span></div>
+  <form method="post" action="/settings/feeds/scope" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Minimum severity</span>
+      <select class="tw-input" name="minSeverity">
+        <% severities.forEach(function (sev) { %><option value="<%= sev %>"<%- sev === (feed.minSeverity || "medium") ? " selected" : "" %>><%= sev %></option><% }); %>
+      </select>
+      <span class="tw-help">Open lookalikes at or above this severity become indicators, and events at or above it go to Sentinel. Dismissed, ignored and defensive registrations are left out; one that leaves the list is sent again with an end date so your tools expire it.</span>
+    </label>
+    <div><button class="tw-btn" type="submit">Save</button></div>
+  </form>
+</section>
+
+<section class="tw-panel" aria-labelledby="sentinel-h">
+  <div class="tw-panel-head"><h2 id="sentinel-h">Microsoft Sentinel</h2><span class="tw-meta">pushed every five minutes</span></div>
+  <div class="tw-panel-section">
+    <p class="tw-help" style="margin:0">
+      Events: <%= s.eventsEnabled ? "on" : "off" %><% if (s.lastEventsPushAt) { %>, last sent <%= fmtTime(s.lastEventsPushAt) %><% } %>.
+      Indicators: <%= s.indicatorsEnabled ? "on" : "off" %><% if (s.lastIndicatorsPushAt) { %>, last sent <%= fmtTime(s.lastIndicatorsPushAt) %><% } %>.
+    </p>
+    <% if (s.eventsError) { %><p class="tw-row-error" role="alert"><%= s.eventsError %> (<%= fmtTime(s.eventsErrorAt) %>)</p><% } %>
+    <% if (s.indicatorsError) { %><p class="tw-row-error" role="alert"><%= s.indicatorsError %> (<%= fmtTime(s.indicatorsErrorAt) %>)</p><% } %>
+  </div>
+  <form method="post" action="/settings/feeds/sentinel" class="tw-panel-section tw-form" autocomplete="off">
+    <label class="tw-field"><span>Tenant ID</span><input class="tw-input tw-mono" name="tenantId" maxlength="36" required value="<%= values.tenantId %>"></label>
+    <label class="tw-field"><span>Application (client) ID</span><input class="tw-input tw-mono" name="clientId" maxlength="36" required value="<%= values.clientId %>"></label>
+    <label class="tw-field"><span>Client secret</span><input class="tw-input" name="clientSecret" type="password" maxlength="512" autocomplete="new-password">
+      <span class="tw-help"><% if (hasSecret && secretReadable) { %>A client secret is stored. Leave this blank to keep it.<% } else if (hasSecret) { %>The stored secret can no longer be read. Enter it again.<% } else { %>Stored encrypted and never shown again.<% } %></span>
+    </label>
+    <label class="tw-field"><span>Sentinel workspace ID</span><input class="tw-input tw-mono" name="workspaceId" maxlength="36" required value="<%= values.workspaceId %>"></label>
+    <label class="tw-field"><span>Logs ingestion endpoint</span><input class="tw-input tw-mono" name="ingestEndpoint" maxlength="300" required placeholder="https://name-xxxx.region-1.ingest.monitor.azure.com" value="<%= values.ingestEndpoint %>"></label>
+    <label class="tw-field"><span>DCR immutable ID</span><input class="tw-input tw-mono" name="dcrImmutableId" maxlength="36" required placeholder="dcr-…" value="<%= values.dcrImmutableId %>"></label>
+    <label class="tw-field"><span>Stream name</span><input class="tw-input tw-mono" name="streamName" maxlength="47" required value="<%= values.streamName %>"></label>
+    <label class="tw-field"><span><input type="checkbox" name="eventsEnabled"<%- values.eventsEnabled ? " checked" : "" %>> Send events to the custom table</span></label>
+    <label class="tw-field"><span><input type="checkbox" name="indicatorsEnabled"<%- values.indicatorsEnabled ? " checked" : "" %>> Send indicators to Threat intelligence</span></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save connection</button></div>
+  </form>
+  <% if (s.tenantId) { %>
+    <form method="post" action="/settings/feeds/sentinel/remove" class="tw-panel-section"><button class="tw-btn tw-btn-danger" type="submit">Remove connection</button></form>
+  <% } %>
+</section>
+
+<section class="tw-panel" aria-labelledby="setup-h">
+  <div class="tw-panel-head"><h2 id="setup-h">Setting up Sentinel</h2><span class="tw-meta">in your Azure tenant</span></div>
+  <div class="tw-panel-section">
+    <ol style="margin:0;padding-left:20px">
+      <li>Register an app in Microsoft Entra ID and create a client secret for it.</li>
+      <li>In the Log Analytics workspace, create the custom table <span class="tw-mono">ThreatWatcherEvents_CL</span> and a data collection rule of kind Direct with the stream <span class="tw-mono">Custom-ThreatWatcherEvents</span>. Columns: TimeGenerated (datetime), EventId, Kind, Severity, ProtectedDomain, Lookalike, Tlp, Producer (string), CaseNumber (int), Details (dynamic).</li>
+      <li>Give the app the Monitoring Metrics Publisher role on the data collection rule.</li>
+      <li>Give the app the Microsoft Sentinel Contributor role on the workspace, for indicators.</li>
+      <li>Paste the values above. Role assignments can take up to 30 minutes to apply.</li>
+    </ol>
+    <p class="tw-help">Indicators use Sentinel's STIX objects upload API, which Microsoft still marks as preview.</p>
+  </div>
+</section>

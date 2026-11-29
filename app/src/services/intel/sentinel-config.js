@@ -31,8 +31,10 @@ const guid = (label) =>
     .trim()
     .regex(GUID_RE, `${label} must be a GUID, like 00000000-0000-0000-0000-000000000000.`)
     .transform((v) => v.toLowerCase());
+// An unticked checkbox sends no key; parseConfig fills "" first, because zod 4
+// rejects a missing key even when the union allows undefined ("expected nonoptional").
 const checkbox = z
-  .union([z.literal("on"), z.literal("true"), z.literal("1"), z.literal(""), z.undefined()])
+  .union([z.literal("on"), z.literal("true"), z.literal("1"), z.literal("")])
   .transform((v) => v === "on" || v === "true" || v === "1");
 
 const configSchema = z.object({
@@ -65,6 +67,16 @@ const configSchema = z.object({
   indicatorsEnabled: checkbox,
 });
 
+/** Parse the settings form; unticked checkboxes count as off. */
+function parseConfig(body) {
+  const b = body && typeof body === "object" ? body : {};
+  return configSchema.safeParse({
+    ...b,
+    eventsEnabled: b.eventsEnabled ?? "",
+    indicatorsEnabled: b.indicatorsEnabled ?? "",
+  });
+}
+
 /** Clear-text credentials for a feed, or null when incomplete or unreadable. */
 function credsOf(feed) {
   const s = feed.sentinel || {};
@@ -88,4 +100,4 @@ async function setStatus(feed, which, message, now = new Date()) {
   await IntelFeed.updateOne({ _id: feed._id }, { $set, $unset });
 }
 
-module.exports = { GUID_RE, ingestOrigin, configSchema, credsOf, setStatus };
+module.exports = { GUID_RE, ingestOrigin, configSchema, parseConfig, credsOf, setStatus };
