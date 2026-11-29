@@ -46,7 +46,20 @@ All new code lives in `app/src/services/watch/integrity/`:
 
 ## Shared files touched (merge order notes)
 
-`models/domain.js` (three new fields), `services/watch/cycle.js` (one step),
-`services/watch/certs.js` (one expand parameter, one row field), `lib/view-helpers.js`
-(labels spread in), `views/domain.ejs` (two include lines), `views/partials/event-subject.ejs`
-(one `subject` branch), `app.js` (one mount line).
+`models/domain.js` (three new fields), `services/watch/cycle.js` (one require, one step "5c"),
+`services/watch/certs.js` (one expand parameter, one row field), `lib/view-helpers.js` (labels
+spread in), `views/domain.ejs` (two include lines, the Watch settings `<details>` also opens on an
+integrity notice), `views/partials/event-subject.ejs` (one `subject` branch), `app.js` (one mount
+line), `tests/cycle-signals.test.js` (the Cert Spotter stub ends paging on `after=`, and the
+RDAP call count includes the integrity step). Mongoose 8.24.11 comes from f01's commit, picked
+unchanged so the lockfile merges cleanly.
+
+## Outcome (2026-11-29)
+
+Built as planned. Two calls made during the build:
+
+- The settings notice sits next to the Retired domains form, and redirects go to `#retired`;
+  browsers open the collapsed Watch settings when the fragment is inside it.
+- The existing cycle test's Cert Spotter stub returned the same page forever. With a second CT
+  query per cycle that drained the shared 60/min bucket and the test hung, so the stub now ends
+  paging the way the real API does.
