@@ -50,6 +50,15 @@ or account tends to show up on several domains from one operator. This feature:
 - **Masking:** the UI prints an IBAN as `•••• 1234` with an `aria-label` of "IBAN ending 1234".
   The full value never reaches the HTML, not even in attributes or anchors (shared groups are
   anchored by index, not by value). A test pins this.
+- **Ignored lookalikes are left out of linking.** "Ignored" is where defensive registrations
+  (very likely the customer's own) end up, and their pages carry the real support number. Linking
+  them to a scam clone that copied the number would mislead, so ignored sightings show no contact
+  lines and join no group. Dismissed sightings still link.
+- **A number contact word must sit in the same sentence.** The fixture page's footer reference
+  number was read as a phone because "WhatsApp" appeared in the previous sentence; a `. ! ? ; · |`
+  break between the word and the number now cancels it.
+- **Mixed groups** (the same digits as a phone on one page and on WhatsApp on another) are
+  labelled "Phone / WhatsApp".
 - **No new event kind.** Adding `contact_found` would touch `Event`'s kind list, the severity
   table and the event labels, which other sessions also edit. The values ride on the existing
   `page_live` / `page_mimics_login` signals. Follow-up if the owner wants an alert.

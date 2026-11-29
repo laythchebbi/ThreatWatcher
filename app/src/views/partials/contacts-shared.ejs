@@ -1,0 +1,17 @@
+<%# Values seen on two or more lookalikes, at least one of them on this domain (feature #18). %>
+<section class="tw-panel" aria-labelledby="contacts-h">
+  <div class="tw-panel-head"><h2 id="contacts-h">Shared contacts</h2><span class="tw-meta">phone, IBAN, chat</span></div>
+  <ul class="tw-list">
+    <% (shared || []).forEach(function (g) { %>
+      <li id="contact-<%= g.index %>" data-shared-contact>
+        <span class="line tw-evidence"><%- include("contact-value", { c: g }) %><span class="tw-chip tw-chip-warn">on <%= g.lookalikes.length %> lookalikes</span></span>
+        <span class="line tw-mono">
+          <% g.lookalikes.forEach(function (l) { %>
+            <a href="<%= l.href %>"><%= l.name %></a><% if (l.domain && l.domain !== domainName) { %> <span class="tw-meta">for <%= l.domain %></span><% } %>
+          <% }); %>
+        </span>
+      </li>
+    <% }); %>
+    <% if (!(shared || []).length) { %><li class="tw-empty">No phone number, IBAN or chat account appears on more than one lookalike.</li><% } %>
+  </ul>
+</section>
