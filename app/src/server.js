@@ -6,6 +6,9 @@ const mlBridge = require("./services/ml-bridge");
 const { runCycle } = require("./services/watch/cycle");
 const { createScheduler } = require("./services/watch/scheduler");
 const warninglists = require("./services/watch/warninglists");
+const tenant = require("./services/tenant");
+const { runTenantChecks } = require("./services/tenant/run");
+const { createTenantScheduler } = require("./services/tenant/scheduler");
 
 async function start() {
   await db.connect();
@@ -21,6 +24,12 @@ async function start() {
   });
   scheduler.start();
 
+  const tenantScheduler = createTenantScheduler({
+    run: runTenantChecks,
+    graphFor: tenant.graphFor,
+  });
+  if (tenant.isConfigured()) tenantScheduler.start();
+
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
   });
@@ -29,6 +38,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     server.close(async () => {
       await scheduler.stop().catch(() => {});
+      await tenantScheduler.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

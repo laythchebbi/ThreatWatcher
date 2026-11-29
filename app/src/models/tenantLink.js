@@ -3,14 +3,12 @@ const { Schema, model } = require("mongoose");
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CHECK_STATUSES = ["pending", "ok", "needs_p1", "forbidden", "error"];
 
-const checkSchema = new Schema(
-  {
-    status: { type: String, enum: CHECK_STATUSES, default: "pending" },
-    at: { type: Date },
-    message: { type: String, default: "" },
-  },
-  { _id: false }
-);
+/** Result of one check on the last run. A function, not a sub-schema, so checkJs can type it. */
+const check = () => ({
+  status: { type: String, enum: CHECK_STATUSES, default: "pending" },
+  at: { type: Date },
+  message: { type: String, default: "" },
+});
 
 /**
  * A customer's Microsoft 365 tenant, connected by admin consent to Threat Watcher's multi-tenant
@@ -35,9 +33,9 @@ const tenantLinkSchema = new Schema(
     lastError: { type: String, default: "" },
     signInsCheckedAt: { type: Date, default: null },
     checks: {
-      grants: { type: checkSchema, default: () => ({}) },
-      signIns: { type: checkSchema, default: () => ({}) },
-      conditionalAccess: { type: checkSchema, default: () => ({}) },
+      grants: check(),
+      signIns: check(),
+      conditionalAccess: check(),
     },
     token: {
       sealed: { type: String },

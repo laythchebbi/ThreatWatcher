@@ -91,6 +91,10 @@ Other checked points:
   At most 200 new sign-in findings per run; sign-in findings older than 90 days are pruned.
 - **CA:** an enabled block policy that targets all users and all resources resolves the finding.
   Report-only or narrower policies leave a medium finding; none at all is high.
+- **Connect is a link, not a form.** helmet's default CSP has `form-action 'self'`, and Chrome
+  applies it to the redirect after a form POST, so a POST that redirects to
+  login.microsoftonline.com would be blocked. `GET /tenant/connect` sets the state in the
+  session and redirects; a forged visit only starts a consent the visitor must finish as admin.
 - **One tenant, one account.** A tenant already linked to another account is refused.
 - **Token storage.** The client-credentials access token (one hour, no refresh token) is cached
   sealed with iron-session's `sealData` under `SESSION_PASSWORD`. The app's own client secret

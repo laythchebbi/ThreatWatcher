@@ -1,0 +1,152 @@
+<%
+  var STATUS = { pending: "not run yet", ok: "ok", needs_p1: "needs P1", forbidden: "no permission", error: "error" };
+  var CHECKS = [["grants", "App grants"], ["signIns", "Device-code sign-ins"], ["conditionalAccess", "Conditional Access"]];
+  var sevName = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+%>
+<div class="tw-page-head">
+  <div>
+    <h1>Microsoft 365 tenant</h1>
+    <p class="tw-lede">Consent phishing and device-code phishing in your own tenant: risky app grants, device-code sign-ins, and whether Conditional Access blocks the device code flow.</p>
+  </div>
+  <% if (link) { %><span class="tw-meta">tenant <span class="tw-mono"><%= link.tenantId %></span></span><% } %>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (!link) { %>
+<section class="tw-panel tw-frame" aria-labelledby="connect-h">
+  <div class="tw-panel-head"><h2 id="connect-h">Connect a tenant</h2><span class="tw-meta">read-only</span></div>
+  <div class="tw-panel-section tw-stack">
+    <% if (!configured) { %>
+      <p style="margin:0">The Microsoft 365 connector is not set up on this server. An operator sets <span class="tw-mono">M365_CLIENT_ID</span> and <span class="tw-mono">M365_CLIENT_SECRET</span> for the app registration.</p>
+    <% } else { %>
+      <p style="margin:0">A Global Administrator or Privileged Role Administrator of your tenant signs in at Microsoft and grants these application permissions. Threat Watcher only reads; it cannot change anything in your tenant.</p>
+      <table class="tw-table">
+        <thead><tr><th scope="col">Permission</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+        <% permissions.forEach(function (p) { %>
+          <tr><td class="tw-mono"><%= p.name %></td><td class="tw-fg-2"><%= p.why %></td></tr>
+        <% }); %>
+        </tbody>
+      </table>
+      <p class="tw-help" style="margin:0">Sign-in logs and Conditional Access need Microsoft Entra ID P1 or P2. Without it, the app grants check still runs. Device-code sign-ins come from a Microsoft Graph beta field, which Microsoft may change.</p>
+      <p class="tw-help" style="margin:0">Threat Watcher stores findings only, never the raw logs. Disconnect deletes the access token and every finding.</p>
+      <div><a class="tw-btn tw-btn-primary" href="/tenant/connect">Connect with Microsoft</a></div>
+    <% } %>
+  </div>
+</section>
+<% } else { %>
+<section class="tw-panel tw-frame" aria-labelledby="link-h">
+  <div class="tw-panel-head"><h2 id="link-h">Connection</h2><span class="tw-meta"><%= link.status === "connected" ? "connected" : "consent missing" %></span></div>
+  <div class="tw-panel-section tw-stack">
+    <% if (link.status === "consent_missing") { %>
+      <div class="tw-banner tw-banner-critical" role="alert">The consent is not usable yet or was removed. Microsoft can take a few minutes after consent; press Check now later, or connect again.<% if (link.lastError) { %> <span class="tw-mono"><%= link.lastError %></span><% } %></div>
+    <% } %>
+    <ul class="tw-facts" aria-label="Connection times, UTC" style="margin:0">
+      <li>connected <b class="tw-mono"><%= fmtTime(link.connectedAt) %></b></li>
+      <li>last check <b class="tw-mono"><%= link.lastCheckAt ? fmtTime(link.lastCheckAt) : "not yet" %></b></li>
+      <li>next check <b class="tw-mono"><%= fmtTime(link.nextCheckAt) %></b> UTC</li>
+    </ul>
+    <table class="tw-table">
+      <thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col" class="tw-hide-sm">Detail</th></tr></thead>
+      <tbody>
+      <% CHECKS.forEach(function (c) { var s = (link.checks && link.checks[c[0]]) || { status: "pending" }; %>
+        <tr>
+          <td><%= c[1] %></td>
+          <td><span class="tw-chip<%= s.status === "ok" ? "" : " tw-chip-warn" %>"><%= STATUS[s.status] || s.status %></span></td>
+          <td class="tw-fg-2 tw-hide-sm"><%= s.message || "" %></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+    <div class="tw-row-actions">
+      <form method="post" action="/tenant/check" class="tw-inline-form"><button class="tw-btn tw-btn-primary" type="submit">Check now</button></form>
+      <form method="post" action="/tenant/disconnect" class="tw-inline-form" onsubmit="return confirm('Disconnect this tenant and delete its findings?')"><button class="tw-btn tw-btn-danger" type="submit">Disconnect</button></form>
+    </div>
+    <p class="tw-help" style="margin:0">Disconnect deletes the access token and every finding here. To revoke the consent itself, delete Threat Watcher under Enterprise applications in the Microsoft Entra admin center.</p>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="ca-h">
+  <div class="tw-panel-head"><h2 id="ca-h">Device code block</h2><span class="tw-meta">Conditional Access</span></div>
+  <div class="tw-panel-section">
+    <% if (ca.length) { var g = ca[0]; %>
+      <p style="margin:0"><span class="tw-sev" data-sev="<%= g.severity %>"><%= sevName(g.severity) %></span> <%= g.title %>.</p>
+      <% if (g.detail && g.detail.policies && g.detail.policies.length) { %><p class="tw-help">Policies that target the device code flow: <%= g.detail.policies.join(", ") %>.</p><% } %>
+      <p class="tw-help" style="margin:0">Microsoft recommends blocking the device code flow wherever possible, for all users and all resources, with exclusions only where a device needs it.</p>
+    <% } else if (link.checks && link.checks.conditionalAccess && link.checks.conditionalAccess.status === "ok") { %>
+      <p style="margin:0" class="tw-fg-2">An enabled policy blocks the device code flow for all users and all resources.</p>
+    <% } else { %>
+      <p style="margin:0" class="tw-fg-2">No result yet.</p>
+    <% } %>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="grants-h">
+  <div class="tw-panel-head"><h2 id="grants-h">Risky app grants</h2><span class="tw-meta"><%= grants.length %> open</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Severity</th><th scope="col">App and permissions</th><th scope="col">First seen (UTC)</th></tr></thead>
+      <tbody>
+      <% grants.forEach(function (f) { var d = f.detail || {}; %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= f.severity %>"><%= sevName(f.severity) %></span></td>
+          <td>
+            <%= d.displayName %>
+            <span class="tw-chips" style="margin-top:4px">
+              <% if (!f.baseline) { %><span class="tw-chip tw-chip-new">new</span><% } %>
+              <span class="tw-chip<%= d.verified ? " tw-chip-info" : " tw-chip-warn" %>"><%= d.verified ? "verified publisher" : "unverified publisher" %></span>
+              <% if (d.owner === "in_house") { %><span class="tw-chip">your tenant's app</span><% } %>
+              <% if (d.adminConsent) { %><span class="tw-chip">admin consent</span><% } %>
+              <% if (d.userConsents) { %><span class="tw-chip"><%= d.userConsents %> user consent<%= d.userConsents === 1 ? "" : "s" %></span><% } %>
+            </span>
+            <span class="tw-sub tw-mono" style="white-space:normal"><%= (d.riskyPermissions && d.riskyPermissions.length ? d.riskyPermissions : (d.delegatedScopes || []).concat(d.applicationPermissions || [])).join(", ") %></span>
+            <span class="tw-sub tw-mono tw-fg-3"><%= d.appId || "" %><%= d.publisher ? " · " + d.publisher : "" %></span>
+          </td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(f.firstSeenAt) %><% if (d.grantedAt) { %><span class="tw-sub">granted <%= fmtTime(d.grantedAt) %></span><% } %></td>
+        </tr>
+      <% }); %>
+      <% if (grants.length === 0) { %><tr class="tw-empty-row"><td colspan="3" class="tw-empty">No risky app grants found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="dcf-h">
+  <div class="tw-panel-head"><h2 id="dcf-h">Device-code sign-ins</h2><span class="tw-meta">last 90 days</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Severity</th><th scope="col">User</th><th scope="col" class="tw-hide-sm">App and resource</th><th scope="col" class="tw-hide-sm">From</th><th scope="col">When (UTC)</th></tr></thead>
+      <tbody>
+      <% signIns.forEach(function (f) { var d = f.detail || {}; %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= f.severity %>"><%= sevName(f.severity) %></span></td>
+          <td class="tw-mono"><%= d.user %><span class="tw-sub"><%= d.errorCode === 0 ? "succeeded" : "failed, code " + d.errorCode %></span></td>
+          <td class="tw-fg-2 tw-hide-sm"><%= d.app || "" %><% if (d.resource) { %><span class="tw-sub"><%= d.resource %></span><% } %></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm"><%= d.ip || "" %><% if (d.country) { %><span class="tw-sub"><%= d.country %></span><% } %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(d.at || f.firstSeenAt) %></td>
+        </tr>
+      <% }); %>
+      <% if (signIns.length === 0) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty">No device-code sign-ins found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (resolved.length) { %>
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="resolved-h">
+  <div class="tw-panel-head"><h2 id="resolved-h">Recently resolved</h2><span class="tw-meta">no longer seen in the tenant</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Finding</th><th scope="col">Resolved (UTC)</th></tr></thead>
+      <tbody>
+      <% resolved.forEach(function (f) { %>
+        <tr><td><%= f.title %></td><td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(f.resolvedAt) %></td></tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+<% } %>
