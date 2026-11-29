@@ -31,7 +31,8 @@ Each card holds:
 3. **A screenshot**, when one exists. The app has no screenshot capture today (roadmap item 9,
    Playwright). The card service takes a screenshot provider
    (`setScreenshotProvider(fn)`, PNG or JPEG bytes, 2 MB cap, checked by magic bytes); the
-   default returns nothing and the section is left out. Tests drive it with a stub PNG.
+   default returns nothing and the section is left out. Tests drive it with a stub PNG. When
+   there is one it sits beside "How to spot it" (HTML and PDF), so the card stays one page.
 4. **What to do**: five fixed steps (no clicks or attachments, never a password or code, no
    reply, payment or bank change without a call-back on a known number, report then delete,
    and what to do if you already clicked), naming the report-to contact or, when none is set,
@@ -56,12 +57,19 @@ Each card holds:
   Latin-ext, Cyrillic and Greek merged into the mono face so homoglyph letters print. A
   character outside those prints as `?` and its tell names the code point. Every font is
   embedded and subset (`pdffonts` checked).
+- **Web fonts for the card.** `briefing.css` adds the JetBrains Mono 700 latin-ext, cyrillic
+  and greek WOFF2 subsets (same package, `unicode-range`), and lists JetBrains Mono second in
+  the sentence font, so a homoglyph letter draws in the vendored face on screen and in a
+  browser print, as in the PDF. Checked with `pdffonts` on a Chrome print of a Cyrillic card.
 - **pdfkit 0.20.2**, not 0.21.0, which was published nine days ago.
 - **mongoose 8.24.11** (GHSA-gg4r-jv3p-qx3c), the pin the other feature branches use, so the
   audit gate is green and lockfiles merge.
 - The diff is a Damerau-Levenshtein alignment on the first label, with the rest of the name
-  compared whole as the ending. When more than 60% of the name differs, the card says "a
-  different name built to look like ours" instead of a list of edits.
+  compared whole as the ending. When fewer than half of our name's characters survive in
+  place, the card says "a different name made to look like ours" instead of a list of edits.
+- **PDF metadata** names Threat Watcher as producer and creator, not the PDF library.
+- The card data sits on `res.locals.briefing` between the loader and the handlers, so the
+  shared `types/express.d.ts` stays untouched.
 
 ## Not in scope
 

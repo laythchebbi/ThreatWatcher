@@ -152,3 +152,19 @@ test("markup in the contact or company is escaped on the card", async (t) => {
   assert.doesNotMatch(card, /<b>Acme/);
   assert.match(card, /&lt;script&gt;/);
 });
+
+test("every font the card stylesheet names is a vendored woff2 the app serves", async (t) => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { base } = await startApp(t);
+  const css = fs.readFileSync(path.join(__dirname, "../src/public/css/briefing.css"), "utf8");
+  const urls = [...css.matchAll(/url\("(\/static\/fonts\/[^"]+\.woff2)"\)/g)].map((m) => m[1]);
+  assert.equal(urls.length, 6);
+  for (const u of urls) {
+    const res = await fetch(base + u);
+    assert.equal(res.status, 200, u);
+    assert.match(res.headers.get("content-type") || "", /font\/woff2/, u);
+  }
+  const page = await fetch(`${base}/static/css/briefing.css`);
+  assert.equal(page.status, 200);
+});
