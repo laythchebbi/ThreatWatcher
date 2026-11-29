@@ -13,11 +13,11 @@
   <div class="tw-banner tw-banner-critical" role="status">Supplier alerts are held until you set a finance contact. <a href="/settings/finance">Set one in Settings</a>.</div>
 <% } %>
 
-<form class="tw-scan-bar" method="post" action="/suppliers">
+<form class="tw-scan-bar" method="post" action="/suppliers" style="flex-wrap:wrap">
   <label for="add-supplier" class="tw-sr-only">Supplier domain to watch</label>
-  <input id="add-supplier" name="name" placeholder="Supplier domain, e.g. northwind-paper.com" autocomplete="off" spellcheck="false" required pattern="^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\.?$" title="A domain name such as northwind-paper.com" <%= verified ? "" : "disabled" %>>
+  <input id="add-supplier" name="name" style="flex:2 1 16rem" placeholder="Supplier domain, e.g. northwind-paper.com" autocomplete="off" spellcheck="false" required pattern="^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\.?$" title="A domain name such as northwind-paper.com" <%= verified ? "" : "disabled" %>>
   <label for="add-supplier-name" class="tw-sr-only">Supplier name (optional)</label>
-  <input id="add-supplier-name" name="supplierName" placeholder="Name (optional)" maxlength="80" autocomplete="off" <%= verified ? "" : "disabled" %>>
+  <input id="add-supplier-name" name="supplierName" style="flex:1 1 9rem" placeholder="Name (optional)" maxlength="80" autocomplete="off" <%= verified ? "" : "disabled" %>>
   <button class="tw-btn tw-btn-primary" type="submit" <%= verified ? "" : "disabled" %>>Watch</button>
 </form>
 <% if (!verified) { %><p class="tw-help" style="margin:0 0 16px">Verify your email first. The link is in your inbox.</p><% } %>

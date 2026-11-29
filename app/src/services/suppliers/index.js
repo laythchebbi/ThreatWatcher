@@ -32,6 +32,8 @@ const listSuppliers = (userId) =>
 
 /**
  * Add a supplier domain. Returns the refusal code or "added".
+ * @param {import("mongoose").Types.ObjectId} userId
+ * @param {z.infer<typeof supplierBody>} body
  * @returns {Promise<"added"|"supplier_limit"|"supplier_exists"|"supplier_is_own">}
  */
 async function addSupplier(userId, { name, supplierName }) {
@@ -46,7 +48,7 @@ async function addSupplier(userId, { name, supplierName }) {
 /**
  * Set or clear the finance contact. A new address gets one notice saying who set it.
  * @param {any} user the signed-in user document
- * @param {{ email: string | null, name?: string }} contact
+ * @param {z.infer<typeof financeBody>} contact
  */
 async function setFinanceContact(user, { email, name }) {
   if (!email) {

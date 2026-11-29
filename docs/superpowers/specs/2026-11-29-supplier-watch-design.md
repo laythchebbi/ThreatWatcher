@@ -61,7 +61,11 @@ lastSentAt, lastError, lastErrorAt }`. Saving sends one notice to the new addres
 
 - The connectors delivery job (Plan 2 Task 7 on `account-connectors`) loads events with
   `alertedAt: null`. It must add `audience: { $ne: "finance" }` to that query, or customers'
-  own connectors would get supplier alerts in the window before this job marks them.
+  own connectors would get supplier alerts in the window before this job marks them. Its
+  first-run back-fill (`updateMany({ alertedAt: null }, …)`) needs the same filter, or it
+  marks held supplier events as delivered and they are never mailed.
+- The dashboard and `/domains` now filter `kind` and `audience`; a branch that edits the same
+  queries should keep those filters when it resolves the conflict.
 - Any feature that treats a domain as the customer's own (own-domain integrity, posture
   reports, block lists that must never block "own or partner domains", scheduled reports)
   should filter `kind: { $ne: "supplier" }`. Block-list guards should treat supplier

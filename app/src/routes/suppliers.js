@@ -37,7 +37,7 @@ router.get("/suppliers", requireAuth, async (req, res, next) => {
       crumbs: ["Watch", "Suppliers"],
       suppliers: list.map((d) => ({ ...d, openSightings: open.get(String(d._id)) || 0 })),
       limit: suppliers.MAX_SUPPLIERS,
-      contact: req.user.financeContact?.email ? req.user.financeContact : null,
+      contact: financeContactOf(req.user)?.email ? financeContactOf(req.user) : null,
       verified: Boolean(req.user.emailVerifiedAt),
       notice: NOTICES[String(req.query.error || "")] || null,
     });
@@ -66,6 +66,9 @@ const perUser = rateLimit({
   key: (req) => `user:${req.user._id}:finance`,
 });
 
+/** @returns {{ email?: string, name?: string, lastSentAt?: Date, lastError?: string } | undefined} */
+const financeContactOf = (user) => /** @type {any} */ (user)?.financeContact;
+
 function financePage(req, res, status, extra = {}) {
   res.status(status).render("settings/finance", {
     title: "Settings",
@@ -74,8 +77,8 @@ function financePage(req, res, status, extra = {}) {
     section: "finance",
     error: null,
     notice: null,
-    values: req.user.financeContact || {},
-    contact: req.user.financeContact || null,
+    values: financeContactOf(req.user) || {},
+    contact: financeContactOf(req.user) || null,
     ...extra,
   });
 }
