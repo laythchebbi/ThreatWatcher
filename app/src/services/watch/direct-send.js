@@ -232,7 +232,7 @@ function directSendFix(result) {
       title:
         "Find the Direct Send mail you still need (scanners, line-of-business apps, the gateway's own relay). The search covers the last 90 days; the Inbound messages report under Reports > Mail flow shows the same.",
       command:
-        "Start-HistoricalSearch -ReportTitle DirectSend -ReportType ConnectorReport -ConnectorType NoConnector -Direction Received -StartDate (Get-Date).AddDays(-90) -EndDate (Get-Date) -NotifyAddress <you@your-domain>",
+        "Start-HistoricalSearch -ReportTitle DirectSend -ReportType ConnectorReport -ConnectorType NoConnector -Direction Received -StartDate (Get-Date).AddDays(-89) -EndDate (Get-Date) -NotifyAddress <you@your-domain>",
     },
     {
       title: `Accept mail from ${gateway} through a Partner inbound connector bound to its certificate (or its IP addresses), and turn on Enhanced Filtering for Connectors on it. Move any scanner or app to SMTP relay with its own connector.`,
