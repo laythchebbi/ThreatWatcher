@@ -8,6 +8,7 @@ const { DarkwebPage, Mention } = require("../models");
 const { Domain, Sighting, Event } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
 const { nextTarget, ensureTargets } = require("../services/targets");
+const { directSendFix } = require("../services/watch/direct-send");
 
 const router = Router();
 router.use(requireAuth);
@@ -162,6 +163,7 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       openTab,
       counts: Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v.length])),
       mentions,
+      directSendFix,
     });
   } catch (err) {
     next(err);

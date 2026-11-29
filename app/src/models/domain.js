@@ -22,6 +22,22 @@ const domainSchema = new Schema(
       grade: { type: String, enum: ["A", "B", "C", "D", "F"] },
       findings: [{ type: String }],
     },
+    // Direct Send exposure (services/watch/direct-send.js), weekly.
+    directSend: {
+      checkedAt: Date,
+      status: { type: String, enum: ["exposed", "clear", "unknown"] },
+      mx: { type: [{ type: String }], default: undefined },
+      mxMicrosoft: { type: Boolean, default: null },
+      tenant: {
+        state: { type: String, enum: ["tenant", "none", "unknown"] },
+        tenantId: String,
+        cloud: String,
+        regionScope: String,
+        error: String,
+      },
+      dmarc: { policy: String, pct: Number },
+      reasons: [{ type: String }],
+    },
     baselineDoneAt: { type: Date, default: null },
     // Stable case number ("TARGET 03") from the owner's counter; never reused.
     target: { type: Number },

@@ -13,6 +13,7 @@ const { fetchCertificates, certCandidates } = require("./certs");
 const { fetchPage, fetchPages, fetchCertificate } = require("./http");
 const { lookupRdap } = require("./rdap");
 const { checkPosture, postureEvents } = require("./posture");
+const { checkDirectSend } = require("./direct-send");
 const { labelCache } = require("./providers");
 const { diffDomain } = require("./diff");
 
@@ -20,6 +21,7 @@ const JITTER_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 3600_000;
 const OWN_RDAP_TTL = 30 * DAY_MS;
 const POSTURE_TTL = 7 * DAY_MS;
+const DIRECT_SEND_TTL = 7 * DAY_MS;
 const BASELINE_PAGE_LIMIT = 50;
 const RDAP_PER_CYCLE = 50; // the rest land next cycle; the bucket is 60/min
 const STRIP = new Set(["_id", "userId", "domainId", "createdAt", "updatedAt", "__v"]);
@@ -200,6 +202,20 @@ async function runCycle(domain, deps) {
         );
         update.posture = posture;
       }
+    }
+
+    // 5a'. Direct Send exposure, weekly (own TTL so existing domains get it next cycle)
+    if (
+      !domain.directSend?.checkedAt ||
+      now.getTime() - new Date(domain.directSend.checkedAt).getTime() > DIRECT_SEND_TTL
+    ) {
+      const directSend = await step(
+        "direct-send",
+        domain,
+        () => checkDirectSend(domain.name, { resolver, fetchImpl, now: () => now }),
+        null
+      );
+      if (directSend) update.directSend = directSend;
     }
 
     // 6. diff + persist

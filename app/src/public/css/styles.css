@@ -1166,3 +1166,36 @@ details.tw-panel[open] > summary::after {
     transform: none;
   }
 }
+
+/* === Direct Send check (partials/direct-send.ejs) === */
+.tw-ds-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.tw-ds-sub {
+  margin-top: 14px;
+}
+.tw-steps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--tw-fg-1);
+}
+.tw-steps li + li {
+  margin-top: 10px;
+}
+.tw-cmd {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--tw-bg-2);
+  border: 1px solid var(--tw-line);
+  border-radius: 4px;
+  font: 12px/1.5 var(--tw-font-mono);
+  color: var(--tw-fg-0);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
