@@ -16,6 +16,7 @@ const EVENT_LABELS = {
   leak_mention: "Mentioned in a leak",
   brand_subdomain: "Brand under another domain",
   mail_ready: "Ready to send mail",
+  ...require("../services/watch/integrity/labels").INTEGRITY_EVENT_LABELS,
 };
 
 /** Mail providers named by the mail-ready signals. */

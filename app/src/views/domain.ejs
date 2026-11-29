@@ -146,6 +146,7 @@
 
     <%- include("partials/direct-send", { domain: domain }) %>
     <%- include("partials/contacts-shared", { shared: contacts.shared, domainName: domain.name }) %>
+    <%- include("partials/integrity-panel", { domain: domain }) %>
 
     <section class="tw-panel" aria-labelledby="timeline-h">
       <div class="tw-panel-head"><h2 id="timeline-h">Timeline</h2><span class="tw-meta">times in UTC</span></div>
@@ -183,7 +184,7 @@
   </div>
 </div>
 
-<details class="tw-panel" style="margin-top:16px"<%- domain.hibp && domain.hibp.error ? " open" : "" %>>
+<details class="tw-panel" style="margin-top:16px"<%- (domain.hibp && domain.hibp.error) || locals.integrityNotice ? " open" : "" %>>
   <summary><h2>Watch settings</h2></summary>
   <div class="tw-panel-section">
     <h3 style="font-size:13px;margin-bottom:8px">Brand terms for leak matching</h3>
@@ -201,6 +202,7 @@
     </form>
     <p class="tw-help">Your domain label is matched automatically. Add brand names people write without the domain, up to five.</p>
   </div>
+  <%- include("partials/retired-domains", { domain: domain }) %>
   <div class="tw-panel-section">
     <h3 style="font-size:13px;margin-bottom:8px">Have I Been Pwned breaches</h3>
     <% if (domain.hibp && domain.hibp.apiKey) { %>

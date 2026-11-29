@@ -64,7 +64,8 @@ function makeFetch(log, { certsFail = false } = {}) {
       );
     if (/certspotter|crt\.sh/.test(u)) {
       if (certsFail) throw new Error("provider down");
-      return new Response(JSON.stringify(spotter), {
+      // Cert Spotter answers an empty page once the cursor is past the last issuance.
+      return new Response(JSON.stringify(/after=/.test(u) ? [] : spotter), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
@@ -181,7 +182,9 @@ test("own rdap is refreshed monthly and sighting rdap only on first resolve", as
   await runCycle(domain, deps(log));
   const rdapCalls = () => log.filter((u) => /rdap\.org/.test(u)).length;
   const afterFirst = rdapCalls();
-  assert.equal(afterFirst, 2, "own domain + the resolving sighting");
+  // Own domain + the resolving sighting, then the integrity watch: own domain (daily) and
+  // the one outside base in its chain (ns1.example.net → example.net, weekly).
+  assert.equal(afterFirst, 4, "own domain + the resolving sighting + integrity");
   await runCycle(
     await Domain.findById(domain._id),
     deps(log, { now: new Date(NOW.getTime() + 6 * 3600_000) })
