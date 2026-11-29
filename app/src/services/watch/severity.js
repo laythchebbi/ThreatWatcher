@@ -10,6 +10,7 @@ const BASE = {
   cert_issued: "medium",
   page_live: "high",
   page_mimics_login: "critical",
+  page_clickfix: "critical",
   posture_weak: "low",
   leak_mention: "medium",
 };

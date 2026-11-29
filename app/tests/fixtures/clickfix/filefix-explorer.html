@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Shared file</title>
+  </head>
+  <body>
+    <h1>Acme shared a file with you</h1>
+    <p>To open it, copy the path, open File Explorer and paste it into the address bar.</p>
+    <input type="text" readonly value="C:\company\internal\report.pdf" />
+    <script>
+      const p =
+        'Powershell.exe -c ping example.invalid # C:\\company\\internal\\report.pdf';
+      function c() {
+        navigator.clipboard.writeText(p);
+      }
+    </script>
+  </body>
+</html>

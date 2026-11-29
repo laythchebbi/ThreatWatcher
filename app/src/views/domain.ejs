@@ -71,6 +71,7 @@
                   <% if (rdap.registrar) { %><li><span class="k">reg</span> <%= rdap.registrar %> <%= fmtDate(rdap.registeredAt) %></li><% } %>
                   <% if (cert.notBefore) { %><li><span class="k">cert</span> <%= cert.issuer || "" %> <%= fmtDate(cert.notBefore) %></li><% } %>
                   <% if (http.status) { %><li class="wrap"><span class="k">page</span> <%= http.status %><% if (http.hasPasswordForm) { %> <span class="alert">login form</span><% } %><% if (http.title) { %> “<%= http.title.slice(0, 48) %><%= http.title.length > 48 ? "…" : "" %>”<% } %></li><% } %>
+                  <% if (http.clickfix && http.clickfix.found) { %><li class="wrap"><span class="k">clickfix</span> <span class="alert">paste-and-run lure</span><% if ((http.clickfix.evidence || [])[0]) { %> <span class="tw-mono"><%= http.clickfix.evidence[0].slice(0, 80) %><%= http.clickfix.evidence[0].length > 80 ? "…" : "" %></span><% } %></li><% } %>
                   <% if (typeof s.similarity === "number") { %><li><span class="k">similarity</span> <%= s.similarity.toFixed(2) %></li><% } %>
                 </ul>
               </td>

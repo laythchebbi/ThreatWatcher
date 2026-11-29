@@ -7,7 +7,7 @@ const THRESHOLD = 0.7;
 const EMPTY_DNS = { resolves: false, a: [], mx: [], ns: [] };
 const FRESH_CERT_MS = 7 * 24 * 3600_000;
 // Events that are never tagged as baseline and never downgraded for parked names.
-const ALWAYS_LOUD = new Set(["cert_issued", "page_mimics_login"]);
+const ALWAYS_LOUD = new Set(["cert_issued", "page_mimics_login", "page_clickfix"]);
 const PARKED_LOW = new Set(["new_lookalike", "dns_live", "mx_live", "infra_changed"]);
 const ok2xx3xx = (status) => typeof status === "number" && status >= 200 && status < 400;
 
@@ -83,6 +83,8 @@ function diffDomain({
     const kinds = [];
     /** @type {{ lookalike: string, baseline?: boolean, stale?: boolean, changed?: string[], before?: object, after?: object }} */
     const payload = { lookalike: name };
+    /** @type {Record<string, object>} extra payload for one kind only */
+    const kindPayload = {};
 
     if (dns) {
       next.lastSeenAt = now;
@@ -155,6 +157,12 @@ function diffDomain({
       const mimics = pageFacts.hasPasswordForm && pageFacts.brandTermFound;
       const mimicked = prev?.http?.hasPasswordForm && prev?.http?.brandTermFound;
       if (mimics && !mimicked) kinds.push("page_mimics_login");
+      // ClickFix: fires when the page turns into a paste-and-run lure (feature 17).
+      if (pageFacts.clickfix?.found && !prev?.http?.clickfix?.found) {
+        kinds.push("page_clickfix");
+        const { signals, evidence } = pageFacts.clickfix;
+        kindPayload.page_clickfix = { clickfix: { signals, evidence } };
+      }
       if (pageFacts.cert) {
         next.cert = {
           ...(next.cert || {}),
@@ -178,7 +186,7 @@ function diffDomain({
       let severity = eventSeverity(kind, next);
       if (next.infra.parked && PARKED_LOW.has(kind)) severity = "low";
       if (stale && !ALWAYS_LOUD.has(kind)) severity = "low";
-      const p = { ...payload };
+      const p = { ...payload, ...kindPayload[kind] };
       if (baseline && !ALWAYS_LOUD.has(kind)) p.baseline = true;
       if (stale && kind === "new_lookalike") p.stale = true;
       return { lookalike: name, kind, severity, payload: p };

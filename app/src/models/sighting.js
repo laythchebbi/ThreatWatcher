@@ -52,6 +52,7 @@ const sightingSchema = new Schema(
       truncated: Boolean,
       fetchedAt: Date,
       error: String,
+      clickfix: { found: Boolean, signals: [{ type: String }], evidence: [{ type: String }] },
     },
     ml: { label: { type: Number, default: null }, score: { type: Number, default: null } },
     similarity: { type: Number, min: 0, max: 1 },
