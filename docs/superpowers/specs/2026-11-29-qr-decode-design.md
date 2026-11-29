@@ -87,8 +87,15 @@ removes `fetch` and `WebSocket` before loading them, so a decode can never reach
 
 - All decoding runs in a `worker_threads` worker started per message with an empty `env`
   (no `SESSION_PASSWORD` or `MONGODB_URI` inside) and V8 heap limits. The main thread kills it at
-  `timeoutMs` and returns what was already reported, with `timedOut: true`. A crash (OOM, WASM
-  abort) becomes `skipped: decoder_crashed`.
+  `timeoutMs` and returns what was already reported, with `timedOut: true`.
+- The worker marks the start and end of each part (the HTML body, each attachment). When it
+  dies (heap exhausted, WASM abort, stack overflow), that part is reported as
+  `decoder_crashed` and a new worker reads the remaining parts, at most 3 restarts within the
+  same deadline. Images the body already read are not read again. This matters: a 2 MB body of
+  unclosed `<p>` tags, or of nested `<b>` runs, exhausts the 256 MB heap in cheerio, so a
+  hostile body would otherwise cost the attachments too.
+- `heapMb` has a floor of 32. Below about 4 MB, V8 aborts the whole process while it starts the
+  worker isolate instead of failing the worker (seen on Node 26.13.1).
 - Dimensions are read from the file header before any decode, so a 1 KB PNG claiming
   100 000 x 100 000 pixels is refused without allocating.
 
@@ -110,6 +117,15 @@ Default limits (all overridable per call, used by the tests):
 | `maxSplitPieces`   | 6                                                      |
 | `maxSplitAttempts` | 40                                                     |
 | `heapMb`           | 256                                                    |
+
+`skipped` reasons: `image_too_large`, `image_unreadable`, `data_uri_too_large`, `pdf_too_large`,
+`pdf_unreadable`, `pdf_encrypted`, `pdf_page_unreadable`, `pdf_pages_over_limit`,
+`html_too_large`, `too_many_tables`, `too_many_parts`, `message_too_large`, `decoder_crashed`,
+`timeout`. A message-level entry uses `where: "message"`.
+
+The retry with a quiet zone and upscaling is kept because it earns its place: a 57 px code
+(about 2 px a module) with its quiet zone cropped fails the plain read and decodes on the retry
+(`tests/fixtures/qr/tight.png`).
 
 ## Calls made without asking (recorded per the brief)
 
