@@ -28,6 +28,8 @@ const userSchema = new Schema(
     // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
     lastSeenAt: { type: Date },
     prevVisitAt: { type: Date },
+    // Who staff report lookalike mail to, printed on briefing cards (routes/briefing.js).
+    briefingReportTo: { type: String, trim: true },
   },
   { timestamps: true, collection: "users" }
 );

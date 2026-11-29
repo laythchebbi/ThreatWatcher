@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="<%= cards[0].htmlLang %>">
+<head>
+<meta charset="utf-8">
+<title><%= cards[0].t.title %>: <%= cards[0].lookalike %></title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/static/css/briefing.css">
+</head>
+<body>
+<% const t0 = cards[0].t; %>
+<nav class="toolbar" aria-label="<%= t0.back %>">
+  <a href="/briefings"><%= t0.back %></a>
+  <span class="toolbar-actions">
+    <button type="button" onclick="window.print()"><%= t0.print %></button>
+    <a class="button" href="<%= base %>/pdf?lang=<%= key %>"><%= t0.pdf %></a>
+    <% langLinks.forEach(function (l) { %><a href="<%= base %>?lang=<%= l.key %>"><%= l.label %></a><% }); %>
+  </span>
+</nav>
+<% cards.forEach(function (card) { const t = card.t; %>
+<article class="card" lang="<%= card.htmlLang %>">
+  <p class="kicker"><%= t.kicker %></p>
+  <h1><%= t.title %></h1>
+  <p class="lede"><%= t.lede %></p>
+
+  <section class="addresses" aria-label="<%= t.real %>, <%= t.fake %>">
+    <p class="label"><%= t.real %></p>
+    <p class="domain real"><% card.real.forEach(function (s) { %><% if (s.mark === "same") { %><%= s.text %><% } else { %><mark><%= s.text %></mark><% } %><% }); %></p>
+    <p class="label"><%= t.fake %></p>
+    <p class="domain fake"><% card.fake.forEach(function (s) { %><% if (s.mark === "same") { %><%= s.text %><% } else if (s.mark === "gap") { %><span class="gap"><span class="sr-only">(<%= t.missing %>)</span></span><% } else { %><mark><%= s.text %></mark><% } %><% }); %></p>
+    <p class="legend"><%= t.legend %></p>
+  </section>
+
+  <div class="facts<%= card.screenshot ? " with-shot" : "" %>">
+    <section>
+      <h2><%= t.spot %></h2>
+      <ul class="tells">
+        <% card.tells.forEach(function (line) { %><li><%= line %></li><% }); %>
+      </ul>
+    </section>
+    <% if (card.screenshot) { %>
+    <figure class="shot">
+      <img src="<%= card.screenshot.dataUri %>" alt="<%= t.look %>: <%= card.lookalike %>">
+      <figcaption><%= t.look %>. <%= t.caption %>.</figcaption>
+    </figure>
+    <% } %>
+  </div>
+
+  <section>
+    <h2><%= t.todo %></h2>
+    <ol class="steps">
+      <% card.actions.forEach(function (line) { %><li><%= line %></li><% }); %>
+    </ol>
+  </section>
+
+  <footer><%= t.footer %></footer>
+</article>
+<% }); %>
+</body>
+</html>

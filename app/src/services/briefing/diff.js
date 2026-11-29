@@ -44,6 +44,7 @@ function align(a, b) {
         d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
     }
   }
+  /** @type {{ op: "same"|"sub"|"ins"|"del"|"swap", a: string, b: string }[]} */
   const ops = [];
   let i = n;
   let j = m;

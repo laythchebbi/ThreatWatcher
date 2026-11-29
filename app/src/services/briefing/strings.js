@@ -189,6 +189,7 @@ function labels(lang, { company, fake, preparedOn, shotDate, hasGap }) {
       other: "English",
       both: "Les deux langues",
       back: "Retour aux avis",
+      missing: "il manque quelque chose ici",
     };
   return {
     kicker: company ? `${company} staff briefing` : "Staff briefing",
@@ -207,6 +208,7 @@ function labels(lang, { company, fake, preparedOn, shotDate, hasGap }) {
     other: "Français",
     both: "Both languages",
     back: "Back to briefings",
+    missing: "something is missing here",
   };
 }
 
