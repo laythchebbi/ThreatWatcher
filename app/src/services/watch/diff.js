@@ -29,6 +29,7 @@ const same = (x = [], y = []) => [...x].sort().join(",") === [...y].sort().join(
  *   rdap?: Map<string, object>,
  *   ownRdap?: object | null,
  *   mail?: Map<string, object>,
+ *   ownTenantId?: string | null,
  * }} input
  * @returns {{ upserts: object[], events: { lookalike: string, kind: string, severity: string, payload: object }[] }}
  */
@@ -45,6 +46,7 @@ function diffDomain({
   rdap = new Map(),
   ownRdap = null,
   mail = new Map(),
+  ownTenantId = null,
 }) {
   const prevByName = new Map(previous.map((s) => [s.lookalike, s]));
   const names = [
@@ -185,7 +187,7 @@ function diffDomain({
       const { campaignSize: size = 1, ...stored } = mailFacts;
       campaignSize = size;
       const prevM365 = prev?.mail?.m365;
-      if (stored.m365?.error && prevM365?.tenantId) {
+      if ((stored.m365?.error || stored.m365?.skipped) && prevM365?.tenantId) {
         stored.m365 = {
           ...stored.m365,
           tenantId: prevM365.tenantId,
@@ -194,6 +196,13 @@ function diffDomain({
         stored.providers = [...new Set([...(stored.providers || []), "microsoft"])];
       }
       stored.ready = isReady(stored);
+      // Only a tenant admin can verify a domain: one in the customer's own tenant is theirs.
+      if (ownTenantId && stored.m365?.tenantId === ownTenantId) {
+        stored.ownTenant = true;
+        if (!prev?.mail?.ownTenant) next.state = "ignored";
+      } else if (prev?.mail?.ownTenant && stored.m365?.tenantId === prev.mail.m365?.tenantId) {
+        stored.ownTenant = true;
+      }
       next.mail = stored;
       if (stored.ready && !prev?.mail?.ready) kinds.push("mail_ready");
     }

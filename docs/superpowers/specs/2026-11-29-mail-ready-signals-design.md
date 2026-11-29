@@ -77,6 +77,16 @@ protected domains.
 10. **Campaigns are computed when the page renders**, not stored: the domain page groups the
     account's sightings by `mail.m365.tenantId` and shows each group of two or more.
     `mail.m365.tenantId` gets a partial index with `userId`.
+11. **The tenant lookup runs only when the name publishes a mail record** (MX, a non-null SPF,
+    DMARC, a DKIM key or a verification TXT). Parked names with nothing cost Microsoft and our
+    bucket nothing; without this gate a baseline of a few hundred resolving names waited
+    minutes on the 30/min bucket. Such a check is stored with `m365.skipped: true`, and a
+    skipped check keeps a tenant found earlier.
+12. **A lookalike in the customer's own tenant is the customer's.** Only a tenant admin can
+    verify a domain, so a lookalike whose tenant equals the protected domain's tenant is set
+    to `ignored` with `mail.ownTenant: true`, once (a manual reopen sticks), and is left out of
+    campaigns. The protected domain's tenant is looked up only in cycles where a lookalike has
+    a tenant, and is cached like any other answer.
 
 ## Data
 
@@ -84,12 +94,12 @@ protected domains.
 
 ```
 mail: {
-  checkedAt, ready, providers[],
+  checkedAt, ready, ownTenant, providers[],
   spf:   { present, nullPolicy, providers[], includes[] (first 10) },
   dmarc: { present, policy },
   dkim:  { selectors[], providers[] },
   verifications[],                       // "microsoft", "google", "ses"
-  m365:  { tenantId, region, error },
+  m365:  { tenantId, region, error, skipped },
 }
 ```
 
@@ -119,3 +129,6 @@ shared by two lookalikes. Ops Center classes only; no new colour tokens.
   not linked (accounts are isolated by design).
 - When a second lookalike joins a tenant later, the first one's earlier `mail_ready` event
   keeps its severity; the campaign panel shows the link.
+- A lookalike verified into a tenant that has removed its `MS=` record and publishes no MX,
+  SPF, DMARC or DKIM is not looked up (decision 11). Mail from such a domain fails SPF and
+  DKIM at the receiver, so it is a weak sender, but the tenant link is missed.

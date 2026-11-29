@@ -34,6 +34,13 @@ its failing test first, then the code, then runs the four gates.
 7. **Gates and commit.** `npm run lint`, `npm run typecheck`, `npm test`, `npm audit` (0 high
    or critical). Commit with explicit paths.
 
+## Changes made during the build
+
+- Task 5: the tenant lookup is gated on a mail record (spec decision 11) after the first cycle
+  test run spent minutes waiting on the 30/min bucket; added `m365.skipped`.
+- Task 5: lookalikes in the customer's own tenant are set to `ignored` (spec decision 12).
+- Task 6 was checked in a browser against a seeded in-memory database on a spare port.
+
 ## Shared files touched
 
 `http.js`, `providers.js`, `posture.js` (export only), `severity.js`, `diff.js`, `cycle.js`,

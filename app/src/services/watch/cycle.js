@@ -14,6 +14,8 @@ const { fetchPage, fetchPages, fetchCertificate } = require("./http");
 const { lookupRdap } = require("./rdap");
 const { checkPosture, postureEvents } = require("./posture");
 const { labelCache } = require("./providers");
+const { checkMailBatch, lookupTenant } = require("./mail");
+const { annotateCampaigns } = require("../campaigns");
 const { diffDomain } = require("./diff");
 
 const JITTER_MS = 15 * 60 * 1000;
@@ -22,6 +24,8 @@ const OWN_RDAP_TTL = 30 * DAY_MS;
 const POSTURE_TTL = 7 * DAY_MS;
 const BASELINE_PAGE_LIMIT = 50;
 const RDAP_PER_CYCLE = 50; // the rest land next cycle; the bucket is 60/min
+const MAIL_TTL = DAY_MS;
+const MAIL_PER_CYCLE = 50; // the tenant lookup bucket is 30/min
 const STRIP = new Set(["_id", "userId", "domainId", "createdAt", "updatedAt", "__v"]);
 
 /** now + WATCH_INTERVAL_HOURS ± 15 min, so domains added together drift apart. */
@@ -66,6 +70,7 @@ async function runCycle(domain, deps) {
     now = new Date(),
     random = crypto.randomBytes,
     cache = labelCache,
+    buckets,
   } = deps;
   const result = { events: 0, sightings: 0, source: "previous" };
   const update = { lastWatchedAt: now, nextWatchAt: nextWatchAt(now, random), watchingSince: null };
@@ -177,6 +182,31 @@ async function runCycle(domain, deps) {
       }
     }
 
+    // 4b. mail-ready signals: unchecked or older than a day, highest similarity first
+    const mailDeps = { resolver, fetchImpl, cache, buckets, now: () => now };
+    const mailDue = [...observed.keys()]
+      .filter((n) => {
+        const at = prevByName.get(n)?.mail?.checkedAt;
+        return !at || now.getTime() - new Date(at).getTime() >= MAIL_TTL;
+      })
+      .sort((a, b) => (similarity.get(b) || 0) - (similarity.get(a) || 0))
+      .slice(0, MAIL_PER_CYCLE);
+    const mail = mailDue.length
+      ? await step(
+          "mail",
+          domain,
+          () => checkMailBatch(mailDue, mailDeps, { mxOf: (n) => observed.get(n)?.mx }),
+          new Map()
+        )
+      : new Map();
+    let ownTenantId = null;
+    // The customer's own tenant only matters when a lookalike has one.
+    if ([...mail.values()].some((f) => f.m365?.tenantId)) {
+      await step("campaigns", domain, () => annotateCampaigns(domain, mail), null);
+      const own = await step("m365-own", domain, () => lookupTenant(domain.name, mailDeps), null);
+      ownTenantId = own?.tenantId || null;
+    }
+
     // 5a. own-domain posture, weekly
     const postureDue =
       !domain.posture?.checkedAt ||
@@ -215,6 +245,8 @@ async function runCycle(domain, deps) {
       pages,
       rdap,
       ownRdap,
+      mail,
+      ownTenantId,
     });
     if (upserts.length) {
       await Sighting.bulkWrite(

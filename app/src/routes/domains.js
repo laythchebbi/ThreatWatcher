@@ -8,6 +8,7 @@ const { DarkwebPage, Mention } = require("../models");
 const { Domain, Sighting, Event } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
 const { nextTarget, ensureTargets } = require("../services/targets");
+const { campaignsFor } = require("../services/campaigns");
 
 const router = Router();
 router.use(requireAuth);
@@ -125,7 +126,7 @@ router.get("/:id", loadDomain, async (req, res, next) => {
     }
     const domainId = req.domain._id;
     const now = Date.now();
-    const [events, sightings, changed, mentions] = await Promise.all([
+    const [events, sightings, changed, mentions, allCampaigns] = await Promise.all([
       Event.find({ domainId }).sort({ at: -1 }).limit(100).lean(),
       // severity is a string enum: sort by rank in JS, not by the string.
       Sighting.find({ domainId }).sort({ lastSeenAt: -1 }).lean(),
@@ -135,7 +136,12 @@ router.get("/:id", loadDomain, async (req, res, next) => {
         at: { $gte: new Date(now - WEEK_MS) },
       }),
       Mention.find({ domainId }).sort({ firstSeenAt: -1 }).limit(50).lean(),
+      campaignsFor(req.user._id),
     ]);
+    // Mail campaigns (shared tenant) that include one of this domain's lookalikes.
+    const names = new Set(sightings.map((s) => s.lookalike));
+    const campaigns = allCampaigns.filter((c) => c.lookalikes.some((n) => names.has(n)));
+    const campaignOf = Object.fromEntries(campaigns.map((c) => [c.tenantId, c]));
     const changedIds = new Set(changed.map(String));
     const tabs = { new: [], watched: [], changed: [], inactive: [], ignored: [] };
     for (const s of sightings) tabs[tabOf(s, changedIds, now)].push(s);
@@ -162,6 +168,8 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       openTab,
       counts: Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v.length])),
       mentions,
+      campaigns,
+      campaignOf,
     });
   } catch (err) {
     next(err);

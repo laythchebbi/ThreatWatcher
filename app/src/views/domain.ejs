@@ -43,7 +43,7 @@
         <table class="tw-table tw-table-stack">
           <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">Evidence</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
           <tbody>
-          <% tabs[k].forEach(function (s) { var dns = s.dns || {}, http = s.http || {}, rdap = s.rdap || {}, cert = s.cert || {}; %>
+          <% tabs[k].forEach(function (s) { var dns = s.dns || {}, http = s.http || {}, rdap = s.rdap || {}, cert = s.cert || {}, mail = s.mail || {}, m365 = mail.m365 || {}, camp = m365.tenantId ? campaignOf[m365.tenantId] : null; %>
             <tr data-sighting="<%= s._id %>" data-name="<%= s.lookalike %>" data-sev="<%= s.severity %>">
               <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
               <td>
@@ -56,6 +56,9 @@
                   <% if (s.infra && s.infra.parked) { %><span class="tw-chip">parked</span><% } %>
                   <% if (s.infra && s.infra.cdn) { %><span class="tw-chip">CDN</span><% } %>
                   <% if (rdap.defensive) { %><span class="tw-chip">likely yours</span><% } %>
+                  <% if (mail.ready) { %><span class="tw-chip tw-chip-warn">mail-ready</span><% } %>
+                  <% if (camp) { %><span class="tw-chip tw-chip-warn">campaign</span><% } %>
+                  <% if (mail.ownTenant) { %><span class="tw-chip">your tenant</span><% } %>
                   <% if (s.baseline) { %><span class="tw-chip">baseline</span><% } %>
                 </span>
               </td>
@@ -66,6 +69,14 @@
                     <% if ((dns.mx || []).length) { %><li><span class="k">MX</span> yes</li><% } %>
                   <% } else { %>
                     <li class="tw-fg-3">not resolving</li>
+                  <% } %>
+                  <% if (mail.checkedAt) { %>
+                    <% if (mail.ready) { %><li class="wrap"><span class="k">mail</span> <span class="alert">ready to send</span><% if ((mail.providers || []).length) { %> <%= mail.providers.map(mailProviderLabel).join(", ") %><% } %></li><% } %>
+                    <% if (m365.tenantId) { %><li class="wrap"><span class="k">M365</span> tenant <span class="tw-mono" title="<%= m365.tenantId %>"><%= m365.tenantId.slice(0, 8) %></span><% if (camp) { %> <span class="alert">shared with <%= camp.size - 1 %> other<%= camp.size === 2 ? "" : "s" %></span><% } %></li><% } %>
+                    <% if (mail.dmarc && mail.dmarc.present) { %><li><span class="k">DMARC</span> p=<%= mail.dmarc.policy %></li><% } %>
+                    <% if (mail.dkim && (mail.dkim.selectors || []).length) { %><li><span class="k">DKIM</span> <%= mail.dkim.selectors.join(", ") %></li><% } %>
+                    <% if ((mail.verifications || []).length) { %><li class="wrap"><span class="k">verify</span> <%= mail.verifications.map(mailProviderLabel).join(", ") %></li><% } %>
+                    <% if (!mail.ready && mail.spf && mail.spf.nullPolicy) { %><li class="tw-fg-3">SPF says no mail</li><% } %>
                   <% } %>
                   <% if (rdap.registrar) { %><li><span class="k">reg</span> <%= rdap.registrar %> <%= fmtDate(rdap.registeredAt) %></li><% } %>
                   <% if (cert.notBefore) { %><li><span class="k">cert</span> <%= cert.issuer || "" %> <%= fmtDate(cert.notBefore) %></li><% } %>
@@ -94,6 +105,21 @@
   </section>
 
   <div class="tw-stack">
+    <% if (campaigns.length) { %>
+    <section class="tw-panel" aria-labelledby="campaigns-h">
+      <div class="tw-panel-head"><h2 id="campaigns-h">Mail campaigns</h2><span class="tw-meta">shared Microsoft 365 tenant</span></div>
+      <ul class="tw-list">
+        <% campaigns.forEach(function (c) { %>
+          <li data-campaign="<%= c.tenantId %>">
+            <span class="line"><span class="tw-sev" data-sev="<%= c.severity %>"><%= sevLabel(c.severity) %></span><span>tenant <span class="tw-mono" title="<%= c.tenantId %>"><%= c.tenantId.slice(0, 8) %></span></span><span class="tw-meta"><%= c.size %> lookalikes</span></span>
+            <span class="line tw-mono"><%= c.lookalikes.slice(0, 8).join(", ") %><%= c.size > 8 ? " +" + (c.size - 8) : "" %></span>
+          </li>
+        <% }); %>
+      </ul>
+      <div class="tw-panel-section"><p class="tw-help" style="margin:0">Each of these lookalikes is a verified domain of the same Microsoft 365 tenant, so one tenant admin added them all. Some may belong to your other watched domains.</p></div>
+    </section>
+    <% } %>
+
     <section class="tw-panel" aria-labelledby="posture-h">
       <div class="tw-panel-head"><h2 id="posture-h">Email posture</h2><span class="tw-meta">checked <%= fmtDate(domain.posture && domain.posture.checkedAt) %></span></div>
       <div class="tw-panel-section">

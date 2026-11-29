@@ -177,3 +177,61 @@ test("an ignored (defensive) sighting stores mail facts but raises nothing", () 
   assert.deepEqual(kinds(r.events), []);
   assert.equal(r.upserts[0].mail.ready, true);
 });
+
+test("a skipped tenant lookup also keeps the previous tenant", () => {
+  const prev = prevSighting({ mail: mailFacts() });
+  const r = diffDomain({
+    ...base,
+    previous: [prev],
+    observed: new Map([["acme-c0rp.com", live()]]),
+    mail: new Map([
+      [
+        "acme-c0rp.com",
+        mailFacts({
+          ready: false,
+          providers: [],
+          spf: { present: false, nullPolicy: false, providers: [], includes: [] },
+          m365: { tenantId: null, region: null, skipped: true },
+        }),
+      ],
+    ]),
+  });
+  assert.equal(r.upserts[0].mail.m365.tenantId, TENANT);
+  assert.deepEqual(kinds(r.events), []);
+});
+
+test("a lookalike in the customer's own tenant is ignored once, and a reopen sticks", () => {
+  const first = diffDomain({
+    ...base,
+    previous: [prevSighting()],
+    observed: new Map([["acme-c0rp.com", live()]]),
+    mail: new Map([["acme-c0rp.com", mailFacts()]]),
+    ownTenantId: TENANT,
+  });
+  assert.equal(first.upserts[0].state, "ignored");
+  assert.equal(first.upserts[0].mail.ownTenant, true);
+  assert.deepEqual(kinds(first.events), []);
+  const reopened = { ...first.upserts[0], state: "open" };
+  const later = diffDomain({
+    ...base,
+    previous: [reopened],
+    observed: new Map([["acme-c0rp.com", live()]]),
+    mail: new Map([["acme-c0rp.com", mailFacts()]]),
+    ownTenantId: TENANT,
+  });
+  assert.equal(later.upserts[0].state, "open");
+});
+
+test("the own-tenant flag survives a check that did not look the tenant up again", () => {
+  const prev = prevSighting({ state: "ignored", mail: mailFacts({ ownTenant: true }) });
+  const r = diffDomain({
+    ...base,
+    previous: [prev],
+    observed: new Map([["acme-c0rp.com", live()]]),
+    mail: new Map([
+      ["acme-c0rp.com", mailFacts({ m365: { tenantId: null, region: null, skipped: true } })],
+    ]),
+  });
+  assert.equal(r.upserts[0].mail.ownTenant, true);
+  assert.equal(r.upserts[0].mail.m365.tenantId, TENANT);
+});

@@ -162,12 +162,14 @@ function isReady(mail) {
 }
 
 /**
- * Every mail signal for one lookalike.
+ * Every mail signal for one lookalike. The tenant lookup runs only when the
+ * name publishes some mail record (MX, a non-null SPF, DMARC, a DKIM key or
+ * a verification TXT), so parked names cost Microsoft nothing.
  * @param {string} name
- * @param {{ resolver?: object, fetchImpl?: Function, buckets?: object, cache?: object, now?: () => Date }} [deps]
+ * @param {{ resolver?: object, fetchImpl?: Function, buckets?: object, cache?: object, now?: () => Date, mx?: string[] }} [deps]
  */
 async function checkMailSignals(name, deps = {}) {
-  const { resolver = dnsPromises, now = () => new Date() } = deps;
+  const { resolver = dnsPromises, now = () => new Date(), mx = [] } = deps;
   const [apex, dmarcTxt, amazonses, dkim] = await Promise.all([
     txt(resolver, name),
     txt(resolver, `_dmarc.${name}`),
@@ -176,13 +178,23 @@ async function checkMailSignals(name, deps = {}) {
   ]);
   const spf = parseSpfSenders(apex);
   const dmarcFull = parseDmarc(dmarcTxt);
-  const m365 = await lookupTenant(name, { ...deps, resolver });
+  const verifications = verificationsOf(apex, amazonses);
+  const anyRecord =
+    mx.length ||
+    (spf.present && !spf.nullPolicy) ||
+    dmarcFull.present ||
+    dkim.selectors.length ||
+    verifications.length;
+  /** @type {{ tenantId: string | null, region: string | null, error?: string, skipped?: boolean }} */
+  const m365 = anyRecord
+    ? await lookupTenant(name, { ...deps, resolver })
+    : { tenantId: null, region: null, skipped: true };
   const facts = {
     checkedAt: now(),
     spf,
     dmarc: { present: dmarcFull.present, policy: dmarcFull.policy },
     dkim,
-    verifications: verificationsOf(apex, amazonses),
+    verifications,
     m365,
     providers: uniq([...spf.providers, ...dkim.providers, ...(m365.tenantId ? ["microsoft"] : [])]),
     ready: false,
@@ -191,11 +203,16 @@ async function checkMailSignals(name, deps = {}) {
   return facts;
 }
 
-/** Mail signals for many names, `concurrency` in flight; a failing name never stops the rest. */
-async function checkMailBatch(names, deps = {}, { concurrency = 8 } = {}) {
+/**
+ * Mail signals for many names, `concurrency` in flight; a failing name never stops the rest.
+ * @param {string[]} names
+ * @param {object} [deps]
+ * @param {{ concurrency?: number, mxOf?: (name: string) => string[] | undefined }} [opts]
+ */
+async function checkMailBatch(names, deps = {}, { concurrency = 8, mxOf = (_name) => [] } = {}) {
   const rows = await mapBounded(names, concurrency, async (name) => {
     try {
-      return [name, await checkMailSignals(name, deps)];
+      return [name, await checkMailSignals(name, { ...deps, mx: mxOf(name) || [] })];
     } catch {
       return null;
     }

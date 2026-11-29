@@ -13,6 +13,16 @@ const EVENT_LABELS = {
   page_mimics_login: "Login page copy is live",
   posture_weak: "Your email posture is weak",
   leak_mention: "Mentioned in a leak",
+  mail_ready: "Ready to send mail",
+};
+
+/** Mail providers named by the mail-ready signals. */
+const MAIL_PROVIDER_LABELS = {
+  google: "Google",
+  microsoft: "Microsoft 365",
+  sendgrid: "SendGrid",
+  ses: "Amazon SES",
+  mailgun: "Mailgun",
 };
 
 const CHANGED_LABELS = { a: "A record", mx: "MX", ns: "name servers" };
@@ -49,6 +59,7 @@ module.exports = {
   sevRank,
   byWorst,
   eventLabel: (kind) => EVENT_LABELS[kind] || kind,
+  mailProviderLabel: (id) => MAIL_PROVIDER_LABELS[id] || id,
   changedLabel: (keys) => (keys || []).map((k) => CHANGED_LABELS[k] || k).join(", "),
   sevLabel: (s) => (s ? s[0].toUpperCase() + s.slice(1) : ""),
   // An IDN lookalike shows its Unicode form next to the punycode.

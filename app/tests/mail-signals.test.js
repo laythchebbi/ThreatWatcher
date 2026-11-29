@@ -289,16 +289,43 @@ test("isReady: DMARC or a verification record alone is not ready", () => {
 
 test("checkMailBatch returns a map keyed by name and survives a failing name", async () => {
   const resolver = makeResolver({ txt: { "a.com": ["v=spf1 include:_spf.google.com ~all"] } });
-  const map = await checkMailBatch(["a.com", "b.com"], {
-    resolver,
-    fetchImpl: async (url) => {
-      if (String(url).includes("/b.com/")) throw new Error("boom");
-      return oidcUnknown();
+  const map = await checkMailBatch(
+    ["a.com", "b.com"],
+    {
+      resolver,
+      fetchImpl: async (url) => {
+        if (String(url).includes("/b.com/")) throw new Error("boom");
+        return oidcUnknown();
+      },
+      cache: createCache({ ttlMs: 60_000 }),
+      buckets: makeBuckets(),
     },
-    cache: createCache({ ttlMs: 60_000 }),
-    buckets: makeBuckets(),
-  });
+    { mxOf: (n) => (n === "b.com" ? ["mx.b.com"] : []) }
+  );
   assert.deepEqual([...map.keys()], ["a.com", "b.com"]);
   assert.equal(map.get("a.com").ready, true);
   assert.equal(map.get("b.com").m365.error, "Error");
+});
+
+test("a name with no mail record at all skips the tenant lookup", async () => {
+  let calls = 0;
+  const buckets = makeBuckets();
+  const deps = {
+    resolver: makeResolver({ txt: { "parked.com": ["v=spf1 -all"] } }),
+    fetchImpl: async () => {
+      calls++;
+      return oidcOk();
+    },
+    cache: createCache({ ttlMs: 60_000 }),
+    buckets,
+  };
+  const facts = await checkMailSignals("parked.com", deps);
+  assert.equal(facts.m365.skipped, true);
+  assert.equal(facts.ready, false);
+  assert.equal(calls, 0);
+  assert.equal(buckets.taken, 0);
+  const withMx = await checkMailSignals("parked.com", { ...deps, mx: ["mx.parked.com"] });
+  assert.equal(withMx.m365.tenantId, TENANT, "an MX alone is enough to look");
+  assert.equal(withMx.ready, true);
+  assert.equal(calls, 1);
 });
