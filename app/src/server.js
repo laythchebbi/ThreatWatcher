@@ -13,6 +13,8 @@ const { createCodeWatchScheduler } = require("./services/codewatch/scheduler");
 const { startAiWatch } = require("./services/aiwatch/boot");
 const { createTakedownTicker } = require("./services/takedown/ticker");
 const { createReportScheduler } = require("./services/reports/scheduler");
+const blockingConfig = require("./services/blocking/config");
+const { createBlockScheduler } = require("./services/blocking/jobs");
 
 async function start() {
   await db.connect();
@@ -43,6 +45,12 @@ async function start() {
   const reports = createReportScheduler();
   reports.start();
 
+  // Fail at boot, not on the first request, if BLOCK_* or the feed key file is wrong.
+  blockingConfig.get();
+  require("./services/blocking/feed").signingKey();
+  const blocking = createBlockScheduler();
+  blocking.start();
+
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
   });
@@ -57,6 +65,7 @@ async function start() {
       await aiWatch?.stop().catch(() => {});
       await takedowns.stop().catch(() => {});
       await reports.stop().catch(() => {});
+      await blocking.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

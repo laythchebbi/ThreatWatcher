@@ -91,6 +91,7 @@ function createApp() {
   app.use("/takedowns", require("./routes/takedowns"));
   app.use("/briefings", require("./routes/briefing"));
   app.use("/compliance", require("./routes/compliance"));
+  app.use("/blocking", require("./routes/blocking"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

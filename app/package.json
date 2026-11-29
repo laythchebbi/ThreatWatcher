@@ -12,7 +12,8 @@
     "test": "node --test --test-reporter=spec",
     "update:warninglists": "node scripts/update-warninglists.js",
     "seed:sources": "node scripts/seed-sources.js",
-    "seed:demo": "node scripts/seed-demo.js"
+    "seed:demo": "node scripts/seed-demo.js",
+    "blocking:keygen": "node scripts/blocking-keygen.js"
   },
   "engines": {
     "node": ">=22.19.0"

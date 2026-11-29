@@ -10,6 +10,7 @@ const NAV = [
   { id: "aiwatch", label: "AI answers", href: "/ai-watch" },
   { id: "takedowns", label: "Takedowns", href: "/takedowns" },
   { id: "briefings", label: "Staff briefings", href: "/briefings" },
+  { id: "blocking", label: "Blocking", href: "/blocking" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "compliance", label: "Audit export", href: "/compliance" },
