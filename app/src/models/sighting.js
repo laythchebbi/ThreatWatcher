@@ -57,6 +57,14 @@ const sightingSchema = new Schema(
     similarity: { type: Number, min: 0, max: 1 },
     punycode: { type: Boolean, default: false },
     substring: { type: Boolean, default: false },
+    // Brand as a subdomain of someone else's domain (feature #16): acme.sso.guide.
+    brandSubdomain: {
+      registered: String,
+      label: String,
+      words: { type: [String], default: undefined },
+      categories: { type: [String], default: undefined },
+      score: Number,
+    },
     severity: { type: String, enum: SEVERITIES, default: "low" },
     state: { type: String, enum: STATES, default: "open" },
     dismissedAtSeverity: { type: String, enum: SEVERITIES },

@@ -10,6 +10,7 @@ const { scoreDomains } = require("../similarity");
 const { permutations, splitDomain } = require("./permute");
 const { resolveCandidates, probeWildcardTlds, tldOf, mapBounded } = require("./dns");
 const { fetchCertificates, certCandidates } = require("./certs");
+const { detectBrandSubdomains, applyBrandSubdomains } = require("./brand-subdomain");
 const { fetchPage, fetchPages, fetchCertificate } = require("./http");
 const { lookupRdap } = require("./rdap");
 const { checkPosture, postureEvents } = require("./posture");
@@ -98,10 +99,25 @@ async function runCycle(domain, deps) {
       update.certCursor = certResult.cursor;
     const certs = certCandidates(domain.name, certResult.certs);
 
+    // 2b. brand under someone else's domain (acme.sso.guide); SaaS tenants and the
+    // owner's other domains leave the candidates (feature #16)
+    const owned = await step(
+      "own-domains",
+      domain,
+      () => Domain.find({ userId: domain.userId }, { name: 1 }).lean(),
+      []
+    );
+    const brandSubs = detectBrandSubdomains([...certs.keys()], {
+      brandTerms,
+      ownDomains: [domain.name, ...owned.map((d) => d.name)],
+    });
+    for (const host of [...brandSubs.tenants, ...brandSubs.own]) certs.delete(host);
+
     // 3. DNS
     const candidates = [...new Set([...permuted, ...certs.keys()])];
     const wild = await probeWildcardTlds([...new Set(candidates.map(tldOf))], { resolver, random });
-    const kept = candidates.filter((c) => !wild.has(tldOf(c)));
+    // A wildcard under a brand subdomain is the attacker's own domain answering: keep it.
+    const kept = candidates.filter((c) => brandSubs.found.has(c) || !wild.has(tldOf(c)));
     const observed = await resolveCandidates(kept, { resolver });
     const previous = await Sighting.find({ domainId: domain._id }).lean();
     const prevByName = new Map(previous.map((s) => [s.lookalike, s]));
@@ -216,6 +232,7 @@ async function runCycle(domain, deps) {
       rdap,
       ownRdap,
     });
+    applyBrandSubdomains({ upserts, events, previous, found: brandSubs.found, baseline });
     if (upserts.length) {
       await Sighting.bulkWrite(
         upserts.map((u) => {

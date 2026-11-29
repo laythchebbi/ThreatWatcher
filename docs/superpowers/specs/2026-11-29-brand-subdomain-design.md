@@ -16,7 +16,8 @@ else's domain, nothing scores the words around it, and the customer's own SaaS t
 ## What gets built
 
 A pure module, `app/src/services/watch/brand-subdomain.js`, run on the names the CT step
-already returns. No new provider calls, so the crt.sh and Cert Spotter buckets in
+already keeps (`certCandidates`: similar names, punycode, and names containing the domain's
+first label). No new provider calls, so the crt.sh and Cert Spotter buckets in
 `providers.js` and the 6 h label cache apply unchanged.
 
 1. **Split the host** with the ICANN section of the Public Suffix List (`tldts` 7.5.2,
@@ -32,8 +33,10 @@ already returns. No new provider calls, so the crt.sh and Cert Spotter buckets i
    word with no separator (`acmelogin`, `ssoacme`). A bare substring (`acmetools`) does not
    match.
 3. **Exclusions**:
-   - the registered domain is one of the customer's own protected domains (all of the
-     owner's `Domain` rows, not only the one being watched);
+   - the host is one of the customer's own protected domains or under one (all of the
+     owner's `Domain` rows, not only the one being watched). These hosts also leave the
+     cycle's certificate candidates: until now only the watched domain itself was skipped,
+     so `acme.acme-partner.com` arrived as a lookalike when the owner protects both;
    - the registered label itself carries the brand (`login.acme-sso.com`): that is an
      ordinary lookalike, already handled by the similarity and substring path;
    - the registered domain is a well-known SaaS tenant domain (list below). These names

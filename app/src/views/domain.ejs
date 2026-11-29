@@ -53,6 +53,7 @@
                 <span class="tw-chips" style="margin-top:4px">
                   <% if (s.punycode) { %><span class="tw-chip tw-chip-warn">IDN</span><% } %>
                   <% if (s.substring) { %><span class="tw-chip tw-chip-info">contains brand</span><% } %>
+                  <% if (s.brandSubdomain && s.brandSubdomain.registered) { %><span class="tw-chip tw-chip-warn" title="The brand is a subdomain of a domain someone else registered">under <span class="tw-mono"><%= s.brandSubdomain.registered %></span></span><% } %>
                   <% if (s.infra && s.infra.parked) { %><span class="tw-chip">parked</span><% } %>
                   <% if (s.infra && s.infra.cdn) { %><span class="tw-chip">CDN</span><% } %>
                   <% if (rdap.defensive) { %><span class="tw-chip">likely yours</span><% } %>
