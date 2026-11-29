@@ -25,6 +25,10 @@ const domainSchema = new Schema(
     baselineDoneAt: { type: Date, default: null },
     // Stable case number ("TARGET 03") from the owner's counter; never reused.
     target: { type: Number },
+    // "supplier": a key supplier's domain, watched for lookalikes only. Not the customer's own:
+    // no case number, no posture, no leak sources; alerts go to the finance contact.
+    kind: { type: String, enum: ["own", "supplier"], default: "own" },
+    supplierName: { type: String, trim: true },
   },
   { timestamps: true, collection: "domains" }
 );

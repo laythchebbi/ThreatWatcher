@@ -10,9 +10,13 @@ async function nextTarget(userId) {
   return u ? u.targetSeq : 1;
 }
 
-/** Number any domains created before case numbers existed, oldest first. */
+/** Number any domains created before case numbers existed, oldest first. Suppliers get none. */
 async function ensureTargets(userId) {
-  const missing = await Domain.find({ userId, target: { $exists: false } })
+  const missing = await Domain.find({
+    userId,
+    target: { $exists: false },
+    kind: { $ne: "supplier" },
+  })
     .sort({ createdAt: 1 })
     .select("_id")
     .lean();

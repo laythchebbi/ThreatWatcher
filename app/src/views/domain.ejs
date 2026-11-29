@@ -13,8 +13,14 @@
 %>
 <div class="tw-page-head">
   <div>
+    <% if (isSupplier) { %>
+    <p class="tw-case tw-display">SUPPLIER // <%= fileNo(domain._id) %> · <a href="/suppliers">all suppliers</a></p>
+    <h1 class="tw-mono"><%= domain.name %></h1>
+    <% if (domain.supplierName) { %><p class="tw-meta" style="margin:0 0 6px"><%= domain.supplierName %> · alerts go to your finance contact</p><% } else { %><p class="tw-meta" style="margin:0 0 6px">Supplier · alerts go to your finance contact</p><% } %>
+    <% } else { %>
     <p class="tw-case tw-display"><%= domain.target ? caseLabel(domain.target) + " // " : "" %><%= fileNo(domain._id) %></p>
     <h1 class="tw-mono"><%= domain.name %></h1>
+    <% } %>
     <p class="tw-lede">
       <% if (!domain.lastWatchedAt) { %>
         The first watch has not run yet. It starts within a minute of adding the domain.
@@ -94,6 +100,7 @@
   </section>
 
   <div class="tw-stack">
+    <% if (!isSupplier) { %>
     <section class="tw-panel" aria-labelledby="posture-h">
       <div class="tw-panel-head"><h2 id="posture-h">Email posture</h2><span class="tw-meta">checked <%= fmtDate(domain.posture && domain.posture.checkedAt) %></span></div>
       <div class="tw-panel-section">
@@ -114,6 +121,7 @@
         <% } %>
       </div>
     </section>
+    <% } %>
 
     <section class="tw-panel" aria-labelledby="timeline-h">
       <div class="tw-panel-head"><h2 id="timeline-h">Timeline</h2><span class="tw-meta">times in UTC</span></div>
@@ -128,6 +136,7 @@
       </ul>
     </section>
 
+    <% if (!isSupplier) { %>
     <section class="tw-panel" aria-labelledby="mentions-h">
       <div class="tw-panel-head"><h2 id="mentions-h">Leak mentions</h2><a class="tw-meta" href="/dark-web">all domains</a></div>
       <ul class="tw-list">
@@ -147,9 +156,11 @@
         <% if (mentions.length === 0) { %><li class="tw-empty">No leak mentions.</li><% } %>
       </ul>
     </section>
+    <% } %>
   </div>
 </div>
 
+<% if (!isSupplier) { %>
 <details class="tw-panel" style="margin-top:16px"<%- domain.hibp && domain.hibp.error ? " open" : "" %>>
   <summary><h2>Watch settings</h2></summary>
   <div class="tw-panel-section">
@@ -187,6 +198,7 @@
     <p class="tw-help">Breach data by <a href="https://haveibeenpwned.com">Have I Been Pwned</a> (CC BY 4.0).</p>
   </div>
 </details>
+<% } %>
 
 <script>
 (function () {

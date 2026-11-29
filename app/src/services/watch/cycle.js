@@ -44,6 +44,10 @@ async function step(name, domain, fn, fallback) {
   }
 }
 
+/** Leak sources look for the customer's brand; a supplier's domain has none to look for. */
+const leaksFor = (domain, args) =>
+  domain.kind === "supplier" ? { mentions: 0, events: 0 } : runLeaks(domain, args);
+
 function brandTermsFor(domain) {
   const { label } = splitDomain(domain.name);
   return [...new Set([label, label.replace(/-/g, " "), ...(domain.terms || [])].filter(Boolean))];
@@ -72,6 +76,8 @@ async function runCycle(domain, deps) {
   const baseline = !domain.baselineDoneAt;
   const { label } = splitDomain(domain.name);
   const brandTerms = brandTermsFor(domain);
+  // A supplier's domain is not the customer's: no posture, no leak sources (spec 2026-11-29).
+  const supplier = domain.kind === "supplier";
 
   try {
     // 1. permutations
@@ -182,7 +188,7 @@ async function runCycle(domain, deps) {
       !domain.posture?.checkedAt ||
       now.getTime() - new Date(domain.posture.checkedAt).getTime() > POSTURE_TTL;
     let extraEvents = [];
-    if (postureDue) {
+    if (postureDue && !supplier) {
       const posture = await step(
         "posture",
         domain,
@@ -250,6 +256,7 @@ async function runCycle(domain, deps) {
           severity: e.severity,
           at: now,
           payload: e.payload,
+          ...(supplier ? { audience: "finance" } : {}),
         }))
       );
     }
@@ -258,7 +265,7 @@ async function runCycle(domain, deps) {
       "leaks",
       domain,
       () =>
-        runLeaks(domain, {
+        leaksFor(domain, {
           models: { Mention, DarkwebPage, Event, Domain },
           now,
           since: domain.lastWatchedAt || null,

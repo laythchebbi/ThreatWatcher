@@ -28,6 +28,15 @@ const userSchema = new Schema(
     // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
     lastSeenAt: { type: Date },
     prevVisitAt: { type: Date },
+    // Who gets supplier lookalike alerts (Settings → Finance contact).
+    financeContact: {
+      email: { type: String, lowercase: true, trim: true },
+      name: { type: String, trim: true },
+      setAt: Date,
+      lastSentAt: Date,
+      lastError: String,
+      lastErrorAt: Date,
+    },
   },
   { timestamps: true, collection: "users" }
 );
