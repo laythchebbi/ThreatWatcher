@@ -45,7 +45,8 @@ function buildPayload({ account, entries, protectedDomains, now }) {
     const expiresAt = new Date(e.expiresAt).toISOString();
     const notes = `TW ${id}: lookalike of ${e.domainName || "a watched domain"}`.slice(0, 100);
     // A sender entry does not cover subdomains, so *.host is a second one. A URL block entry
-    // without wildcards matches the host, its subdomains and every path (Microsoft Learn).
+    // without wildcards matches the host, its subdomains and every path, and also another
+    // site's URL that carries the host in its path or query (Microsoft Learn's examples).
     rows.push({ id: `${id}:s`, listType: "Sender", value: e.host, expiresAt, notes });
     rows.push({ id: `${id}:w`, listType: "Sender", value: `*.${e.host}`, expiresAt, notes });
     rows.push({ id: `${id}:u`, listType: "Url", value: e.host, expiresAt, notes });

@@ -26,8 +26,15 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('tw-harness-' + [guid]::NewGuid().
 New-Item -ItemType Directory -Path $work | Out-Null
 
 # ---------- the fake tenant ----------
-$global:TW = @{ Tenant = @{}; Calls = New-Object System.Collections.ArrayList; Feed = $null; FailRemove = $false }
+$global:TW = @{ Tenant = @{}; Calls = New-Object System.Collections.ArrayList; Feed = $null; FailRemove = $false; FailGet = $false; NewReturnsNothing = $false }
 
+function global:New-TabItem($ListType, $Value, $Action = 'Block', $Expiration = $null, $Notes = '') {
+    return [pscustomobject]@{ Identity = [guid]::NewGuid().ToString(); ListType = $ListType; Value = $Value; Action = $Action; ExpirationDate = $Expiration; Notes = $Notes }
+}
+function global:Find-ById($id) {
+    foreach ($k in @($global:TW.Tenant.Keys)) { if ($global:TW.Tenant[$k].Identity -eq $id) { return $k } }
+    return $null
+}
 function global:Connect-ExchangeOnline {
     param($CertificateThumbprint, $AppId, $Organization, $ShowBanner)
     [void]$global:TW.Calls.Add("connect $Organization $AppId $CertificateThumbprint")
@@ -38,8 +45,12 @@ function global:Disconnect-ExchangeOnline {
 }
 function global:Get-TenantAllowBlockListItems {
     param($ListType, [string]$Entry, $ErrorAction)
-    $k = "$ListType|$Entry"
-    if ($global:TW.Tenant.ContainsKey($k)) { return $global:TW.Tenant[$k] }
+    if ($global:TW.FailGet) { throw 'throttled' }
+    [void]$global:TW.Calls.Add("get $ListType")
+    foreach ($k in @($global:TW.Tenant.Keys)) {
+        $item = $global:TW.Tenant[$k]
+        if ($item.ListType -eq $ListType -and (-not $Entry -or $item.Value -eq $Entry)) { $item }
+    }
 }
 function global:New-TenantAllowBlockListItems {
     param($ListType, [switch]$Block, [string[]]$Entries, $ExpirationDate, $Notes, $ErrorAction)
@@ -48,24 +59,28 @@ function global:New-TenantAllowBlockListItems {
         if ($global:TW.Tenant.ContainsKey($k)) { throw "Entry already exists: $v" }
         if (-not $Block) { throw 'harness only expects block entries' }
         if (-not ($ExpirationDate -is [datetime])) { throw 'ExpirationDate must be a DateTime' }
-        $global:TW.Tenant[$k] = [pscustomobject]@{ ListType = $ListType; Value = $v; Action = 'Block'; ExpirationDate = $ExpirationDate; Notes = $Notes }
+        $item = New-TabItem $ListType $v 'Block' $ExpirationDate $Notes
+        $global:TW.Tenant[$k] = $item
         [void]$global:TW.Calls.Add("new $k")
+        if (-not $global:TW.NewReturnsNothing) { $item }
     }
 }
 function global:Set-TenantAllowBlockListItems {
-    param($ListType, [string[]]$Entries, $ExpirationDate, $Notes, $ErrorAction)
-    foreach ($v in $Entries) {
-        $k = "$ListType|$v"
-        if (-not $global:TW.Tenant.ContainsKey($k)) { throw "No entry $v" }
+    param($ListType, [string[]]$Ids, [string[]]$Entries, $ExpirationDate, $Notes, $ErrorAction)
+    if ($Entries) { throw 'the script must set by -Ids' }
+    foreach ($id in $Ids) {
+        $k = Find-ById $id
+        if (-not $k) { throw "No entry $id" }
         $global:TW.Tenant[$k].ExpirationDate = $ExpirationDate
         [void]$global:TW.Calls.Add("set $k")
     }
 }
 function global:Remove-TenantAllowBlockListItems {
-    param($ListType, [string[]]$Entries, $ErrorAction)
-    foreach ($v in $Entries) {
-        $k = "$ListType|$v"
-        if ($global:TW.FailRemove -or -not $global:TW.Tenant.ContainsKey($k)) { throw "Cannot remove $v" }
+    param($ListType, [string[]]$Ids, [string[]]$Entries, $ErrorAction)
+    if ($Entries) { throw 'the script must remove by -Ids' }
+    foreach ($id in $Ids) {
+        $k = Find-ById $id
+        if ($global:TW.FailRemove -or -not $k) { throw "Cannot remove $id" }
         $global:TW.Tenant.Remove($k)
         [void]$global:TW.Calls.Add("remove $k")
     }
@@ -144,6 +159,8 @@ function Reset-Tenant {
     $global:TW.Tenant = @{}
     $global:TW.Calls.Clear()
     $global:TW.FailRemove = $false
+    $global:TW.FailGet = $false
+    $global:TW.NewReturnsNothing = $false
 }
 
 # ---------- tiny test runner ----------
@@ -177,7 +194,7 @@ Run-Case 'a valid feed adds three block entries with expiry and notes' {
     Assert-Equal $r.added 3 'added'
     Assert-Equal $global:TW.Tenant.Count 3 'tenant entries'
     $e = $global:TW.Tenant['Sender|*.acme-c0rp.com']
-    Assert-Equal (Format-UtcDate $e.ExpirationDate) '2026-12-29T12:00:00Z' 'expiry'
+    Assert-Equal (Format-UtcDate $e.ExpirationDate) '2026-12-29T12:00:00.000Z' 'expiry'
     Assert-Equal $e.ExpirationDate.Kind 'Utc' 'expiry kind'
     Assert-True ($e.Notes -like 'TW 6750aa00aa00aa00aa00aa01*') 'notes'
     Assert-Equal (Count-Calls 'connect contoso.onmicrosoft.com') 1 'connected with app-only'
@@ -185,7 +202,7 @@ Run-Case 'a valid feed adds three block entries with expiry and notes' {
     Assert-Equal (Count-Calls ('get https://tw.example.test/blocking/feed auth=Bearer ' + ('A' * 43))) 1 'token sent as a bearer header'
     $state = Read-SyncState -Path $c.StatePath
     Assert-Equal $state.Owned.Count 3 'state owns 3'
-    Assert-Equal (Format-UtcDate $state.LastGeneratedAt) '2026-11-29T12:00:00Z' 'last generated'
+    Assert-Equal (Format-UtcDate $state.LastGeneratedAt) '2026-11-29T12:00:00.000Z' 'last generated'
 }
 
 Run-Case 'the same entries in a newer feed change nothing; a new expiry is updated' {
@@ -200,12 +217,12 @@ Run-Case 'the same entries in a newer feed change nothing; a new expiry is updat
     $global:TW.Feed = New-Feed -Generated $t0.AddHours(2) -Entries (New-Entries 'acme-c0rp.com' $exp.AddDays(30))
     $r = Invoke-ThreatWatcherSync -Config $c -Now $t0.AddHours(2)
     Assert-Equal $r.updated 3 'updated'
-    Assert-Equal (Format-UtcDate $global:TW.Tenant['Url|acme-c0rp.com'].ExpirationDate) '2027-01-28T12:00:00Z' 'new expiry'
+    Assert-Equal (Format-UtcDate $global:TW.Tenant['Url|acme-c0rp.com'].ExpirationDate) '2027-01-28T12:00:00.000Z' 'new expiry'
 }
 
 Run-Case 'entries that leave the feed are removed; only ours' {
     $c = New-Config 'remove'
-    $global:TW.Tenant['Url|admin-block.example'] = [pscustomobject]@{ ListType = 'Url'; Value = 'admin-block.example'; Action = 'Block' }
+    $global:TW.Tenant['Url|admin-block.example'] = New-TabItem 'Url' 'admin-block.example'
     $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $exp)
     [void](Invoke-ThreatWatcherSync -Config $c -Now $t0)
     $global:TW.Feed = New-Feed -Generated $t0.AddHours(1) -Entries @()
@@ -218,7 +235,7 @@ Run-Case 'entries that leave the feed are removed; only ours' {
 
 Run-Case 'an entry someone else created is skipped and never removed' {
     $c = New-Config 'foreign'
-    $global:TW.Tenant['Sender|acme-c0rp.com'] = [pscustomobject]@{ ListType = 'Sender'; Value = 'acme-c0rp.com'; Action = 'Block' }
+    $global:TW.Tenant['Sender|acme-c0rp.com'] = New-TabItem 'Sender' 'acme-c0rp.com'
     $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $exp)
     $r = Invoke-ThreatWatcherSync -Config $c -Now $t0
     Assert-Equal $r.added 2 'two added'
@@ -341,6 +358,85 @@ Run-Case 'the config file is validated' {
     $threw = $false
     try { [void](Read-SyncConfig -Path $bad) } catch { $threw = $_.Exception.Message -like '*empty*' }
     Assert-True $threw 'empty file refused'
+}
+
+Run-Case 'an entry an admin replaced with the same value is never changed or removed' {
+    $c = New-Config 'replaced'
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $exp)
+    [void](Invoke-ThreatWatcherSync -Config $c -Now $t0)
+    # the admin deletes our URL entry and creates their own, never expiring, same value
+    $global:TW.Tenant['Url|acme-c0rp.com'] = New-TabItem 'Url' 'acme-c0rp.com' 'Block' $null 'admin'
+    $adminId = $global:TW.Tenant['Url|acme-c0rp.com'].Identity
+    $global:TW.Feed = New-Feed -Generated $t0.AddHours(1) -Entries (New-Entries 'acme-c0rp.com' $exp.AddDays(10))
+    $r = Invoke-ThreatWatcherSync -Config $c -Now $t0.AddHours(1)
+    Assert-Equal $global:TW.Tenant['Url|acme-c0rp.com'].ExpirationDate $null 'admin expiry untouched'
+    Assert-Equal $r.updated 2 'our two sender entries updated'
+    $global:TW.Feed = New-Feed -Generated $t0.AddHours(2) -Entries @()
+    [void](Invoke-ThreatWatcherSync -Config $c -Now $t0.AddHours(2))
+    Assert-Equal $global:TW.Tenant['Url|acme-c0rp.com'].Identity $adminId 'admin entry kept'
+    Assert-Equal $global:TW.Tenant.Count 1 'ours removed, theirs kept'
+}
+
+Run-Case 'the same feed cannot be applied twice, to the millisecond' {
+    $c = New-Config 'ms'
+    $g = $t0.AddMilliseconds(500)
+    $global:TW.Feed = New-Feed -Generated $g -Entries (New-Entries 'acme-c0rp.com' $exp)
+    Assert-Equal (Invoke-ThreatWatcherSync -Config $c -Now $t0.AddMinutes(1)).status 'applied' 'first'
+    Assert-Equal (Invoke-ThreatWatcherSync -Config $c -Now $t0.AddMinutes(2)).reason 'refused: feed is not newer than the last one applied' 'replay'
+}
+
+Run-Case 'when the list cannot be read nothing changes and the feed is not marked applied' {
+    $c = New-Config 'getfail'
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $exp)
+    $global:TW.FailGet = $true
+    $threw = $false
+    try { [void](Invoke-ThreatWatcherSync -Config $c -Now $t0) } catch { $threw = $true }
+    Assert-True $threw 'run fails'
+    Assert-Equal (Count-Calls 'new') 0 'nothing added'
+    Assert-Equal (Count-Calls 'disconnect') 1 'still disconnected'
+    $global:TW.FailGet = $false
+    Assert-Equal (Invoke-ThreatWatcherSync -Config $c -Now $t0).added 3 'same feed applies on the next run'
+}
+
+Run-Case 'an Identity the cmdlet did not return is learned by reading the list again' {
+    $c = New-Config 'noid'
+    $global:TW.NewReturnsNothing = $true
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $exp)
+    [void](Invoke-ThreatWatcherSync -Config $c -Now $t0)
+    $state = Read-SyncState -Path $c.StatePath
+    Assert-Equal $state.Owned['Url|acme-c0rp.com'].identity $global:TW.Tenant['Url|acme-c0rp.com'].Identity 'identity stored'
+    $global:TW.Feed = New-Feed -Generated $t0.AddHours(1) -Entries @()
+    Assert-Equal (Invoke-ThreatWatcherSync -Config $c -Now $t0.AddHours(1)).removed 3 'removable by identity'
+}
+
+Run-Case 'the feed protected list is normalised; one-letter TLDs are skipped' {
+    $c = New-Config 'norm'
+    $entries = @(New-Entries 'billing.fabrikam.com' $exp '6750aa00aa00aa00aa00aa04') + @([ordered]@{ id = 'x'; listType = 'Url'; value = 'evil.x'; expiresAt = (Iso $exp) })
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries $entries -Protected @('Fabrikam.COM.')
+    $r = Invoke-ThreatWatcherSync -Config $c -Now $t0
+    Assert-Equal $r.added 0 'nothing added'
+    Assert-Equal $r.skipped 4 'all skipped'
+}
+
+Run-Case 'our entries past their expiry are forgotten without a call' {
+    $c = New-Config 'expired'
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries (New-Entries 'acme-c0rp.com' $t0.AddDays(1))
+    [void](Invoke-ThreatWatcherSync -Config $c -Now $t0)
+    $global:TW.Calls.Clear()
+    $global:TW.Feed = New-Feed -Generated $t0.AddDays(2) -Entries @()
+    $r = Invoke-ThreatWatcherSync -Config $c -Now $t0.AddDays(2)
+    Assert-Equal $r.removed 0 'no removal call needed'
+    Assert-Equal (Count-Calls 'connect') 0 'no connection'
+    Assert-Equal (Read-SyncState -Path $c.StatePath).Owned.Count 0 'state empty'
+}
+
+Run-Case 'MaxNewPerRun takes entries in feed order' {
+    $c = New-Config 'order' -MaxNew 3
+    $entries = @(New-Entries 'zz-acme.com' $exp '6750aa00aa00aa00aa00aa05') + @(New-Entries 'aa-acme.com' $exp '6750aa00aa00aa00aa00aa06')
+    $global:TW.Feed = New-Feed -Generated $t0 -Entries $entries
+    [void](Invoke-ThreatWatcherSync -Config $c -Now $t0)
+    Assert-True ($global:TW.Tenant.ContainsKey('Url|zz-acme.com')) 'first host complete'
+    Assert-True (-not $global:TW.Tenant.ContainsKey('Sender|aa-acme.com')) 'second host waits'
 }
 
 if ($NodeFixture) {

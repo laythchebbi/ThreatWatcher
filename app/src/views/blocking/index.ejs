@@ -29,7 +29,7 @@
           <td><span class="tw-chip<%= e.status === "pending" ? " tw-chip-warn" : " tw-chip-info" %>"><%= e.status %></span></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.activatedAt || e.activateAt) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
-          <td class="tw-fg-2"><% if (e.defender && e.defender.domainIndicatorId) { %>pushed<% } else if (e.defender && e.defender.error) { %><span class="tw-chip tw-chip-warn"><%= e.defender.error %></span><% } else { %>—<% } %></td>
+          <td class="tw-fg-2"><% if (e.defender && e.defender.live) { %>pushed<% } else if (e.defender && e.defender.error) { %><span class="tw-chip tw-chip-warn"><%= e.defender.error %></span><% } else { %>—<% } %></td>
           <td class="end">
             <div class="tw-row-actions">
               <form method="post" action="/blocking/entries/<%= e._id %>/renew" class="tw-inline-form" style="margin:0">
@@ -117,7 +117,7 @@
       <% } %>
       <form method="post" action="/blocking/feed/token" style="margin:0"<%- cfg.feed && cfg.feed.tokenHash ? ' onsubmit="return confirm(\'The current feed token stops working. Continue?\')"' : "" %>><button class="tw-btn tw-btn-sm" type="submit"><%= cfg.feed && cfg.feed.tokenHash ? "Rotate feed token" : "Create feed token" %></button></form>
       <p style="margin:0"><a href="/blocking/script">Download the script</a> · <a href="/blocking/script/config.json">Download its config</a></p>
-      <p class="tw-help" style="margin:0">Windows PowerShell 5.1 or PowerShell 7 with ExchangeOnlineManagement, certificate sign-in for an app with Exchange.ManageAsApp, and the Tenant AllowBlockList Manager role. The script's README has the steps.</p>
+      <p class="tw-help" style="margin:0">Windows PowerShell 5.1 or PowerShell 7 with ExchangeOnlineManagement, certificate sign-in for an app with Exchange.ManageAsApp, and an Exchange role that can manage the list. The script's README has the steps.</p>
     </div>
   </section>
 

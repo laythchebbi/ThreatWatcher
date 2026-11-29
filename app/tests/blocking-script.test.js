@@ -59,7 +59,7 @@ test(
     const out = `${r.stdout}\n${r.stderr}`;
     assert.equal(r.status, 0, out);
     assert.match(out, /ok {3}a feed signed by the app verifies and applies/);
-    assert.match(out, /14 passed, 0 failed/);
+    assert.match(out, /21 passed, 0 failed/);
   }
 );
 

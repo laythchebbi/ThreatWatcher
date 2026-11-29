@@ -9,8 +9,9 @@
     pinned in the config file, checks every entry, then adds, updates and removes sender and
     URL block entries through Exchange Online PowerShell (certificate app-only sign-in).
 
-    The script only ever removes or changes entries it created itself (tracked in its state
-    file). An entry that already exists in the list is left alone.
+    The script only ever changes or removes entries it created itself. It records the
+    Identity of each entry it creates and acts on that Identity alone, so an entry an admin
+    created (or re-created) with the same value is never touched.
 
     Runs in Windows PowerShell 5.1 and PowerShell 7 with the ExchangeOnlineManagement module.
     See README.md next to this file for setup.
@@ -37,7 +38,9 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $script:ListTypes = @('Sender', 'Url')
-$script:HostPattern = '^(?=.{4,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$'
+# Labels of letters, digits and hyphens; the last one two or more letters (Microsoft rejects a
+# one-letter or punycode top-level domain).
+$script:HostPattern = '^(?=.{4,253}$)((?!-)[a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,63}$'
 $script:MaxValueLength = 250
 $script:ClockSkew = [TimeSpan]::FromMinutes(10)
 
@@ -70,8 +73,9 @@ function ConvertTo-UtcDate {
 }
 
 function Format-UtcDate {
+    # Milliseconds kept: the replay check compares feed times to the millisecond.
     param([datetime]$Value)
-    return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+    return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
 }
 
 function New-RsaVerifier {
@@ -115,6 +119,11 @@ function Test-HasProperty {
     return ($null -ne $Object) -and ($null -ne $Object.PSObject.Properties[$Name])
 }
 
+function ConvertTo-DomainName {
+    param($Value)
+    return ([string]$Value).Trim().TrimEnd('.').ToLowerInvariant()
+}
+
 function Read-SyncConfig {
     param([Parameter(Mandatory = $true)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) { throw "Config file not found: $Path" }
@@ -143,7 +152,7 @@ function Read-SyncConfig {
     if ($days -lt 1 -or $days -gt 90) { throw 'MaxExpiryDays must be 1 to 90' }
     $protected = @()
     if (Test-HasProperty $c 'ProtectedDomains') {
-        $protected = @($c.ProtectedDomains | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToLowerInvariant().TrimEnd('.') })
+        $protected = @($c.ProtectedDomains | Where-Object { $_ } | ForEach-Object { ConvertTo-DomainName $_ })
     }
     return [pscustomobject]@{
         FeedUrl               = [string]$c.FeedUrl
@@ -173,11 +182,14 @@ function Read-SyncState {
         foreach ($e in @($s.entries)) {
             if ($null -eq $e) { continue }
             $key = '{0}|{1}' -f $e.listType, $e.value
+            $identity = ''
+            if (Test-HasProperty $e 'identity') { $identity = [string]$e.identity }
             $state.Owned[$key] = [pscustomobject]@{
                 listType  = [string]$e.listType
                 value     = [string]$e.value
                 expiresAt = Format-UtcDate (ConvertTo-UtcDate $e.expiresAt)
                 notes     = [string]$e.notes
+                identity  = $identity
             }
         }
     }
@@ -211,9 +223,12 @@ function Write-SyncLog {
     }
     $json = ConvertTo-Json -InputObject $line -Compress
     if ($Path) {
-        $dir = Split-Path -Parent $Path
-        if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        Add-Content -LiteralPath $Path -Value $json -Encoding UTF8
+        try {
+            $dir = Split-Path -Parent $Path
+            if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            Add-Content -LiteralPath $Path -Value $json -Encoding UTF8
+        }
+        catch { Write-Warning "Could not write the log: $($_.Exception.Message)" }
     }
     Write-Verbose $json
 }
@@ -276,17 +291,22 @@ function Get-VerifiedPayload {
     return $payload
 }
 
-function Get-TablEntry {
-    # The existing list entry for a value, or $null.
-    param([string]$ListType, [string]$Value)
-    try {
-        $found = @(Get-TenantAllowBlockListItems -ListType $ListType -Entry $Value -ErrorAction Stop)
+function Get-TablSnapshot {
+    # Every entry of one list type (allow and block), keyed by lowercase value. Throws when the
+    # list cannot be read: the run must not guess what is in it.
+    param([Parameter(Mandatory = $true)][string]$ListType)
+    $map = @{}
+    foreach ($item in @(Get-TenantAllowBlockListItems -ListType $ListType -ErrorAction Stop)) {
+        if (-not (Test-HasProperty $item 'Value')) { continue }
+        $map[([string]$item.Value).ToLowerInvariant()] = $item
     }
-    catch { return $null }
-    foreach ($f in $found) {
-        if ((Test-HasProperty $f 'Value') -and ([string]$f.Value).ToLowerInvariant() -eq $Value) { return $f }
-    }
-    return $null
+    return $map
+}
+
+function Get-ItemIdentity {
+    param($Item)
+    if (Test-HasProperty $Item 'Identity') { return [string]$Item.Identity }
+    return ''
 }
 
 function Connect-Tenant {
@@ -308,6 +328,10 @@ function Invoke-ThreatWatcherSync {
     $state = Read-SyncState -Path $Config.StatePath
     $log = $Config.LogPath
 
+    if ($PSVersionTable.PSVersion.Major -lt 6) {
+        # .NET Framework may still default to TLS 1.0 on older Windows builds.
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    }
     # The token goes in a header so it stays out of proxy and server access logs.
     $headers = @{ Authorization = 'Bearer ' + $Config.FeedToken }
     $body = Invoke-RestMethod -Uri $Config.FeedUrl -Method Get -Headers $headers -UseBasicParsing -TimeoutSec 60
@@ -323,10 +347,12 @@ function Invoke-ThreatWatcherSync {
 
     $protected = @($Config.ProtectedDomains)
     if (Test-HasProperty $payload 'protected') {
-        $protected += @($payload.protected | Where-Object { $_ } | ForEach-Object { ([string]$_).ToLowerInvariant() })
+        $protected += @($payload.protected | Where-Object { $_ } | ForEach-Object { ConvertTo-DomainName $_ })
     }
 
+    $maxExpiry = $Now.AddDays($Config.MaxExpiryDays)
     $desired = @{}
+    $order = New-Object System.Collections.ArrayList
     foreach ($e in @($payload.entries)) {
         $problem = Get-EntryProblem -Entry $e -Protected $protected -Now $Now -MaxDays $Config.MaxExpiryDays
         $value = ''
@@ -338,20 +364,35 @@ function Invoke-ThreatWatcherSync {
             Write-SyncLog $log 'warn' 'entry_skipped' $listType $value $problem
             continue
         }
-        $key = '{0}|{1}' -f $e.listType, $value.ToLowerInvariant()
+        $key = '{0}|{1}' -f $listType, $value.ToLowerInvariant()
+        if ($desired.ContainsKey($key)) { continue }
+        $expires = ConvertTo-UtcDate $e.expiresAt
+        # Within the clock-skew allowance past the cap: clamp, never exceed Microsoft's 90 days.
+        if ($expires -gt $maxExpiry) { $expires = $maxExpiry }
         $notes = ''
         if (Test-HasProperty $e 'notes') { $notes = ([string]$e.notes) }
         $desired[$key] = [pscustomobject]@{
-            listType  = [string]$e.listType
+            listType  = $listType
             value     = $value.ToLowerInvariant()
-            expiresAt = Format-UtcDate (ConvertTo-UtcDate $e.expiresAt)
+            expiresAt = Format-UtcDate $expires
             notes     = $notes.Substring(0, [Math]::Min(100, $notes.Length))
+            identity  = ''
+        }
+        [void]$order.Add($key)
+    }
+
+    # Our entries past their expiry are gone from Microsoft 365 already: forget them.
+    foreach ($k in @($state.Owned.Keys)) {
+        $exp = ConvertTo-UtcDate $state.Owned[$k].expiresAt
+        if ($null -ne $exp -and $exp -le $Now) {
+            Write-SyncLog $log 'info' 'expired' $state.Owned[$k].listType $state.Owned[$k].value ''
+            $state.Owned.Remove($k)
         }
     }
 
     $toRemove = @($state.Owned.Keys | Where-Object { -not $desired.ContainsKey($_) } | Sort-Object)
-    $toUpdate = @($desired.Keys | Where-Object { $state.Owned.ContainsKey($_) -and $state.Owned[$_].expiresAt -ne $desired[$_].expiresAt } | Sort-Object)
-    $toAdd = @($desired.Keys | Where-Object { -not $state.Owned.ContainsKey($_) } | Sort-Object)
+    $toUpdate = @($order | Where-Object { $state.Owned.ContainsKey($_) -and $state.Owned[$_].expiresAt -ne $desired[$_].expiresAt })
+    $toAdd = @($order | Where-Object { -not $state.Owned.ContainsKey($_) })
 
     if ($DryRun) {
         foreach ($k in $toRemove) { Write-SyncLog $log 'info' 'would_remove' $state.Owned[$k].listType $state.Owned[$k].value '' }
@@ -365,89 +406,135 @@ function Invoke-ThreatWatcherSync {
     }
 
     $connected = $false
-    if ($toRemove.Count + $toUpdate.Count + $toAdd.Count -gt 0) {
-        Connect-Tenant -Config $Config
-        $connected = $true
-    }
+    $completed = $false
     try {
-        foreach ($k in $toRemove) {
-            $o = $state.Owned[$k]
-            try {
-                Remove-TenantAllowBlockListItems -ListType $o.listType -Entries $o.value -ErrorAction Stop
-                $state.Owned.Remove($k)
-                $summary.removed++
-                Write-SyncLog $log 'info' 'removed' $o.listType $o.value ''
-            }
-            catch {
-                if ($null -eq (Get-TablEntry -ListType $o.listType -Value $o.value)) {
-                    # Expired in Microsoft 365 or deleted by an admin: nothing left to remove.
+        if ($toRemove.Count + $toUpdate.Count + $toAdd.Count -gt 0) {
+            Connect-Tenant -Config $Config
+            $connected = $true
+            $snap = @{}
+            foreach ($lt in $script:ListTypes) { $snap[$lt] = Get-TablSnapshot -ListType $lt }
+
+            foreach ($k in $toRemove) {
+                $o = $state.Owned[$k]
+                $item = $snap[$o.listType][$o.value]
+                if ($null -eq $item) {
                     $state.Owned.Remove($k)
                     $summary.removed++
                     Write-SyncLog $log 'info' 'already_gone' $o.listType $o.value ''
+                    continue
                 }
-                else {
+                if (-not $o.identity -or (Get-ItemIdentity $item) -ne $o.identity) {
+                    # Same value, different entry: an admin replaced ours. Never touch it.
+                    $state.Owned.Remove($k)
+                    $summary.skipped++
+                    Write-SyncLog $log 'warn' 'replaced_not_ours' $o.listType $o.value ''
+                    continue
+                }
+                try {
+                    Remove-TenantAllowBlockListItems -ListType $o.listType -Ids $o.identity -ErrorAction Stop
+                    $state.Owned.Remove($k)
+                    $summary.removed++
+                    Write-SyncLog $log 'info' 'removed' $o.listType $o.value ''
+                }
+                catch {
                     $summary.errors++
                     Write-SyncLog $log 'error' 'remove_failed' $o.listType $o.value $_.Exception.Message
                 }
             }
-        }
 
-        foreach ($k in $toUpdate) {
-            $d = $desired[$k]
-            $expires = ConvertTo-UtcDate $d.expiresAt
-            try {
-                if ($null -eq (Get-TablEntry -ListType $d.listType -Value $d.value)) {
-                    New-TenantAllowBlockListItems -ListType $d.listType -Block -Entries $d.value -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop | Out-Null
-                }
-                else {
-                    Set-TenantAllowBlockListItems -ListType $d.listType -Entries $d.value -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop | Out-Null
-                }
-                $state.Owned[$k] = $d
-                $summary.updated++
-                Write-SyncLog $log 'info' 'updated' $d.listType $d.value $d.expiresAt
-            }
-            catch {
-                $summary.errors++
-                Write-SyncLog $log 'error' 'update_failed' $d.listType $d.value $_.Exception.Message
-            }
-        }
-
-        $budget = $Config.MaxNewPerRun
-        foreach ($k in $toAdd) {
-            $d = $desired[$k]
-            if ($budget -le 0) {
-                $summary.deferred++
-                continue
-            }
-            if ($null -ne (Get-TablEntry -ListType $d.listType -Value $d.value)) {
-                # Someone else's entry (an admin, a submission): never take it over.
-                $summary.skipped++
-                Write-SyncLog $log 'warn' 'exists_not_ours' $d.listType $d.value ''
-                continue
-            }
-            try {
+            $needIdentity = New-Object System.Collections.ArrayList
+            foreach ($k in $toUpdate) {
+                $o = $state.Owned[$k]
+                $d = $desired[$k]
+                $item = $snap[$d.listType][$d.value]
                 $expires = ConvertTo-UtcDate $d.expiresAt
-                New-TenantAllowBlockListItems -ListType $d.listType -Block -Entries $d.value -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop | Out-Null
-                $state.Owned[$k] = $d
-                $summary.added++
-                $budget--
-                Write-SyncLog $log 'info' 'added' $d.listType $d.value $d.expiresAt
+                try {
+                    if ($null -eq $item) {
+                        # Ours, gone early (deleted in the portal): put it back.
+                        $created = @(New-TenantAllowBlockListItems -ListType $d.listType -Block -Entries $d.value -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop)
+                        $d.identity = Get-ItemIdentity ($created | Where-Object { (Test-HasProperty $_ 'Value') -and ([string]$_.Value).ToLowerInvariant() -eq $d.value } | Select-Object -First 1)
+                        if (-not $d.identity) { [void]$needIdentity.Add($k) }
+                    }
+                    elseif (-not $o.identity -or (Get-ItemIdentity $item) -ne $o.identity) {
+                        $state.Owned.Remove($k)
+                        $summary.skipped++
+                        Write-SyncLog $log 'warn' 'replaced_not_ours' $d.listType $d.value ''
+                        continue
+                    }
+                    else {
+                        Set-TenantAllowBlockListItems -ListType $d.listType -Ids $o.identity -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop | Out-Null
+                        $d.identity = $o.identity
+                    }
+                    $state.Owned[$k] = $d
+                    $summary.updated++
+                    Write-SyncLog $log 'info' 'updated' $d.listType $d.value $d.expiresAt
+                }
+                catch {
+                    $summary.errors++
+                    Write-SyncLog $log 'error' 'update_failed' $d.listType $d.value $_.Exception.Message
+                }
             }
-            catch {
-                $summary.errors++
-                Write-SyncLog $log 'error' 'add_failed' $d.listType $d.value $_.Exception.Message
+
+            $budget = $Config.MaxNewPerRun
+            foreach ($k in $toAdd) {
+                $d = $desired[$k]
+                if ($budget -le 0) {
+                    $summary.deferred++
+                    continue
+                }
+                if ($null -ne $snap[$d.listType][$d.value]) {
+                    # Someone else's entry (an admin, a submission, an allow): never take it over.
+                    $summary.skipped++
+                    Write-SyncLog $log 'warn' 'exists_not_ours' $d.listType $d.value ''
+                    continue
+                }
+                try {
+                    $expires = ConvertTo-UtcDate $d.expiresAt
+                    $created = @(New-TenantAllowBlockListItems -ListType $d.listType -Block -Entries $d.value -ExpirationDate $expires -Notes $d.notes -ErrorAction Stop)
+                    $d.identity = Get-ItemIdentity ($created | Where-Object { (Test-HasProperty $_ 'Value') -and ([string]$_.Value).ToLowerInvariant() -eq $d.value } | Select-Object -First 1)
+                    if (-not $d.identity) { [void]$needIdentity.Add($k) }
+                    $state.Owned[$k] = $d
+                    $summary.added++
+                    $budget--
+                    Write-SyncLog $log 'info' 'added' $d.listType $d.value $d.expiresAt
+                }
+                catch {
+                    $summary.errors++
+                    Write-SyncLog $log 'error' 'add_failed' $d.listType $d.value $_.Exception.Message
+                }
+            }
+
+            if ($needIdentity.Count -gt 0) {
+                # The cmdlet returned no Identity: read the list again to learn it.
+                $fresh = @{}
+                foreach ($lt in $script:ListTypes) { $fresh[$lt] = Get-TablSnapshot -ListType $lt }
+                foreach ($k in $needIdentity) {
+                    $d = $state.Owned[$k]
+                    $d.identity = Get-ItemIdentity $fresh[$d.listType][$d.value]
+                    if (-not $d.identity) {
+                        # Without an Identity it can never be told apart from an admin's entry,
+                        # so it is left to expire on its own.
+                        $state.Owned.Remove($k)
+                        Write-SyncLog $log 'warn' 'identity_unknown' $d.listType $d.value 'left to expire'
+                    }
+                }
+            }
+            if ($summary.deferred -gt 0) {
+                Write-SyncLog $log 'warn' 'deferred' '' '' "$($summary.deferred) entries wait for the next run (MaxNewPerRun)"
             }
         }
-        if ($summary.deferred -gt 0) {
-            Write-SyncLog $log 'warn' 'deferred' '' '' "$($summary.deferred) entries wait for the next run (MaxNewPerRun)"
-        }
+        $completed = $true
     }
     finally {
-        if ($connected) { Disconnect-ExchangeOnline -Confirm:$false | Out-Null }
+        if ($connected) {
+            try { Disconnect-ExchangeOnline -Confirm:$false | Out-Null } catch { Write-Warning $_.Exception.Message }
+        }
+        # Saved even after a failure part-way, so entries created so far stay tracked. The feed
+        # time only moves on after a complete run.
+        if ($completed) { $state.LastGeneratedAt = ConvertTo-UtcDate $payload.generatedAt }
+        Save-SyncState -Path $Config.StatePath -State $state
     }
 
-    $state.LastGeneratedAt = ConvertTo-UtcDate $payload.generatedAt
-    Save-SyncState -Path $Config.StatePath -State $state
     Write-SyncLog $log 'info' 'run_done' '' '' ("added {0}, updated {1}, removed {2}, skipped {3}, errors {4}" -f $summary.added, $summary.updated, $summary.removed, $summary.skipped, $summary.errors)
     return [pscustomobject]$summary
 }

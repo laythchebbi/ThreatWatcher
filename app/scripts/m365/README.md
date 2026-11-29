@@ -15,8 +15,11 @@ What it does on each run:
   and anything that is not a plain host name.
 - Adds new entries with `-ExpirationDate` (at most `MaxNewPerRun` per run), updates changed
   expiry dates, and removes entries it created that are no longer in the feed.
-- Never changes or removes an entry it did not create. If the value is already in the list,
-  it logs `exists_not_ours` and leaves it.
+- Never changes or removes an entry it did not create. It records the `Identity` of each entry
+  it creates and changes or removes by that `Identity` only. If the value is already in the
+  list it logs `exists_not_ours`; if an admin replaced one of its entries with their own, it
+  logs `replaced_not_ours` and lets go of it.
+- Reads each list once per run. If the list cannot be read, the run stops without changes.
 - Writes one JSON line per action to `LogPath` and its state to `StatePath`.
 
 Each confirmed lookalike becomes three entries: sender `lookalike.example`, sender
@@ -24,6 +27,11 @@ Each confirmed lookalike becomes three entries: sender `lookalike.example`, send
 (a URL block without wildcards covers the host, its subdomains and every path). Mail from or
 linking to them is quarantined as high confidence phishing, and your users cannot send mail to
 them.
+
+Microsoft's own examples show that a URL block on `lookalike.example` also matches a link to
+another site that carries the name in its path or query, such as
+`scanner.example/report?q=lookalike.example`. Legitimate mail with such a link is quarantined
+too. Release it from quarantine if that happens.
 
 ## Requirements
 
@@ -47,23 +55,32 @@ them.
    $cert.Thumbprint
    ```
 
-3. **Give the app the least role that works.** Microsoft documents that a service principal
-   can join a custom Exchange role group and that the `Tenant AllowBlockList Manager` role
-   manages this list. Threat Watcher has not run this pairing against a live tenant, so test
-   it first:
+3. **Give the app a role that can manage the list.** Not verified against a live tenant;
+   test before you rely on it.
 
-   ```powershell
-   Connect-ExchangeOnline   # as an Exchange or Global administrator
-   $sp = Get-MgServicePrincipal -Filter "AppId eq '<app id>'"   # Microsoft Graph PowerShell
-   New-ServicePrincipal -AppId $sp.AppId -ObjectId $sp.Id -DisplayName "SP for Threat Watcher block sync"
-   $twsp = Get-ServicePrincipal -Identity "SP for Threat Watcher block sync"
-   New-RoleGroup -Name "Threat Watcher block sync" -Roles "Tenant AllowBlockList Manager"
-   Add-RoleGroupMember -Identity "Threat Watcher block sync" -Member $twsp.Identity
-   ```
+   - Least privilege, to try first: a custom Exchange role group holding the built-in role
+     `Tenant AllowBlockList Manager`, with the app's service principal as a member. Microsoft
+     documents each piece: a service principal can join a custom role group, a custom group
+     can hold any built-in role, and this role manages the list. No Microsoft page shows the
+     combination working, and the list's pages say the role "works only when assigned
+     directly in the Exchange admin center" (Roles > Admin roles), which is where a role group
+     created this way appears.
 
-   If `New-TenantAllowBlockListItems` is refused for the app, the documented fallback is the
-   Microsoft Entra **Security Administrator** role on the app. It grants far more than this
-   script needs, so prefer the role group.
+     ```powershell
+     Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All
+     $sp = Get-MgServicePrincipal -Filter "AppId eq '<app id>'"
+     Connect-ExchangeOnline   # as an Exchange or Global administrator
+     New-ServicePrincipal -AppId $sp.AppId -ObjectId $sp.Id -DisplayName "SP for Threat Watcher block sync"
+     $twsp = Get-ServicePrincipal -Identity "SP for Threat Watcher block sync"
+     New-RoleGroup -Name "Threat Watcher block sync" -Roles "Tenant AllowBlockList Manager"
+     Add-RoleGroupMember -Identity "Threat Watcher block sync" -Member $twsp.Identity
+     ```
+
+   - Documented fallback: the Microsoft Entra **Exchange Administrator** role on the app.
+     Microsoft's app-only article says it covers security and protection features in Exchange
+     Online PowerShell. It can do far more than this script needs. The same article says the
+     Security Administrator role does not have those permissions for app-only sign-in, even
+     though the list's pages name Security Administrator for people.
 
 4. **Get the feed token and config.** On the Threat Watcher Blocking page press
    _Create feed token_ (shown once), then _Download its config_. Fill in `FeedToken`, `AppId`,
