@@ -90,6 +90,7 @@ function createApp() {
   app.use("/scan", require("./routes/free-scan"));
   app.use("/takedowns", require("./routes/takedowns"));
   app.use("/briefings", require("./routes/briefing"));
+  app.use("/compliance", require("./routes/compliance"));
 
   app.use(errors.notFound);
   app.use(errors.handler);
