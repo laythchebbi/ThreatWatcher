@@ -49,9 +49,10 @@ infrastructure aimed at staff and checks the domain's anti-spoofing records. The
 about mail filtering, staff training or how staff are protected once a lure arrives.
 
 **ISO/IEC 27001:2022 A.5.7** (`iso27001-a5.7.csv`). Each event in the period (an analysed
-change to a lookalike or a leak mention) and each leak mention first seen in the period:
-when, protected domain, subject, what was collected (source), the analysis (kind, severity), and
-the outcome (open, dismissed, ignored). Limit: the records cover the threat information this tool
+change to a lookalike, a weak posture, or a leak mention; every new mention produces an event, so
+mentions are not listed twice): when, protected domain, subject, what was collected (source), the
+analysis (kind, severity), and the outcome (the lookalike's or mention's current state, or
+"recorded"). Limit: the records cover the threat information this tool
 collects; the organisation's own analysis, distribution and use of it are outside them.
 
 **NIS2 Art. 23 timeline** (`nis2-art23-timeline.csv`). Each high or critical event in the period

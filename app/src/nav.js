@@ -6,6 +6,7 @@ const NAV = [
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
+  { id: "compliance", label: "Audit export", href: "/compliance" },
   { id: "settings", label: "Settings", href: "/settings/profile" },
 ];
 
