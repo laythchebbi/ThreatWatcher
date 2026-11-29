@@ -1,0 +1,6 @@
+<%# Contact lines in a sighting's evidence list (feature #18). `list` comes from contactsView. %>
+<% var MAX_SHOWN = 6; %>
+<% (list || []).slice(0, MAX_SHOWN).forEach(function (c) { %>
+  <li class="wrap" data-contact><%- include("contact-value", { c: c }) %><% if (c.shared) { %> <a class="tw-chip tw-chip-warn" href="#contact-<%= c.group %>">on <%= c.shared %> lookalikes</a><% } %></li>
+<% }); %>
+<% if ((list || []).length > MAX_SHOWN) { %><li class="tw-fg-3">+<%= list.length - MAX_SHOWN %> more contacts</li><% } %>

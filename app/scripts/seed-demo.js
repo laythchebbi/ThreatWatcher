@@ -75,6 +75,12 @@ const ACME = {
           hasPasswordForm: true,
           brandTermFound: true,
           similarity: 0.72,
+          // 555-01xx numbers are reserved for fiction; the IBAN is the registry's example.
+          contacts: [
+            { kind: "iban", value: "FR1420041010050500013M02606" },
+            { kind: "phone", value: "+18005550199" },
+            { kind: "telegram", value: "@acme_support_desk" },
+          ],
           fetchedAt: ago(5),
         },
       },
@@ -221,7 +227,7 @@ const ACME = {
     {
       pageUrl: "http://pasteexample.onion/p/7c1e",
       title: "dump part 3",
-      body: "...billing export from the AcmePay merchant portal, 2.3k rows, card BINs masked. Sample on request...",
+      body: "...billing export from the AcmePay merchant portal, 2.3k rows, card BINs masked. Sample on request, ask on Telegram @acme_support_desk...",
       crawledAt: ago(28),
     },
     {
@@ -264,6 +270,16 @@ const NORTHWIND = {
           ns: ["ns1.cloudns.net"],
         },
         rdap: { registeredAt: ago(10), registrar: "Hosting Concepts B.V.", fetchedAt: ago(4) },
+        http: {
+          status: 200,
+          title: "Northwind Bank | Card blocked",
+          finalHost: "northwind-bank-secure.com",
+          contacts: [
+            { kind: "iban", value: "FR1420041010050500013M02606" },
+            { kind: "whatsapp", value: "+18005550199" },
+          ],
+          fetchedAt: ago(4),
+        },
         cert: {
           firstIssuedAt: ago(8),
           issuer: "ZeroSSL ECC Domain Secure Site CA",

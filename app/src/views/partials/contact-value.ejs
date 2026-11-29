@@ -1,0 +1,2 @@
+<%# One extracted value. IBANs arrive already masked; screen readers hear "ending 1234". %>
+<span class="k"><%= c.kindLabel %></span> <% if (c.kindLabel === "IBAN") { %><span aria-hidden="true"><%= c.label %></span><span class="tw-sr-only"><%= c.aria.replace(/^IBAN /, "") %></span><% } else { %><span><%= c.label %></span><% } %>

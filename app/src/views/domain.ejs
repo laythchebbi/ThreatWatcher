@@ -44,7 +44,7 @@
           <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">Evidence</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
           <tbody>
           <% tabs[k].forEach(function (s) { var dns = s.dns || {}, http = s.http || {}, rdap = s.rdap || {}, cert = s.cert || {}; %>
-            <tr data-sighting="<%= s._id %>" data-name="<%= s.lookalike %>" data-sev="<%= s.severity %>">
+            <tr id="s-<%= s._id %>" data-sighting="<%= s._id %>" data-name="<%= s.lookalike %>" data-sev="<%= s.severity %>">
               <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
               <td>
                 <span class="domain-name"><%= s.lookalike %></span>
@@ -73,6 +73,7 @@
                   <% if (http.status) { %><li class="wrap"><span class="k">page</span> <%= http.status %><% if (http.hasPasswordForm) { %> <span class="alert">login form</span><% } %><% if (http.title) { %> “<%= http.title.slice(0, 48) %><%= http.title.length > 48 ? "…" : "" %>”<% } %></li><% } %>
                   <% if (http.clickfix && http.clickfix.found) { %><li class="wrap"><span class="k">clickfix</span> <span class="alert">paste-and-run lure</span><% if ((http.clickfix.evidence || [])[0]) { %> <span class="tw-mono"><%= http.clickfix.evidence[0].slice(0, 80) %><%= http.clickfix.evidence[0].length > 80 ? "…" : "" %></span><% } %></li><% } %>
                   <% if (typeof s.similarity === "number") { %><li><span class="k">similarity</span> <%= s.similarity.toFixed(2) %></li><% } %>
+                  <%- include("partials/contacts-evidence", { list: contacts.bySighting[String(s._id)] }) %>
                 </ul>
               </td>
               <td class="span">
@@ -118,6 +119,7 @@
     </section>
 
     <%- include("partials/direct-send", { domain: domain }) %>
+    <%- include("partials/contacts-shared", { shared: contacts.shared, domainName: domain.name }) %>
 
     <section class="tw-panel" aria-labelledby="timeline-h">
       <div class="tw-panel-head"><h2 id="timeline-h">Timeline</h2><span class="tw-meta">times in UTC</span></div>
@@ -139,6 +141,7 @@
           <li data-mention="<%= m._id %>">
             <span class="line"><span class="tw-sev" data-sev="<%= m.severity %>"><%= sevLabel(m.severity) %></span><span class="tw-chip"><%= m.source %></span><span class="tw-meta"><%= fmtDate(m.firstSeenAt) %></span></span>
             <span class="excerpt"><%= m.excerpt %></span>
+            <%- include("partials/contacts-mention", { list: contacts.byMention[String(m._id)] }) %>
             <span class="actions">
               <% if (m.state === "open") { %>
                 <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-mact="dismiss" aria-label="Dismiss this <%= m.source %> mention">Dismiss</button>
@@ -203,6 +206,16 @@
       document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
     });
   }
+  // A link to #s-<sighting> (shared contacts) opens the tab that holds that row.
+  function showHash() {
+    var row = location.hash && document.getElementById(location.hash.slice(1));
+    var panel = row && row.closest("[data-tab]");
+    if (!panel) return;
+    select(document.querySelector('[data-tab-btn="' + panel.dataset.tab + '"]'));
+    row.scrollIntoView({ block: "center" });
+  }
+  window.addEventListener("hashchange", showHash);
+  showHash();
   tabs.forEach(function (b, i) {
     b.addEventListener("click", function () { select(b); });
     b.addEventListener("keydown", function (e) {

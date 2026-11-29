@@ -9,6 +9,7 @@ const { Domain, Sighting, Event } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
 const { nextTarget, ensureTargets } = require("../services/targets");
 const { directSendFix } = require("../services/watch/direct-send");
+const { contactsView } = require("../services/contacts/links");
 
 const router = Router();
 router.use(requireAuth);
@@ -137,6 +138,10 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       }),
       Mention.find({ domainId }).sort({ firstSeenAt: -1 }).limit(50).lean(),
     ]);
+    const contacts = await contactsView(
+      { userId: req.user._id, domainId, mentions },
+      { Sighting, Domain }
+    );
     const changedIds = new Set(changed.map(String));
     const tabs = { new: [], watched: [], changed: [], inactive: [], ignored: [] };
     for (const s of sightings) tabs[tabOf(s, changedIds, now)].push(s);
@@ -164,6 +169,7 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       counts: Object.fromEntries(Object.entries(tabs).map(([k, v]) => [k, v.length])),
       mentions,
       directSendFix,
+      contacts,
     });
   } catch (err) {
     next(err);

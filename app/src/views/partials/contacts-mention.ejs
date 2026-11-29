@@ -1,0 +1,8 @@
+<%# Values found in one leak mention excerpt, with the lookalikes that carry them (feature #18). %>
+<% if ((list || []).length) { %>
+  <ul class="tw-evidence" aria-label="Contacts in this mention">
+    <% list.forEach(function (c) { %>
+      <li class="wrap"><%- include("contact-value", { c: c }) %><% if (c.lookalikes.length) { %> <span class="k">also on</span> <% c.lookalikes.forEach(function (l, i) { %><%= i ? ", " : "" %><a href="<%= l.href %>"><%= l.name %></a><% }); %><% } %></li>
+    <% }); %>
+  </ul>
+<% } %>
