@@ -15,6 +15,7 @@ const { lookupRdap } = require("./rdap");
 const { checkPosture, postureEvents } = require("./posture");
 const { labelCache } = require("./providers");
 const { diffDomain } = require("./diff");
+const { runIntegrity } = require("./integrity");
 
 const JITTER_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 3600_000;
@@ -200,6 +201,26 @@ async function runCycle(domain, deps) {
         );
         update.posture = posture;
       }
+    }
+
+    // 5c. own-domain integrity: registration, delegation, CAA, chain, retired domains
+    const integrity = await step(
+      "integrity",
+      domain,
+      () =>
+        runIntegrity(domain, {
+          resolver,
+          resolverFor: deps.resolverFor,
+          fetchImpl,
+          apiKey,
+          now,
+          cache,
+        }),
+      null
+    );
+    if (integrity) {
+      update.integrity = integrity.snapshot;
+      extraEvents = extraEvents.concat(integrity.events);
     }
 
     // 6. diff + persist

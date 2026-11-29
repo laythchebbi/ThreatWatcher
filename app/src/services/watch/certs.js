@@ -7,14 +7,16 @@ const CRTSH_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PAGES = 20;
 const THRESHOLD = 0.7;
 
-/** @typedef {{ names: string[], notBefore: Date, issuer: string, tbs: string }} CertRow */
+/** @typedef {{ names: string[], notBefore: Date, issuer: string, tbs: string, caaDomains?: string[] }} CertRow */
 
+/** @returns {CertRow} */
 function spotterRow(r) {
   return {
     names: (r.dns_names || []).map((n) => String(n).toLowerCase()),
     notBefore: new Date(r.not_before),
     issuer: r.issuer?.friendly_name || r.issuer?.name || "",
     tbs: String(r.tbs_sha256 || r.id),
+    caaDomains: Array.isArray(r.issuer?.caa_domains) ? r.issuer.caa_domains.map(String) : undefined,
   };
 }
 
@@ -27,7 +29,8 @@ async function fromCertSpotter(label, { fetchImpl, apiKey, cursor, buckets }) {
     const url =
       `https://api.certspotter.com/v1/issuances?domain=${encodeURIComponent(label)}` +
       `&include_subdomains=true&expand=dns_names&expand=issuer` +
-      (after ? `&after=${encodeURIComponent(after)}` : "");
+      (after ? `&after=${encodeURIComponent(after)}` : "") +
+      "&expand=issuer.caa_domains";
     const res = await fetchImpl(url, {
       headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": "ThreatWatcher/2" },
       signal: AbortSignal.timeout(15_000),
