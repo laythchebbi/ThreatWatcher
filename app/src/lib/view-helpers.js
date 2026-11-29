@@ -19,6 +19,7 @@ const EVENT_LABELS = {
   ...require("../services/watch/integrity/labels").INTEGRITY_EVENT_LABELS,
   clone_beacon: "Login page copy loaded our beacon",
   clone_beacon_flood: "Beacon flooded with new hosts",
+  code_lookalike: "Lookalike code account or package",
 };
 
 /** Mail providers named by the mail-ready signals. */

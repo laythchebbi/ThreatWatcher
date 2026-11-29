@@ -119,6 +119,8 @@ function ownedModels() {
     m.BeaconHit,
     require("../models/personMatch"),
     require("../models/watchedPerson"),
+    require("../models/codeWatch"),
+    require("../models/codeSighting"),
   ];
 }
 

@@ -79,6 +79,7 @@ function createApp() {
   app.use("/dark-web", darkwebRoutes);
   app.use("/triage", require("./routes/triage"));
   app.use(require("./routes/suppliers"));
+  app.use("/code-watch", require("./routes/code-watch"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

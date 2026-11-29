@@ -9,6 +9,7 @@ const warninglists = require("./services/watch/warninglists");
 const { createSupplierAlertJob } = require("./services/suppliers/alerts");
 const { createPeopleScheduler } = require("./services/people/scheduler");
 const { runPersonWatch } = require("./services/people/watch");
+const { createCodeWatchScheduler } = require("./services/codewatch/scheduler");
 
 async function start() {
   await db.connect();
@@ -30,6 +31,9 @@ async function start() {
     deps: { apiKey: env.CERTSPOTTER_API_KEY },
   });
   people.start();
+  // Code-host and package watch: opt-in per account, one account at a time, daily.
+  const codeWatch = createCodeWatchScheduler({ deps: { fetchImpl: fetch } });
+  codeWatch.start();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
@@ -41,6 +45,7 @@ async function start() {
       await scheduler.stop().catch(() => {});
       await supplierAlerts.stop().catch(() => {});
       await people.stop().catch(() => {});
+      await codeWatch.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

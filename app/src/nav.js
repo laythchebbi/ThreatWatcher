@@ -6,6 +6,7 @@ const NAV = [
   { id: "triage", label: "Triage", href: "/triage" },
   { id: "suppliers", label: "Suppliers", href: "/suppliers" },
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
+  { id: "codewatch", label: "Code & packages", href: "/code-watch" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "settings", label: "Settings", href: "/settings/profile" },
