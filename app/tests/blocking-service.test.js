@@ -141,17 +141,42 @@ test("expiry outside 1 to 90 days, a foreign URL and a duplicate are refused", a
   );
 });
 
-test("a zero-hour warning activates at confirm time and sends no warning email", async (t) => {
+test("the warning period is at least an hour and a failed warning email is recorded, not thrown", async (t) => {
   const m = await withBlockingDb(t);
   const { user, sighting } = await seed(m);
-  await svc.setWarnHours(user, 0, { now: NOW });
+  assert.equal(await svc.setWarnHours(user, 0, { now: NOW }), "invalid_hours");
+  assert.equal(await svc.setWarnHours(user, 1, { now: NOW }), "ok");
+  mailer.setTransport({ sendMail: async () => Promise.reject(new Error("smtp down")) });
+  t.after(() => mailer.setTransport(null));
   const r = await svc.confirmBlock(
     user,
     { sightingId: String(sighting._id), days: 7, confirmed: true },
     { now: NOW }
   );
-  assert.equal(r.entry.activateAt.getTime(), NOW.getTime());
-  assert.equal(mailer.outbox.length, 0);
+  assert.equal(r.ok, true);
+  assert.equal(r.mailFailed, true);
+  assert.equal(r.entry.activateAt.getTime(), NOW.getTime() + HOUR);
+  const actions = (await m.BlockAudit.find({ userId: user._id }).sort({ at: 1, _id: 1 })).map(
+    (a) => a.action
+  );
+  assert.deepEqual(actions, ["warn_hours", "confirm", "warn_mail_failed"]);
+});
+
+test("a stale document cannot reopen or re-close an entry another request already closed", async (t) => {
+  const m = await withBlockingDb(t);
+  const { user, sighting } = await seed(m);
+  const { entry } = await svc.confirmBlock(
+    user,
+    { sightingId: String(sighting._id), days: 30, confirmed: true },
+    { now: NOW }
+  );
+  const stale = await m.BlockEntry.findById(entry._id);
+  assert.equal(await svc.cancelBlock(user, String(entry._id), { now: NOW }), "ok");
+  assert.equal(await svc.close(stale, "expired", "system", "expire", NOW), false);
+  assert.equal(await svc.renewBlock(user, String(entry._id), 30, { now: NOW }), "not_live");
+  const e = await m.BlockEntry.findById(entry._id);
+  assert.equal(e.removedReason, "cancelled");
+  assert.equal(await m.BlockAudit.countDocuments({ action: "expire" }), 0);
 });
 
 test("cancel, remove and renew change only the caller's entries and are audited", async (t) => {
@@ -201,6 +226,7 @@ test("adding a partner removes pending and active blocks it now covers", async (
   const r = await svc.setPartners(user, "fabrikam.com\nACME-C0RP.com, not a domain", { now: NOW });
   assert.deepEqual(r.invalid, ["not a domain"]);
   assert.deepEqual(r.partners, ["fabrikam.com", "acme-c0rp.com"]);
+  assert.equal(r.overflow, 0);
   const e = await m.BlockEntry.findById(entry._id);
   assert.equal(e.status, "removed");
   assert.equal(e.removedReason, "guard:partner_domain");
@@ -210,21 +236,34 @@ test("adding a partner removes pending and active blocks it now covers", async (
   assert.deepEqual(actions, ["confirm", "partners", "guard_remove"]);
 });
 
-test("Defender settings need a tenant GUID and are audited; the feed token is stored hashed", async (t) => {
+test("a tenant binds to one account only; the feed token is stored hashed", async (t) => {
   const m = await withBlockingDb(t);
   const { user } = await seed(m);
-  assert.equal(
-    await svc.setDefender(user, { tenantId: "contoso", enabled: true }, { now: NOW }),
-    "invalid_tenant"
-  );
+  const other = await seed(m, { email: "o@example.com" });
+  assert.equal(await svc.setDefenderEnabled(user, true, { now: NOW }), "no_tenant");
+  assert.equal(await svc.bindTenant(user, "contoso", { now: NOW }), "invalid_tenant");
   const tid = "8f2b1c6e-1a2b-4c3d-9e8f-0a1b2c3d4e5f";
-  assert.equal(
-    await svc.setDefender(user, { tenantId: tid.toUpperCase(), enabled: true }, { now: NOW }),
-    "ok"
+  assert.equal(await svc.bindTenant(user, tid.toUpperCase(), { now: NOW }), "ok");
+  assert.equal(await svc.bindTenant(other.user, tid, { now: NOW }), "tenant_taken");
+  // the unique index holds even if the check is raced
+  await assert.rejects(
+    m.BlockConfig.updateOne(
+      { userId: other.user._id },
+      { $set: { "defender.tenantId": tid } },
+      { upsert: true }
+    ),
+    (err) => err.code === 11000
   );
-  const cfg = await m.BlockConfig.findOne({ userId: user._id });
+  let cfg = await m.BlockConfig.findOne({ userId: user._id });
   assert.equal(cfg.defender.tenantId, tid);
-  assert.equal(cfg.defender.enabled, true);
+  assert.equal(cfg.defender.enabled, false, "binding never turns pushing on");
+  assert.equal(await svc.setDefenderEnabled(user, true, { now: NOW }), "ok");
+  assert.equal((await m.BlockConfig.findOne({ userId: user._id })).defender.enabled, true);
+  await svc.unbindTenant(user, { now: NOW });
+  cfg = await m.BlockConfig.findOne({ userId: user._id });
+  assert.equal(cfg.defender.tenantId, undefined);
+  assert.equal(cfg.defender.enabled, false);
+  assert.equal(await svc.bindTenant(other.user, tid, { now: NOW }), "ok", "free again");
 
   const token = await svc.rotateFeedToken(user, { now: NOW });
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
@@ -235,4 +274,53 @@ test("Defender settings need a tenant GUID and are audited; the feed token is st
   const token2 = await svc.rotateFeedToken(user, { now: NOW });
   assert.equal(await svc.findByFeedToken(token), null, "old token stops working");
   assert.ok(await svc.findByFeedToken(token2));
+});
+
+test("more than 50 partners reports the overflow", async (t) => {
+  const m = await withBlockingDb(t);
+  const { user } = await seed(m);
+  const list = Array.from({ length: 53 }, (_, i) => `partner${i}.example`).join("\n");
+  const r = await svc.setPartners(user, list, { now: NOW });
+  assert.equal(r.partners.length, 50);
+  assert.equal(r.overflow, 3);
+});
+
+test("account deletion keeps only tombstones of entries whose indicators are still live", async (t) => {
+  const m = await withBlockingDb(t);
+  const { user, sighting, domain } = await seed(m);
+  const s2 = await m.Sighting.create({
+    userId: user._id,
+    domainId: domain._id,
+    lookalike: "acme-corp.net",
+  });
+  const a = (
+    await svc.confirmBlock(
+      user,
+      { sightingId: String(sighting._id), days: 30, confirmed: true },
+      { now: NOW }
+    )
+  ).entry;
+  await svc.confirmBlock(
+    user,
+    { sightingId: String(s2._id), days: 30, confirmed: true },
+    { now: NOW }
+  );
+  await m.BlockEntry.updateOne(
+    { _id: a._id },
+    {
+      $set: {
+        status: "active",
+        "defender.live": true,
+        "defender.tenantId": "t",
+        "defender.domainIndicatorId": "7",
+      },
+    }
+  );
+  await svc.releaseAccount(user._id, { now: NOW });
+  const left = await m.BlockEntry.find({});
+  assert.equal(left.length, 1);
+  assert.equal(left[0].status, "removed");
+  assert.equal(left[0].removedReason, "account_deleted");
+  assert.equal(await m.BlockAudit.countDocuments(), 0);
+  assert.equal(await m.BlockConfig.countDocuments(), 0);
 });

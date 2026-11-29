@@ -10,14 +10,44 @@ const blockingConfig = require("./config");
 
 const MINUTE = 60_000;
 const RETRY_MS = 15 * MINUTE;
+// Errors that make every further call for the tenant pointless until something changes.
+const STOP_TENANT = new Set([
+  "rate_limited",
+  "token_failed",
+  "unauthorized",
+  "forbidden",
+  "not_configured",
+  "bad_tenant",
+]);
 
 /** Past the back-off since the last failed attempt (or never failed). */
 const due = (d, now) =>
   !d?.error || !d.lastAttemptAt || d.lastAttemptAt.getTime() <= now.getTime() - RETRY_MS;
 
-async function sightingOpen(entry) {
-  const s = await Sighting.findById(entry.sightingId).select("state").lean();
-  return Boolean(s && s.state === "open");
+/** Ids of the given entries' sightings that still exist and are open. */
+async function openSightingIds(entries) {
+  const ids = [...new Set(entries.map((e) => String(e.sightingId)))];
+  if (!ids.length) return new Set();
+  const open = await Sighting.find({ _id: { $in: ids }, state: "open" })
+    .select("_id")
+    .lean();
+  return new Set(open.map((s) => String(s._id)));
+}
+
+/**
+ * Close live entries whose sighting was dismissed, ignored or deleted. Runs every tick, so a
+ * dismissal lifts the block within minutes, not at the nightly cleanup.
+ * @returns {Promise<number>}
+ */
+async function closeClosedSightings(now) {
+  const live = await BlockEntry.find({ status: { $in: LIVE } });
+  const open = await openSightingIds(live);
+  let n = 0;
+  for (const e of live) {
+    if (open.has(String(e.sightingId))) continue;
+    if (await close(e, "sighting_closed", "system", "sighting_closed", now)) n += 1;
+  }
+  return n;
 }
 
 /** Move pending entries whose warning period is over to active, re-checking every guard. */
@@ -25,6 +55,7 @@ async function activateDue(now) {
   const pending = await BlockEntry.find({ status: "pending", activateAt: { $lte: now } }).sort({
     _id: 1,
   });
+  const open = await openSightingIds(pending);
   const lists = new Map();
   for (const e of pending) {
     const key = String(e.userId);
@@ -33,7 +64,7 @@ async function activateDue(now) {
       await close(e, "expired", "system", "expire", now);
       continue;
     }
-    if (!(await sightingOpen(e))) {
+    if (!open.has(String(e.sightingId))) {
       await close(e, "sighting_closed", "system", "sighting_closed", now);
       continue;
     }
@@ -44,32 +75,37 @@ async function activateDue(now) {
       });
       continue;
     }
-    e.status = "active";
-    e.activatedAt = now;
-    await e.save();
-    await audit(e.userId, {
-      entryId: e._id,
-      actor: "system",
-      action: "activate",
-      host: e.host,
-      at: now,
-    });
+    // Conditional, so a cancel that landed since the find above wins.
+    const r = await BlockEntry.updateOne(
+      { _id: e._id, status: "pending" },
+      { $set: { status: "active", activatedAt: now } }
+    );
+    if (r.modifiedCount) {
+      await audit(e.userId, {
+        entryId: e._id,
+        actor: "system",
+        action: "activate",
+        host: e.host,
+        at: now,
+      });
+    }
   }
 }
 
 const needsPush = (e) =>
-  !e.defender?.domainIndicatorId ||
+  !e.defender?.live ||
   (e.url && !e.defender?.urlIndicatorId) ||
   e.defender?.pushedExpiresAt?.getTime() !== e.expiresAt.getTime();
 
-async function recordError(e, cfg, err, now) {
+async function recordError(e, err, now) {
   const code = err?.code || "error";
   const changed = e.defender?.error !== code;
-  e.set("defender.error", code);
-  e.set("defender.lastAttemptAt", now);
-  await e.save();
-  await BlockConfig.updateOne({ _id: cfg._id }, { $set: { "defender.lastError": code } });
-  if (changed) {
+  await BlockEntry.updateOne(
+    { _id: e._id },
+    { $set: { "defender.error": code, "defender.lastAttemptAt": now } }
+  );
+  await BlockConfig.updateOne({ userId: e.userId }, { $set: { "defender.lastError": code } });
+  if (changed && e.removedReason !== "account_deleted") {
     await audit(e.userId, {
       entryId: e._id,
       actor: "system",
@@ -79,17 +115,89 @@ async function recordError(e, cfg, err, now) {
       at: now,
     });
   }
-  if (code !== "cap_reached") logger.warn({ code, entry: String(e._id) }, "defender push failed");
+  if (code !== "cap_reached") logger.warn({ code, entry: String(e._id) }, "defender call failed");
 }
 
-/** Push active entries of one account to its Defender tenant. Stops on a rate limit. */
+/**
+ * Delete an entry's indicators from the tenant they were pushed to and mark them gone.
+ * `action` is defender_delete (entry removed) or defender_withdraw (pushing off, tenant changed).
+ * @returns {Promise<number>} indicators deleted
+ */
+async function withdraw(e, client, now, action) {
+  const tenantId = e.defender.tenantId;
+  const ids = [e.defender.domainIndicatorId, e.defender.urlIndicatorId].filter(Boolean);
+  if (tenantId) for (const id of ids) await client.remove(tenantId, id);
+  if (e.removedReason === "account_deleted") {
+    await BlockEntry.deleteOne({ _id: e._id });
+    return ids.length;
+  }
+  await BlockEntry.updateOne(
+    { _id: e._id },
+    {
+      $set: { "defender.deletedAt": now },
+      $unset: {
+        "defender.live": 1,
+        "defender.domainIndicatorId": 1,
+        "defender.urlIndicatorId": 1,
+        "defender.pushedExpiresAt": 1,
+        "defender.error": 1,
+      },
+    }
+  );
+  await audit(e.userId, {
+    entryId: e._id,
+    actor: "system",
+    action,
+    host: e.host,
+    detail: { ids, tenantId },
+    at: now,
+  });
+  return ids.length;
+}
+
+/**
+ * Indicators that must leave a tenant: the entry was removed, the account turned pushing off or
+ * disconnected, or it now points at another tenant.
+ * @returns {Promise<number>} indicators deleted
+ */
+async function withdrawStale(client, now) {
+  const rows = await BlockEntry.find({ "defender.live": true }).sort({ _id: 1 });
+  const cfgs = new Map();
+  const stopped = new Set();
+  let deleted = 0;
+  for (const e of rows) {
+    const key = String(e.userId);
+    if (!cfgs.has(key)) cfgs.set(key, await BlockConfig.findOne({ userId: e.userId }).lean());
+    const cfg = cfgs.get(key);
+    const pushing = Boolean(cfg?.defender?.enabled && cfg.defender.tenantId);
+    const stale =
+      e.status === "removed" || !pushing || cfg.defender.tenantId !== e.defender.tenantId;
+    if (!stale || stopped.has(e.defender.tenantId) || !due(e.defender, now)) continue;
+    try {
+      deleted += await withdraw(
+        e,
+        client,
+        now,
+        e.status === "removed" ? "defender_delete" : "defender_withdraw"
+      );
+    } catch (err) {
+      await recordError(e, err, now);
+      if (STOP_TENANT.has(err?.code)) stopped.add(e.defender.tenantId);
+    }
+  }
+  return deleted;
+}
+
+/** Push active entries of one account to its Defender tenant. Stops on a tenant-wide error. */
 async function pushAccount(cfg, client, now, maxIndicators) {
   const tenantId = cfg.defender.tenantId;
   const active = await BlockEntry.find({ userId: cfg.userId, status: "active" }).sort({ _id: 1 });
   const lists = await protectedLists(cfg.userId);
-  let held = active.filter((e) => e.defender?.domainIndicatorId).length;
+  let held = active.filter((e) => e.defender?.live).length;
   for (const e of active) {
     if (!needsPush(e) || !due(e.defender, now)) continue;
+    // Still live in another tenant: withdrawStale deletes it there first.
+    if (e.defender?.live && e.defender.tenantId !== tenantId) continue;
     const check = guards.checkHost(e.host, lists);
     if (!check.ok) {
       // Became a watched or partner domain since activation: close it instead of pushing.
@@ -98,27 +206,37 @@ async function pushAccount(cfg, client, now, maxIndicators) {
       });
       continue;
     }
-    if (!e.defender?.domainIndicatorId && held >= maxIndicators) {
+    if (!e.defender?.live && held >= maxIndicators) {
       if (e.defender?.error !== "cap_reached")
-        await recordError(e, cfg, { code: "cap_reached", message: `cap ${maxIndicators}` }, now);
+        await recordError(e, { code: "cap_reached", message: `cap ${maxIndicators}` }, now);
       continue;
     }
     const domain = await Domain.findById(e.domainId).select("name").lean();
     const name = domain?.name || "your domain";
     try {
       const d = await client.submit(tenantId, indicatorFor(e, "domain", name));
-      if (!e.defender?.domainIndicatorId) held += 1;
-      e.set("defender.domainIndicatorId", d.id);
-      e.set("defender.tenantId", tenantId);
+      // Recorded at once, so a failure on the URL indicator still leaves this one deletable.
+      await BlockEntry.updateOne(
+        { _id: e._id },
+        {
+          $set: {
+            "defender.live": true,
+            "defender.tenantId": tenantId,
+            "defender.domainIndicatorId": d.id,
+          },
+        }
+      );
+      if (!e.defender?.live) held += 1;
+      const set = {
+        "defender.pushedAt": now,
+        "defender.pushedExpiresAt": e.expiresAt,
+        "defender.lastAttemptAt": now,
+      };
       if (e.url) {
         const u = await client.submit(tenantId, indicatorFor(e, "url", name));
-        e.set("defender.urlIndicatorId", u.id);
+        set["defender.urlIndicatorId"] = u.id;
       }
-      e.set("defender.pushedAt", now);
-      e.set("defender.pushedExpiresAt", e.expiresAt);
-      e.set("defender.lastAttemptAt", now);
-      e.set("defender.error", undefined);
-      await e.save();
+      await BlockEntry.updateOne({ _id: e._id }, { $set: set, $unset: { "defender.error": 1 } });
       await BlockConfig.updateOne({ _id: cfg._id }, { $unset: { "defender.lastError": 1 } });
       await audit(e.userId, {
         entryId: e._id,
@@ -126,61 +244,17 @@ async function pushAccount(cfg, client, now, maxIndicators) {
         action: "defender_push",
         host: e.host,
         detail: {
-          domainIndicatorId: e.defender.domainIndicatorId,
-          urlIndicatorId: e.defender.urlIndicatorId,
+          domainIndicatorId: d.id,
+          urlIndicatorId: set["defender.urlIndicatorId"],
           expiresAt: e.expiresAt,
         },
         at: now,
       });
     } catch (err) {
-      await recordError(e, cfg, err, now);
-      if (err?.code === "rate_limited") return;
+      await recordError(e, err, now);
+      if (STOP_TENANT.has(err?.code)) return;
     }
   }
-}
-
-/**
- * Delete the Defender indicators of removed entries. Runs whether or not pushes are still on.
- * @returns {Promise<number>} indicators deleted
- */
-async function deleteRemoved(client, now) {
-  const rows = await BlockEntry.find({
-    status: "removed",
-    "defender.deletedAt": { $exists: false },
-    $or: [
-      { "defender.domainIndicatorId": { $exists: true } },
-      { "defender.urlIndicatorId": { $exists: true } },
-    ],
-  }).sort({ _id: 1 });
-  let deleted = 0;
-  const stopped = new Set();
-  for (const e of rows) {
-    if (!due(e.defender, now) || stopped.has(String(e.userId))) continue;
-    const cfg = await BlockConfig.findOne({ userId: e.userId });
-    // The tenant it was pushed to, even if the account has changed tenant since.
-    const tenantId = e.defender?.tenantId || cfg?.defender?.tenantId;
-    if (!tenantId) continue;
-    try {
-      const ids = [e.defender.domainIndicatorId, e.defender.urlIndicatorId].filter(Boolean);
-      for (const id of ids) await client.remove(tenantId, id);
-      deleted += ids.length;
-      e.set("defender.deletedAt", now);
-      e.set("defender.error", undefined);
-      await e.save();
-      await audit(e.userId, {
-        entryId: e._id,
-        actor: "system",
-        action: "defender_delete",
-        host: e.host,
-        detail: { ids },
-        at: now,
-      });
-    } catch (err) {
-      await recordError(e, cfg, err, now);
-      if (err?.code === "rate_limited") stopped.add(String(e.userId));
-    }
-  }
-  return deleted;
 }
 
 /** Default client from BLOCK_MDE_* (null when the operator has not set up the Entra app). */
@@ -195,20 +269,22 @@ function defaultClient() {
 }
 
 /**
- * Every few minutes: activate due entries, push to Defender, delete indicators of removed ones.
+ * Every few minutes: close entries whose sighting closed, activate due entries, withdraw stale
+ * indicators, push active entries.
  * @param {{ now?: Date, client?: any, maxIndicators?: number }} [opts]
  */
 async function runTick({ now = new Date(), client, maxIndicators } = {}) {
+  await closeClosedSightings(now);
   await activateDue(now);
   const c = client === undefined ? defaultClient() : client;
   if (!c) return;
   const max = maxIndicators ?? blockingConfig.get().BLOCK_MDE_MAX;
+  await withdrawStale(c, now);
   const accounts = await BlockConfig.find({
     "defender.enabled": true,
     "defender.tenantId": { $exists: true },
   });
   for (const cfg of accounts) await pushAccount(cfg, c, now, max);
-  await deleteRemoved(c, now);
 }
 
 /**
@@ -219,19 +295,13 @@ async function runTick({ now = new Date(), client, maxIndicators } = {}) {
 async function runCleanup({ now = new Date(), client } = {}) {
   const r = { expired: 0, closed: 0, guarded: 0, deleted: 0 };
   for (const e of await BlockEntry.find({ status: { $in: LIVE }, expiresAt: { $lte: now } })) {
-    await close(e, "expired", "system", "expire", now);
-    r.expired += 1;
+    if (await close(e, "expired", "system", "expire", now)) r.expired += 1;
   }
-  for (const e of await BlockEntry.find({ status: { $in: LIVE } })) {
-    if (!(await sightingOpen(e))) {
-      await close(e, "sighting_closed", "system", "sighting_closed", now);
-      r.closed += 1;
-    }
-  }
+  r.closed = await closeClosedSightings(now);
   const users = await BlockEntry.distinct("userId", { status: { $in: LIVE } });
   for (const userId of users) r.guarded += await enforceGuards(userId, { now });
   const c = client === undefined ? defaultClient() : client;
-  if (c) r.deleted = await deleteRemoved(c, now);
+  if (c) r.deleted = await withdrawStale(c, now);
   return r;
 }
 
@@ -239,7 +309,9 @@ const dayKey = (d) => d.toISOString().slice(0, 10);
 
 /**
  * In-process timer: cleanup at start and once per UTC day from `cleanupHourUtc`, a tick every
- * `tickMs`. One step at a time; a slow step makes the next timer fire a no-op.
+ * `tickMs`. One step at a time; a slow step makes the next timer fire a no-op. One Defender
+ * client for the scheduler's life, so its token cache and call budgets hold across ticks.
+ * The app runs as one process; a second process would run the jobs twice (see the spec).
  * @param {{ tickMs?: number, cleanupHourUtc?: number, now?: () => Date, client?: any, tick?: (o: any) => Promise<any>, cleanup?: (o: any) => Promise<any> }} [opts]
  */
 function createBlockScheduler({
@@ -250,6 +322,7 @@ function createBlockScheduler({
   tick = (opts) => runTick(opts),
   cleanup = (opts) => runCleanup(opts),
 } = {}) {
+  const c = client === undefined ? defaultClient() : client;
   let timer = null;
   let lastCleanupDay = null;
   let running = null;
@@ -263,9 +336,9 @@ function createBlockScheduler({
         (dayKey(t) !== lastCleanupDay && t.getUTCHours() >= cleanupHourUtc)
       ) {
         lastCleanupDay = dayKey(t);
-        await cleanup({ now: t, client });
+        await cleanup({ now: t, client: c });
       }
-      await tick({ now: t, client });
+      await tick({ now: t, client: c });
     })()
       .catch((err) => logger.error({ err }, "blocking step failed"))
       .finally(() => {

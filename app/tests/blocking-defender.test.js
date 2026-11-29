@@ -170,3 +170,23 @@ test("indicatorFor builds Block indicators with an expiry, for the domain and th
   assert.equal(u.indicatorValue, "https://acme-c0rp.com/login");
   assert.equal(indicatorFor({ ...entry, severity: "low" }, "domain", "x.com").severity, "Low");
 });
+
+test("the per-tenant budget also stops at 1,400 calls an hour", async () => {
+  let t = 0;
+  const f = async (url) =>
+    String(url).includes("/oauth2/")
+      ? json(200, { token_type: "Bearer", expires_in: 7200, access_token: "tok" })
+      : json(200, { id: "1" });
+  const c = createDefenderClient({ fetch: f, clientId: CLIENT, clientSecret: "s", now: () => t });
+  for (let i = 0; i < 1400; i += 1) {
+    if (i && i % 90 === 0) t += 61_000;
+    await c.submit(TENANT, {});
+  }
+  t += 61_000;
+  await assert.rejects(
+    c.submit(TENANT, {}),
+    (e) => e.code === "rate_limited" && /hour/.test(e.message)
+  );
+  t = 3_600_001;
+  await c.submit(TENANT, {});
+});

@@ -22,6 +22,7 @@ const { startApp } = require("./helpers/http");
 const mailer = require("../src/lib/mailer");
 const { rateLimit } = require("../src/middleware/rate-limit");
 const feed = require("../src/services/blocking/feed");
+const entra = require("../src/services/blocking/entra");
 const jobs = require("../src/services/blocking/jobs");
 
 after(() => fs.rmSync(keyDir, { recursive: true, force: true }));
@@ -37,6 +38,7 @@ async function signedIn(t) {
   const models = await withBlockingDb(t);
   const app = await startApp(t);
   await app.post("/signup", { email: "blk@example.com", password: PW });
+  await models.User.updateOne({ email: "blk@example.com" }, { emailVerifiedAt: new Date() });
   const user = await models.User.findOne({ email: "blk@example.com" });
   const domain = await models.Domain.create({ userId: user._id, name: "acme-corp.com" });
   const sighting = await models.Sighting.create({
@@ -68,7 +70,8 @@ test("the page lists the open sighting as a candidate and shows setup for both p
   assert.match(page, /Defender for Endpoint/);
   assert.match(page, /Tenant Allow\/Block List/);
   assert.ok(page.includes("/blocking/script"), "script download link");
-  assert.match(page, /adminconsent|prompt=consent/);
+  assert.ok(page.includes('href="/blocking/defender/connect"'), "admin sign-in link");
+  assert.doesNotMatch(page, /name="tenantId"/, "no typed tenant ID");
   assert.ok(page.includes(feed.publicJwk(privateKey).kid), "public key id shown");
 });
 
@@ -134,14 +137,85 @@ test("partner list, warning period and Defender settings are saved", async (t) =
   const { post, BlockConfig, user } = await signedIn(t);
   await post("/blocking/partners", { partners: "fabrikam.com\nwoodgrove.ca" });
   await post("/blocking/warn", { hours: "48" });
-  const badTenant = await post("/blocking/defender", { tenantId: "contoso", enabled: "on" });
-  assert.match(badTenant.headers.get("location"), /notice=invalid_tenant/);
+  const noTenant = await post("/blocking/defender", { enabled: "on" });
+  assert.match(noTenant.headers.get("location"), /notice=no_tenant/);
+  // a tenant ID in the form is ignored: only a verified admin sign-in binds one
   await post("/blocking/defender", { tenantId: TENANT, enabled: "on" });
+  const zero = await post("/blocking/warn", { hours: "0" });
+  assert.match(zero.headers.get("location"), /notice=invalid_hours/);
   const cfg = await BlockConfig.findOne({ userId: user._id });
   assert.deepEqual([...cfg.partners], ["fabrikam.com", "woodgrove.ca"]);
   assert.equal(cfg.warnHours, 48);
+  assert.equal(cfg.defender.tenantId, undefined);
+  assert.equal(cfg.defender.enabled, false);
+});
+
+/** Run the connect flow with Microsoft's token endpoint stubbed to return `claims`. */
+async function connect(app, t, claimsFor) {
+  const start = await app.fetchWithCookies("/blocking/defender/connect");
+  assert.equal(start.status, 302);
+  const to = new URL(start.headers.get("location"));
+  assert.equal(to.host, "login.microsoftonline.com");
+  const state = to.searchParams.get("state");
+  const nonce = to.searchParams.get("nonce");
+  const real = entra.redeemCode;
+  entra.redeemCode = async () => {
+    const claims = claimsFor(nonce);
+    const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    return `${b({ alg: "RS256" })}.${b(claims)}.x`;
+  };
+  t.after(() => (entra.redeemCode = real));
+  return { state, nonce };
+}
+
+const adminClaims = (nonce, over = {}) => ({
+  aud: process.env.BLOCK_MDE_CLIENT_ID,
+  iss: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+  tid: TENANT,
+  oid: "aaaaaaaa-0000-1111-2222-bbbbbbbbbbbb",
+  nonce,
+  exp: Math.floor(Date.now() / 1000) + 600,
+  wids: ["194ae4cb-b126-40b2-bd5b-6091b380977d"],
+  ...over,
+});
+
+test("a tenant is connected only through a verified admin sign-in", async (t) => {
+  const app = await signedIn(t);
+  const { BlockConfig, user, BlockAudit } = app;
+  const { state } = await connect(app, t, (n) => adminClaims(n));
+  // wrong state: refused, and the real state is spent
+  let res = await app.fetchWithCookies(`/blocking/defender/callback?code=c&state=forged`);
+  assert.match(res.headers.get("location"), /notice=signin_failed/);
+  res = await app.fetchWithCookies(`/blocking/defender/callback?code=c&state=${state}`);
+  assert.match(res.headers.get("location"), /notice=signin_failed/, "state is single use");
+
+  const again = await connect(app, t, (n) => adminClaims(n));
+  res = await app.fetchWithCookies(`/blocking/defender/callback?code=c&state=${again.state}`);
+  assert.match(res.headers.get("location"), /notice=defender_bound/);
+  const cfg = await BlockConfig.findOne({ userId: user._id });
   assert.equal(cfg.defender.tenantId, TENANT);
-  assert.equal(cfg.defender.enabled, true);
+  assert.equal(cfg.defender.enabled, false);
+  const row = await BlockAudit.findOne({ action: "defender_connect" });
+  assert.equal(row.detail.by.role, "Security Administrator");
+
+  const page = await html(await app.fetchWithCookies("/blocking"));
+  assert.ok(page.includes(`login.microsoftonline.com/${TENANT}/v2.0/adminconsent`), "step 2 link");
+  await app.post("/blocking/defender", { enabled: "on" });
+  assert.equal((await BlockConfig.findOne({ userId: user._id })).defender.enabled, true);
+});
+
+test("a non-admin sign-in or an unverified account cannot connect a tenant", async (t) => {
+  const app = await signedIn(t);
+  const { state } = await connect(app, t, (n) => adminClaims(n, { wids: [] }));
+  const res = await app.fetchWithCookies(`/blocking/defender/callback?code=c&state=${state}`);
+  assert.match(res.headers.get("location"), /notice=not_admin/);
+  assert.equal(
+    (await app.BlockConfig.findOne({ userId: app.user._id }))?.defender?.tenantId,
+    undefined
+  );
+  await app.User.updateOne({ _id: app.user._id }, { emailVerifiedAt: null });
+  const blocked = await app.fetchWithCookies("/blocking/defender/connect");
+  assert.doesNotMatch(String(blocked.headers.get("location")), /microsoftonline/);
 });
 
 test("the feed token is shown once; the feed is signed and only lists active entries", async (t) => {
@@ -155,7 +229,7 @@ test("the feed token is shown once; the feed is signed and only lists active ent
   const pull = (tok) =>
     fetch(`${base}/blocking/feed`, { headers: { authorization: `Bearer ${tok}` } });
 
-  await post("/blocking/warn", { hours: "0" });
+  await post("/blocking/warn", { hours: "1" });
   await post("/blocking/entries", {
     sightingId: String(sighting._id),
     days: "30",
@@ -170,7 +244,7 @@ test("the feed token is shown once; the feed is signed and only lists active ent
   assert.equal(payload.entries.length, 0, "pending entries are not in the feed");
   assert.deepEqual(payload.protected, ["acme-corp.com"]);
 
-  await jobs.runTick({ now: new Date(Date.now() + 1000), client: null });
+  await jobs.runTick({ now: new Date(Date.now() + 2 * 3600_000), client: null });
   res = await pull(token);
   payload = feed.verifyFeed(await res.json(), feed.publicJwk(privateKey));
   assert.deepEqual(

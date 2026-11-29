@@ -106,15 +106,7 @@ async function changePassword(user, { current, next }) {
  */
 function ownedModels() {
   const m = require("../models");
-  return [
-    m.Domain,
-    m.Sighting,
-    m.Event,
-    m.Mention,
-    require("../models/blockEntry"),
-    require("../models/blockAudit"),
-    require("../models/blockConfig"),
-  ];
+  return [m.Domain, m.Sighting, m.Event, m.Mention];
 }
 
 /**
@@ -124,6 +116,8 @@ function ownedModels() {
 async function deleteAccount(user, { typedEmail, password }) {
   if (normaliseEmail(typedEmail) !== user.email) return "mismatch";
   if (!(await verifyPassword(password, user.passwordHash))) return "bad_password";
+  // Blocking keeps tombstones until its Defender indicators are deleted from the tenant.
+  await require("./blocking/service").releaseAccount(user._id);
   for (const Model of ownedModels()) await Model.deleteMany({ userId: user._id });
   await User.deleteOne({ _id: user._id });
   await mailer.send({ to: user.email, ...templates.accountDeleted() });

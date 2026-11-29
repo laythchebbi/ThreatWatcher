@@ -27,6 +27,8 @@ const blockEntrySchema = new Schema(
     // cancelled | removed | expired | sighting_closed | guard:<reason>
     removedReason: { type: String },
     defender: {
+      // True from the first successful push until the indicators are deleted or withdrawn.
+      live: { type: Boolean },
       // Tenant the indicators were pushed to; deletes go there.
       tenantId: { type: String },
       domainIndicatorId: { type: String },
@@ -49,6 +51,10 @@ blockEntrySchema.index(
 );
 blockEntrySchema.index({ status: 1, activateAt: 1 });
 blockEntrySchema.index({ status: 1, expiresAt: 1 });
+blockEntrySchema.index(
+  { "defender.live": 1, status: 1 },
+  { partialFilterExpression: { "defender.live": true } }
+);
 
 module.exports = model("BlockEntry", blockEntrySchema);
 module.exports.STATUSES = STATUSES;

@@ -22,7 +22,7 @@
     <div class="tw-panel-head"><h2 id="what-h">What happens</h2><span class="tw-meta">read before you confirm</span></div>
     <div class="tw-panel-section">
       <ol class="tw-blk-steps">
-        <% if (warnHours > 0) { %><li>The block waits <strong><%= warnHours %> hours</strong> (until <%= fmtTime(activateAt) %> UTC). We email you now, and you can cancel it on the Blocking page until then.</li><% } else { %><li>Your warning period is <strong>0 hours</strong>, so the block starts within minutes. Change the period on the Blocking page.</li><% } %>
+        <li>The block waits <strong><%= warnHours %> hour<%= warnHours === 1 ? "" : "s" %></strong> (until <%= fmtTime(activateAt) %> UTC). We email you now, and you can cancel it on the Blocking page until then.</li>
         <li>Then, <% if (defenderOn) { %>Defender for Endpoint gets a Block indicator for <span class="tw-mono"><%= sighting.lookalike %></span>: managed devices can no longer open it. Microsoft says this can take up to 48 hours to apply.<% } else { %>nothing goes to Defender for Endpoint: pushing is off for your account.<% } %></li>
         <li>Your Tenant Allow/Block List script adds sender blocks for <span class="tw-mono"><%= sighting.lookalike %></span> and its subdomains and a URL block on its next run. Mail from it, and mail linking to it, goes to quarantine as high confidence phishing; your users also cannot send mail to it.<% if (!feedOn) { %> You have no feed URL yet, so this waits until you create one and schedule the script.<% } %></li>
         <li>The block ends on its own at the expiry you choose, or earlier if you dismiss the lookalike or remove the block.</li>
@@ -39,7 +39,7 @@
       </label>
       <label class="tw-field"><span>Phishing page URL (optional, for a Defender URL indicator)</span><input class="tw-input tw-mono" name="url" type="url" value="<%= values.url %>" placeholder="https://<%= sighting.lookalike %>/login" maxlength="400" spellcheck="false" autocomplete="off"></label>
       <label class="tw-blk-check"><input type="checkbox" name="confirmed" value="yes" required> <span>I checked this lookalike and confirm it is malicious. It is not ours, a partner's or a supplier's.</span></label>
-      <div><button class="tw-btn tw-btn-danger" type="submit"><%= warnHours > 0 ? "Block after " + warnHours + " hours" : "Block now" %></button></div>
+      <div><button class="tw-btn tw-btn-danger" type="submit">Block after <%= warnHours %> hour<%= warnHours === 1 ? "" : "s" %></button></div>
     </form>
   </section>
 <% } %>

@@ -42,11 +42,12 @@ test("shared platforms and bare suffixes are refused", () => {
   assert.equal(g.checkHost("acme.azurewebsites.net", { own, partners }).reason, "shared_platform");
 });
 
-test("expiry is 1 to 90 days and warning is 0 to 72 hours", () => {
+test("expiry is 1 to 90 days and warning is 1 to 72 hours", () => {
   assert.equal(g.validDays(30), 30);
   assert.equal(g.validDays("7"), 7);
   for (const bad of [0, 91, 1.5, "x", -1]) assert.equal(g.validDays(bad), null, String(bad));
-  assert.equal(g.validWarnHours(0), 0);
+  assert.equal(g.validWarnHours(0), null, "there is always a warning period");
+  assert.equal(g.validWarnHours(1), 1);
   assert.equal(g.validWarnHours(72), 72);
   assert.equal(g.validWarnHours(73), null);
 });

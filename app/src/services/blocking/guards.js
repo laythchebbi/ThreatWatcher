@@ -65,6 +65,7 @@ const SHARED_PLATFORMS = [
 ];
 
 const MAX_DAYS = 90;
+const MIN_WARN_HOURS = 1;
 const MAX_WARN_HOURS = 72;
 const MAX_TABL_URL = 250;
 
@@ -121,10 +122,10 @@ function validDays(v) {
   return Number.isInteger(n) && n >= 1 && n <= MAX_DAYS ? n : null;
 }
 
-/** Whole hours 0 to 72, or null. */
+/** Whole hours 1 to 72, or null. There is always a warning period before a block starts. */
 function validWarnHours(v) {
   const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : v;
-  return Number.isInteger(n) && n >= 0 && n <= MAX_WARN_HOURS ? n : null;
+  return Number.isInteger(n) && n >= MIN_WARN_HOURS && n <= MAX_WARN_HOURS ? n : null;
 }
 
 /**

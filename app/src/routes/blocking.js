@@ -1,9 +1,10 @@
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Router } = require("express");
 const { z } = require("zod");
 const { env } = require("../config");
-const { requireAuth } = require("../middleware/session");
+const { requireAuth, requireVerified, getSession } = require("../middleware/session");
 const { rateLimit } = require("../middleware/rate-limit");
 const { Domain, Sighting } = require("../models");
 const BlockEntry = require("../models/blockEntry");
@@ -14,6 +15,7 @@ const guards = require("../services/blocking/guards");
 const feed = require("../services/blocking/feed");
 const { audit } = require("../services/blocking/audit");
 const blockingConfig = require("../services/blocking/config");
+const entra = require("../services/blocking/entra");
 const { byWorst } = require("../lib/view-helpers");
 
 const router = Router();
@@ -22,6 +24,8 @@ const SCRIPT = path.join(__dirname, "../../scripts/m365/Sync-ThreatWatcherBlockL
 const NOTICES = {
   pending:
     "Block confirmed. It becomes active after the warning period; you can cancel it until then.",
+  pending_nomail:
+    "Block confirmed, but the warning email could not be sent. It becomes active after the warning period; you can cancel it here until then.",
   cancelled: "Block cancelled before it became active.",
   removed:
     "Block removed. Defender indicators are deleted within a few minutes; the feed drops it now.",
@@ -29,10 +33,21 @@ const NOTICES = {
   partners: "Partner list saved.",
   warn: "Warning period saved.",
   defender: "Defender settings saved.",
+  defender_bound:
+    "Tenant connected. Next, an administrator grants consent for indicators (step 2), then switch pushing on.",
+  defender_consented: "Consent page finished. Press Check connection to confirm it took effect.",
+  consent_failed: "Consent was not granted. Try again, or check with your Global Administrator.",
+  defender_off: "Tenant disconnected. Indicators already pushed are withdrawn within minutes.",
+  signin_failed: "The Microsoft sign-in did not complete. Try again.",
+  not_admin:
+    "That account is not a Global Administrator or Security Administrator of its tenant, so it cannot connect it.",
+  tenant_taken: "That tenant is already connected to another Threat Watcher account.",
+  no_tenant: "Connect a tenant first.",
+  mde_off: "The Defender app is not set up on this server.",
   defender_ok: "Defender answered: the app can get a token for your tenant.",
   invalid_tenant: "The tenant ID is a GUID such as 8f2b1c6e-1a2b-4c3d-9e8f-0a1b2c3d4e5f.",
   invalid_days: "Choose an expiry between 1 and 90 days.",
-  invalid_hours: "Choose a warning period between 0 and 72 hours.",
+  invalid_hours: "Choose a warning period between 1 and 72 hours.",
   not_found: "That block does not exist.",
   not_pending: "Only a pending block can be cancelled.",
   not_active: "Only an active block can be removed; cancel a pending one instead.",
@@ -88,10 +103,20 @@ router.get("/feed", feedLimit, async (req, res, next) => {
       liveEntries(cfg.userId, ["active"]),
       svc.protectedLists(cfg.userId),
     ]);
-    // A host that became a watched or partner domain since the last cleanup never goes out.
+    // A host that became a watched or partner domain, or whose sighting was dismissed, since
+    // the last tick never goes out.
+    const open = new Set(
+      (
+        await Sighting.find({ _id: { $in: entries.map((e) => e.sightingId) }, state: "open" })
+          .select("_id")
+          .lean()
+      ).map((s) => String(s._id))
+    );
     const payload = feed.buildPayload({
       account: String(cfg.userId),
-      entries: entries.filter((e) => guards.checkHost(e.host, lists).ok),
+      entries: entries.filter(
+        (e) => open.has(String(e.sightingId)) && guards.checkHost(e.host, lists).ok
+      ),
       protectedDomains: [...lists.own, ...lists.partners],
       now,
     });
@@ -123,10 +148,13 @@ const perUser = (action, max) =>
     key: (req) => `user:${req.user._id}:block:${action}`,
   });
 
-function consentUrl() {
-  const id = blockingConfig.get().BLOCK_MDE_CLIENT_ID;
-  return id
-    ? `https://login.microsoftonline.com/common/oauth2/authorize?prompt=consent&client_id=${id}&response_type=code&sso_reload=true`
+const CALLBACK = "/blocking/defender/callback";
+const CONSENTED = "/blocking/defender/consented";
+
+function mdeApp() {
+  const c = blockingConfig.get();
+  return c.BLOCK_MDE_CLIENT_ID && c.BLOCK_MDE_CLIENT_SECRET
+    ? { clientId: c.BLOCK_MDE_CLIENT_ID, clientSecret: c.BLOCK_MDE_CLIENT_SECRET }
     : null;
 }
 
@@ -146,6 +174,8 @@ async function indexLocals(req, extra = {}) {
     .sort(byWorst)
     .slice(0, 25);
   const key = feed.signingKey();
+  const app = mdeApp();
+  const tenantId = cfg.defender?.tenantId;
   return {
     title: "Blocking",
     active: "blocking",
@@ -155,8 +185,15 @@ async function indexLocals(req, extra = {}) {
     auditRows,
     candidates,
     jwk: key ? feed.publicJwk(key) : null,
-    mdeConfigured: Boolean(consentUrl()),
-    consentUrl: consentUrl(),
+    mdeConfigured: Boolean(app),
+    consentUrl:
+      app && tenantId
+        ? entra.consentUrl({
+            clientId: app.clientId,
+            tenantId,
+            redirectUri: `${env.BASE_URL}${CONSENTED}`,
+          })
+        : null,
     feedToken: null,
     feedUrl: `${env.BASE_URL}/blocking/feed`,
     notice: NOTICES[String(req.query.notice || "")] || null,
@@ -233,7 +270,8 @@ router.post("/entries", perUser("confirm", 30), async (req, res, next) => {
       url: url || undefined,
       confirmed: confirmed === "yes",
     });
-    if (r.ok) return res.redirect("/blocking?notice=pending");
+    if (r.ok)
+      return res.redirect(`/blocking?notice=${r.mailFailed ? "pending_nomail" : "pending"}`);
     const sighting = await findOwnSighting(req, sightingId);
     if (!sighting) return next();
     return res.status(400).render(
@@ -272,13 +310,18 @@ router.post(
 router.post("/partners", perUser("settings", 30), async (req, res, next) => {
   try {
     const r = await svc.setPartners(req.user, String(req.body.partners || "").slice(0, 5000));
-    if (r.invalid.length) {
-      return res.status(400).render(
-        "blocking/index",
-        await indexLocals(req, {
-          error: `Not saved as domains: ${r.invalid.slice(0, 5).join(", ")}. The others were saved.`,
-        })
-      );
+    const problems = [];
+    if (r.invalid.length)
+      problems.push(`Not saved as domains: ${r.invalid.slice(0, 5).join(", ")}.`);
+    if (r.overflow)
+      problems.push(`Up to 50 partner domains; ${r.overflow} past the 50th were not saved.`);
+    if (problems.length) {
+      return res
+        .status(400)
+        .render(
+          "blocking/index",
+          await indexLocals(req, { error: `${problems.join(" ")} The others were saved.` })
+        );
     }
     return res.redirect("/blocking?notice=partners");
   } catch (err) {
@@ -295,13 +338,90 @@ router.post("/warn", perUser("settings", 30), async (req, res, next) => {
   }
 });
 
+// Connecting a tenant: a verified sign-in of one of its administrators (services/blocking/entra.js).
+// A GET link, not a form: CSP form-action 'self' blocks a POST that redirects off-site.
+router.get("/defender/connect", requireVerified, perUser("connect", 20), async (req, res, next) => {
+  try {
+    const app = mdeApp();
+    if (!app) return res.redirect("/blocking?notice=mde_off");
+    const session = await getSession(req, res);
+    const state = crypto.randomBytes(24).toString("base64url");
+    const nonce = crypto.randomBytes(24).toString("base64url");
+    session.blockSignIn = { state, nonce, at: Date.now() };
+    await session.save();
+    return res.redirect(
+      entra.signInUrl({
+        clientId: app.clientId,
+        redirectUri: `${env.BASE_URL}${CALLBACK}`,
+        state,
+        nonce,
+      })
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+const sameString = (a, b) =>
+  typeof a === "string" &&
+  typeof b === "string" &&
+  a.length === b.length &&
+  crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+router.get("/defender/callback", requireVerified, async (req, res, next) => {
+  try {
+    const app = mdeApp();
+    if (!app) return res.redirect("/blocking?notice=mde_off");
+    const session = await getSession(req, res);
+    const pending = session.blockSignIn;
+    delete session.blockSignIn;
+    await session.save();
+    const fresh = pending && Date.now() - pending.at < 10 * 60_000;
+    if (!fresh || !sameString(String(req.query.state || ""), pending.state) || req.query.error)
+      return res.redirect("/blocking?notice=signin_failed");
+    let check;
+    try {
+      const idToken = await entra.redeemCode({
+        clientId: app.clientId,
+        clientSecret: app.clientSecret,
+        code: String(req.query.code || ""),
+        redirectUri: `${env.BASE_URL}${CALLBACK}`,
+      });
+      check = entra.checkIdToken(idToken, { clientId: app.clientId, nonce: pending.nonce });
+    } catch {
+      return res.redirect("/blocking?notice=signin_failed");
+    }
+    if (!check.ok)
+      return res.redirect(
+        `/blocking?notice=${check.reason === "not_admin" ? "not_admin" : "signin_failed"}`
+      );
+    const r = await svc.bindTenant(req.user, check.tenantId, {
+      by: { oid: check.oid, role: check.role },
+    });
+    return res.redirect(`/blocking?notice=${r === "ok" ? "defender_bound" : r}`);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// The admin-consent redirect proves nothing (Microsoft Learn), so it only shows a notice.
+router.get("/defender/consented", (req, res) =>
+  res.redirect(`/blocking?notice=${req.query.error ? "consent_failed" : "defender_consented"}`)
+);
+
 router.post("/defender", perUser("settings", 30), async (req, res, next) => {
   try {
-    const r = await svc.setDefender(req.user, {
-      tenantId: String(req.body.tenantId || ""),
-      enabled: req.body.enabled === "on",
-    });
+    const r = await svc.setDefenderEnabled(req.user, req.body.enabled === "on");
     return res.redirect(`/blocking?notice=${r === "ok" ? "defender" : r}`);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/defender/disconnect", perUser("settings", 30), async (req, res, next) => {
+  try {
+    await svc.unbindTenant(req.user);
+    return res.redirect("/blocking?notice=defender_off");
   } catch (err) {
     return next(err);
   }
@@ -310,12 +430,11 @@ router.post("/defender", perUser("settings", 30), async (req, res, next) => {
 router.post("/defender/test", perUser("defender-test", 10), async (req, res, next) => {
   try {
     const cfg = await svc.getConfig(req.user._id);
-    const c = blockingConfig.get();
+    const app = mdeApp();
+    if (!app) return res.redirect("/blocking?notice=mde_off");
+    if (!cfg.defender?.tenantId) return res.redirect("/blocking?notice=no_tenant");
     const { createDefenderClient } = require("../services/blocking/defender");
-    const client = createDefenderClient({
-      clientId: c.BLOCK_MDE_CLIENT_ID,
-      clientSecret: c.BLOCK_MDE_CLIENT_SECRET,
-    });
+    const client = createDefenderClient(app);
     const now = new Date();
     try {
       await client.token(cfg.defender?.tenantId);

@@ -12,8 +12,9 @@ const LOGIN = "https://login.microsoftonline.com";
 const API = "https://api.security.microsoft.com/api/indicators";
 const SCOPE = "https://api.securitycenter.microsoft.com/.default";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// Below Microsoft's 100 a minute, leaving room for the customer's own tools.
+// Below Microsoft's 100 a minute and 1,500 an hour, leaving room for the customer's own tools.
 const PER_MINUTE = 90;
+const PER_HOUR = 1400;
 const SEVERITY = { critical: "High", high: "High", medium: "Medium", low: "Low" };
 
 class DefenderError extends Error {
@@ -52,6 +53,8 @@ function createDefenderClient({
   const tokens = new Map();
   /** @type {Map<string, { start: number, count: number }>} */
   const windows = new Map();
+  /** @type {Map<string, { start: number, count: number }>} */
+  const hours = new Map();
 
   function check(tenantId) {
     if (!clientId || !clientSecret)
@@ -60,21 +63,29 @@ function createDefenderClient({
       throw new DefenderError("Tenant ID is not a GUID", { code: "bad_tenant" });
   }
 
-  function spend(tenantId) {
-    const t = now();
-    let w = windows.get(tenantId);
-    if (!w || t - w.start >= 60_000) {
+  /** @param {Map<string, { start: number, count: number }>} map */
+  function check1(map, tenantId, t, span, max, label) {
+    let w = map.get(tenantId);
+    if (!w || t - w.start >= span) {
       w = { start: t, count: 0 };
-      windows.set(tenantId, w);
+      map.set(tenantId, w);
     }
-    if (w.count >= PER_MINUTE) {
-      throw new DefenderError("Call budget for this tenant is used up for this minute", {
+    if (w.count >= max) {
+      throw new DefenderError(`Call budget for this tenant is used up for this ${label}`, {
         code: "rate_limited",
-        retryAfter: Math.ceil((w.start + 60_000 - t) / 1000),
+        retryAfter: Math.ceil((w.start + span - t) / 1000),
         local: true,
       });
     }
-    w.count += 1;
+    return w;
+  }
+
+  function spend(tenantId) {
+    const t = now();
+    const m = check1(windows, tenantId, t, 60_000, PER_MINUTE, "minute");
+    const h = check1(hours, tenantId, t, 3_600_000, PER_HOUR, "hour");
+    m.count += 1;
+    h.count += 1;
   }
 
   async function token(tenantId) {
@@ -182,4 +193,4 @@ function indicatorFor(entry, kind, protectedName) {
   };
 }
 
-module.exports = { createDefenderClient, indicatorFor, DefenderError, PER_MINUTE };
+module.exports = { createDefenderClient, indicatorFor, DefenderError, PER_MINUTE, PER_HOUR };
