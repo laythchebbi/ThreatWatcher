@@ -47,6 +47,8 @@ const schema = z
       )
       .pipe(z.array(z.string().url()))
       .default(["https://freetsa.org/tsr"]),
+    // PEM bundle of TSA roots the operator checked; tokens chaining to one are marked "pinned".
+    EVIDENCE_TSA_CA_FILE: z.string().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.SMTP_URL && !v.MAIL_FROM) {

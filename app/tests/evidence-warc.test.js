@@ -54,7 +54,7 @@ test("a capture becomes warcinfo, then request, response and metadata per hop", 
           body,
         ]),
         body,
-        truncated: true,
+        truncated: "length",
         tls: { protocol: "TLSv1.3", cipher: "TLS_AES_128_GCM_SHA256", peerSha256: "AB:CD" },
       },
     ],
@@ -81,8 +81,11 @@ test("a capture becomes warcinfo, then request, response and metadata per hop", 
   assert.equal(res1.headers["WARC-IP-Address"], "203.0.113.7");
   assert.equal(res1.headers["WARC-Date"], "2026-11-29T17:00:01.000Z");
   assert.equal(res1.headers["WARC-Warcinfo-ID"], info.headers["WARC-Record-ID"]);
-  assert.equal(res2.headers["WARC-Payload-Digest"], warc.digest(body));
+  // a cut record gets no payload digest; a whole one does
+  assert.equal(res2.headers["WARC-Payload-Digest"], undefined);
   assert.equal(res2.headers["WARC-Truncated"], "length");
+  assert.equal(res1.headers["WARC-Payload-Digest"], warc.digest(Buffer.alloc(0)));
+  assert.equal(res1.headers["WARC-Truncated"], undefined);
   assert.equal(meta.headers["WARC-Concurrent-To"], res2.headers["WARC-Record-ID"]);
   assert.match(meta.block.toString(), /tls-protocol: TLSv1.3/);
 });

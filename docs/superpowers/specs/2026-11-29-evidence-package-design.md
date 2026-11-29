@@ -87,6 +87,37 @@ token stay valid for every copy.
    was observed. It is not legal advice." It names the case number, the protected domain and who
    requested the capture.
 
+## After the independent review (2026-11-29)
+
+A review agent read the code without my conclusions and reproduced several defects. Fixed:
+
+- **TSA trust.** The signer is the certificate the SignerInfo names (issuer and serial, or key
+  identifier), not whichever embedded certificate verifies. The ESS signing-certificate
+  attribute (v1 or v2) must match it, its EKU must be critical and timeStamping only, and SHA-1
+  is refused. Trust is separate from validity: `anchor` is `pinned` (a root in
+  `EVIDENCE_TSA_CA_FILE`, which the operator checks once), `public-tls-store` (Node's Mozilla
+  store, a TLS store, so weaker), or none. The page says "root not pinned" when nothing vouches,
+  and the custody line names the anchor. The recipient's own `openssl ts -verify -CAfile` stays
+  the check that counts.
+- **Slow sites.** A site that answers and then trickles keeps what it sent, marked
+  `WARC-Truncated: time`, instead of becoming "no answer". A cut record carries no payload digest.
+- **Custody.** HEAD on the download is refused (Express routes it to GET). The zip is built
+  before the download line is written. The log up to the recording of the files is also stored as
+  `records/custody-at-capture.txt`, inside the manifest, so the timestamp anchors it. The summary
+  says the live log cannot show lines cut from its end.
+- **Summary.** It describes the lookalike's own certificate, never a redirect target's (all
+  chains stay in `certificates.json`); a capture that stopped mid-chain lists its hops; TLS
+  wording names the store instead of "browsers"; bodies are decoded with their declared charset;
+  the capture host's resolver addresses are not written into the package.
+- **Races.** A partial unique index allows one building package per sighting; a build that was
+  expired as stale stays failed when it finishes; two TSA URLs on one host get distinct files.
+- **Inert copy.** SVG `animate`/`set` elements are removed; a frameset page still gets the banner.
+
+Left as a follow-up, outside this feature: `isPrivateIp` in `watch/http.js` (the shared SSRF
+guard) does not block 100.64/10 (CGNAT, one cloud's metadata address), 198.18/15, 192.0.0/24,
+64:ff9b::/96, 2002::/16, `::a.b.c.d` or fec0::/10, and allows any port on a public host. It affects
+`fetchPage` as much as the capture.
+
 ## Out of scope
 
 Screenshots; sub-resources (images, CSS, scripts) of the page; a second vantage point to beat

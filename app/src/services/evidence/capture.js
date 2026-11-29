@@ -60,6 +60,8 @@ function exchange(url, vetted, { maxBytes, timeoutMs, now }) {
     const raw = [];
     const body = [];
     let rawSize = 0;
+    let bodySize = 0;
+    /** @type {false|"length"|"time"} WARC-Truncated reason */
     let truncated = false;
     let response = null;
     let done = false;
@@ -83,10 +85,12 @@ function exchange(url, vetted, { maxBytes, timeoutMs, now }) {
         rejectUnauthorized: false,
       }),
     });
-    const hardStop = setTimeout(
-      () => req.destroy(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" })),
-      timeoutMs * 2
-    );
+    // A site that answers and then trickles keeps what it sent, cut and marked "time".
+    const stopForTime = () => {
+      if (response) cut("time");
+      else req.destroy(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }));
+    };
+    const hardStop = setTimeout(stopForTime, timeoutMs * 2);
     const finish = () => {
       if (done) return;
       done = true;
@@ -98,17 +102,19 @@ function exchange(url, vetted, { maxBytes, timeoutMs, now }) {
         startedAt,
         request: Buffer.from(/** @type {any} */ (req)._header || "", "latin1"),
         response: Buffer.concat(raw).subarray(0, maxBytes),
-        body: Buffer.concat(body),
+        body: Buffer.concat(body).subarray(0, maxBytes),
         truncated,
         status: response.res.statusCode,
         statusMessage: response.res.statusMessage,
         httpVersion: response.res.httpVersion,
         location: response.res.headers.location || null,
+        contentType: response.res.headers["content-type"] || null,
         tls: response.tls,
       });
     };
-    const cut = () => {
-      truncated = true;
+    const cut = (reason) => {
+      if (truncated) return;
+      truncated = reason;
       req.destroy();
     };
     req.on("socket", (sock) => {
@@ -116,13 +122,11 @@ function exchange(url, vetted, { maxBytes, timeoutMs, now }) {
         if (truncated) return;
         raw.push(chunk);
         rawSize += chunk.length;
-        if (rawSize >= maxBytes) cut();
+        if (rawSize >= maxBytes) cut("length");
       });
       sock.once("close", () => setImmediate(finish));
     });
-    req.on("timeout", () =>
-      req.destroy(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }))
-    );
+    req.on("timeout", stopForTime);
     req.on("response", (res) => {
       const sock = /** @type {any} */ (res.socket);
       if (!sameIp(sock.remoteAddress, vetted.address)) {
@@ -145,8 +149,9 @@ function exchange(url, vetted, { maxBytes, timeoutMs, now }) {
           : null,
       };
       res.on("data", (chunk) => {
-        if (truncated) return;
+        if (truncated || bodySize >= maxBytes) return;
         body.push(chunk);
+        bodySize += chunk.length;
       });
       res.on("error", () => {});
     });

@@ -10,7 +10,9 @@ const CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; " +
   "form-action 'none'; base-uri 'none'; frame-src 'none'";
 const REMOVE =
-  "script, noscript, iframe, frame, frameset, object, embed, applet, base, link, portal, meta[http-equiv]";
+  "script, noscript, iframe, frame, frameset, object, embed, applet, base, link, portal, meta[http-equiv], " +
+  // SVG animation can set href on a link after the stripping pass
+  "animate, set, animateMotion, animateTransform, animatemotion, animatetransform";
 const URL_ATTRS = [
   "src",
   "srcset",
@@ -57,11 +59,14 @@ function makeInert(html, { sourceUrl, capturedAt }) {
     `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">` +
       `<meta name="referrer" content="no-referrer">`
   );
-  $("body").prepend(
+  const banner =
     `<div style="all:initial;display:block;font:13px/1.4 monospace;background:#fff3cd;color:#000;padding:8px;border-bottom:2px solid #000">` +
-      `Inert copy of ${esc(sourceUrl)} captured ${esc(stamp)}. Scripts, frames, links and remote content are disabled; images and styles from other files are missing.` +
-      `</div>`
-  );
+    `Inert copy of ${esc(sourceUrl)} captured ${esc(stamp)}. Scripts, frames, links and remote content are disabled; images and styles from other files are missing.` +
+    `</div>`;
+  // A frameset page has no body; after </head> a browser opens one for the banner itself.
+  if ($("body").length) $("body").prepend(banner);
+  else $("html").append(banner);
+
   return $.html();
 }
 

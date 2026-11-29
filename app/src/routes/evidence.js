@@ -97,11 +97,17 @@ router.post("/:id/sightings/:sid/evidence", ...chain, requireVerified, async (re
       status: "building",
     });
     if (running >= MAX_IN_FLIGHT_PER_USER) return refuse(429, "limit");
-    const pkg = await evidence.startPackage({
-      user: req.user,
-      domain: req.domain,
-      sighting: sightingOf(req),
-    });
+    let pkg;
+    try {
+      pkg = await evidence.startPackage({
+        user: req.user,
+        domain: req.domain,
+        sighting: sightingOf(req),
+      });
+    } catch (err) {
+      if (err.code === 11000) return refuse(409, "busy"); // a parallel request won the race
+      throw err;
+    }
     const job = evidence
       .buildPackage(pkg._id, deps || evidence.defaultDeps())
       .catch((err) => logger.error({ err: { message: err.message } }, "evidence build crashed"))
@@ -116,23 +122,23 @@ router.post("/:id/sightings/:sid/evidence", ...chain, requireVerified, async (re
 
 router.get("/:id/sightings/:sid/evidence/:pid/download", ...chain, async (req, res, next) => {
   try {
+    // Express sends HEAD here too; a link checker must not leave a download in the custody log.
+    if (req.method !== "GET") return res.set("Allow", "GET").status(405).end();
     const owned = await EvidencePackage.exists({
       _id: req.params.pid,
       sightingId: sightingOf(req)._id,
     });
     if (!owned) return res.status(404).json({ error: "not_found" });
-    // The download is written to the custody log before any byte leaves.
-    const pkg = await evidence.recordDownload(req.params.pid, req.user.email);
-    if (!pkg) return res.status(409).json({ error: "not_ready" });
-    const body = evidence.packageZip(pkg);
+    const done = await evidence.recordDownload(req.params.pid, req.user.email);
+    if (!done) return res.status(409).json({ error: "not_ready" });
     res.set({
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="${pkg.folder}.zip"`,
-      "Content-Length": String(body.length),
+      "Content-Disposition": `attachment; filename="${done.pkg.folder}.zip"`,
+      "Content-Length": String(done.zip.length),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
-    return res.end(body);
+    return res.end(done.zip);
   } catch (err) {
     return next(err);
   }

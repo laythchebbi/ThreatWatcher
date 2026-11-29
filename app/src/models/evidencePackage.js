@@ -40,6 +40,8 @@ const evidencePackageSchema = new Schema(
         policy: String,
         signerSubject: String,
         chainsToPublicRoot: Boolean,
+        // "pinned" (EVIDENCE_TSA_CA_FILE), "public-tls-store", or null when nothing vouches
+        anchor: String,
         problems: [{ type: String }],
       },
     ],
@@ -63,6 +65,15 @@ const evidencePackageSchema = new Schema(
 
 evidencePackageSchema.index({ sightingId: 1, requestedAt: -1 });
 evidencePackageSchema.index({ userId: 1, status: 1 });
+// One build in flight per sighting, enforced by the database rather than a check-then-insert.
+evidencePackageSchema.index(
+  { sightingId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: "building" },
+    name: "one_building_per_sighting",
+  }
+);
 evidencePackageSchema.index({ domainId: 1 });
 
 module.exports = model("EvidencePackage", evidencePackageSchema);

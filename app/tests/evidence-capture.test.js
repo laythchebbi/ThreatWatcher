@@ -27,6 +27,14 @@ before(async () => {
       res.writeHead(302, { location: "/loop" });
       return res.end();
     }
+    if (req.url === "/trickle") {
+      // answers, then sends one byte at a time and never ends
+      res.writeHead(200, { "content-type": "text/html" });
+      res.write("<title>phish</title>");
+      const timer = setInterval(() => res.write("x"), 50);
+      res.on("close", () => clearInterval(timer));
+      return undefined;
+    }
     if (req.url === "/big") {
       res.writeHead(200, { "content-type": "text/html", "content-length": 50_000 });
       return res.end("x".repeat(50_000));
@@ -117,9 +125,20 @@ test("responses over the cap are cut and marked", async () => {
   const cap = await capturePage("acme-c0rp.test", opts({ path: "/big", maxResponseBytes: 10_000 }));
   assert.equal(cap.error, null);
   const ex = cap.exchanges[0];
-  assert.equal(ex.truncated, true);
+  assert.equal(ex.truncated, "length");
   assert.equal(ex.response.length, 10_000);
   assert.ok(ex.body.length < 10_000);
+});
+
+test("a site that answers and then trickles keeps what it sent, marked by time", async () => {
+  const cap = await capturePage("acme-c0rp.test", opts({ path: "/trickle", timeoutMs: 300 }));
+  assert.equal(cap.error, null);
+  assert.equal(cap.exchanges.length, 1);
+  const ex = cap.exchanges[0];
+  assert.equal(ex.truncated, "time");
+  assert.equal(ex.status, 200);
+  assert.match(ex.body.toString(), /^<title>phish<\/title>x*/);
+  assert.equal(ex.contentType, "text/html");
 });
 
 function hasOpenssl() {

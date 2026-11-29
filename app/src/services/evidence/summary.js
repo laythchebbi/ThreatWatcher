@@ -19,6 +19,7 @@ const PURPOSE = {
     "records/rdap.json": "the registration data (RDAP) as returned",
     "records/certificates.json": "the TLS certificate chain seen, and the certificate log record",
     "records/sighting.json": "Threat Watcher's history of this domain",
+    "records/custody-at-capture.txt": "the custody log as it stood when the files were recorded",
   },
   fr: {
     "summary.en.txt": "ce résumé en anglais",
@@ -32,6 +33,8 @@ const PURPOSE = {
     "records/certificates.json":
       "la chaîne de certificats TLS vue et l'entrée du journal de certificats",
     "records/sighting.json": "l'historique de ce domaine dans Threat Watcher",
+    "records/custody-at-capture.txt":
+      "le journal de garde tel qu'il était à l'enregistrement des fichiers",
   },
 };
 
@@ -58,13 +61,14 @@ const T = {
     hops: "Requests made, in order:",
     hop: (h, i) => `  ${i + 1}. ${h.url} from ${h.ip}: HTTP ${h.status}`,
     noPage: (f) => `Web page: no answer (${f.captureError}).`,
+    stopped: (f) => `The capture stopped before a final page: ${f.captureError}.`,
     password: (f) => `The page contains a password field: ${f.hasPasswordForm ? "yes" : "no"}.`,
     brand: (f) => `The page names the protected brand: ${f.brandTermFound ? "yes" : "no"}.`,
     tls: (t) =>
       `TLS certificate: issued to ${t.subject || "unknown"} by ${t.issuer || "unknown"}, valid ${day(t.validFrom)} to ${day(t.validTo)}. ` +
       (t.authorized
-        ? "Browsers would trust it."
-        : `Browsers would not trust it (${t.authorizationError || "unknown reason"}).`),
+        ? "The chain validates against the public root store Threat Watcher uses (revocation not checked)."
+        : `The chain does not validate against the public root store Threat Watcher uses (${t.authorizationError || "unknown reason"}).`),
     history: (f) =>
       `Threat Watcher first saw this domain on ${day(f.firstSeenAt)} and rates it ${f.severity}.`,
     contents: "2. Contents",
@@ -83,7 +87,7 @@ const T = {
     noTsa:
       "Time: no timestamp authority was configured, so timestamps/ is empty. The custody log still dates each step.",
     verifyCustody:
-      "Custody: each line of custody-log.txt carries the SHA-256 of the line before it; the rule is at the top of the file. The seal line quotes the manifest hash. The log is outside the manifest because every download adds a line.",
+      "Custody: each line of custody-log.txt carries the SHA-256 of the line before it; the rule is at the top of the file. Its lines up to the recording of the files are also in records/custody-at-capture.txt, which the manifest and the timestamp cover. Later lines (seal, timestamps, downloads) are kept by Threat Watcher: the chain shows a changed or missing line in the middle, but it cannot show that lines were cut from the end.",
     verifyReplay:
       "Viewing: open capture/page.warc in a WARC viewer such as ReplayWeb.page (it works offline) to see the page as received. capture/page-view.html is safe to open in a browser.",
     limits: "4. Limits",
@@ -117,14 +121,15 @@ const T = {
     hops: "Requêtes faites, dans l'ordre :",
     hop: (h, i) => `  ${i + 1}. ${h.url} depuis ${h.ip} : HTTP ${h.status}`,
     noPage: (f) => `Page Web : aucune réponse (${f.captureError}).`,
+    stopped: (f) => `La capture s'est arrêtée avant une page finale : ${f.captureError}.`,
     password: (f) =>
       `La page contient un champ de mot de passe : ${f.hasPasswordForm ? "oui" : "non"}.`,
     brand: (f) => `La page nomme la marque protégée : ${f.brandTermFound ? "oui" : "non"}.`,
     tls: (t) =>
       `Certificat TLS : émis pour ${t.subject || "inconnu"} par ${t.issuer || "inconnu"}, valide du ${day(t.validFrom)} au ${day(t.validTo)}. ` +
       (t.authorized
-        ? "Les navigateurs lui feraient confiance."
-        : `Les navigateurs ne lui feraient pas confiance (${t.authorizationError || "raison inconnue"}).`),
+        ? "La chaîne est validée par le magasin de racines publiques qu'utilise Threat Watcher (révocation non vérifiée)."
+        : `La chaîne n'est pas validée par le magasin de racines publiques qu'utilise Threat Watcher (${t.authorizationError || "raison inconnue"}).`),
     history: (f) =>
       `Threat Watcher a vu ce domaine pour la première fois le ${day(f.firstSeenAt)} et lui attribue la gravité ${f.severityFr}.`,
     contents: "2. Contenu",
@@ -144,7 +149,7 @@ const T = {
     noTsa:
       "Heure : aucune autorité d'horodatage n'était configurée, donc timestamps/ est vide. Le journal de garde date quand même chaque étape.",
     verifyCustody:
-      "Garde : chaque ligne de custody-log.txt contient l'empreinte SHA-256 de la ligne précédente; la règle est en tête du fichier. La ligne de scellement cite l'empreinte du manifeste. Le journal n'est pas dans le manifeste parce que chaque téléchargement y ajoute une ligne.",
+      "Garde : chaque ligne de custody-log.txt contient l'empreinte SHA-256 de la ligne précédente; la règle est en tête du fichier. Ses lignes jusqu'à l'enregistrement des fichiers sont aussi dans records/custody-at-capture.txt, couvert par le manifeste et l'horodatage. Les lignes suivantes (scellement, horodatages, téléchargements) sont conservées par Threat Watcher : la chaîne révèle une ligne modifiée ou retirée au milieu, mais elle ne peut pas montrer que des lignes ont été coupées à la fin.",
     verifyReplay:
       "Consultation : ouvrez capture/page.warc dans un lecteur WARC comme ReplayWeb.page (il fonctionne hors ligne) pour voir la page telle que reçue. capture/page-view.html peut être ouvert sans risque dans un navigateur.",
     limits: "4. Limites",
@@ -180,10 +185,12 @@ function renderSummary(f, lang) {
     lines.push(t.registrar(f.rdap));
     if (f.rdap.abuseEmail) lines.push(t.abuse(f.rdap));
   } else if (f.rdap) lines.push(t.rdapMissing(f.rdap));
+  const hops = f.hops || [];
   if (f.finalUrl) {
-    lines.push(t.page(facts), t.hops, ...(f.hops || []).map(t.hop));
+    lines.push(t.page(facts), t.hops, ...hops.map(t.hop));
     lines.push(t.password(facts), t.brand(facts));
-  } else lines.push(t.noPage(facts));
+  } else if (hops.length) lines.push(t.stopped(facts), t.hops, ...hops.map(t.hop));
+  else lines.push(t.noPage(facts));
   if (f.tls) lines.push(t.tls(f.tls));
   if (f.firstSeenAt) lines.push(t.history(facts));
   lines.push("", t.contents);

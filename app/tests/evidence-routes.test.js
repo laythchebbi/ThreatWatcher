@@ -50,6 +50,7 @@ beforeEach(() => {
 
 async function setup(t, { verified = true } = {}) {
   const models = await withDb(t);
+  await EvidencePackage.syncIndexes(); // withDb drops the db after each test, indexes with it
   const app = await startApp(t);
   await app.post("/signup", { email: "p@example.com", password: PW });
   if (verified)
@@ -174,6 +175,26 @@ test("one capture at a time per lookalike, two per account; stale ones expire", 
   const stale = await EvidencePackage.findOne({ sightingId: sighting._id }).lean();
   assert.equal(stale.status, "failed");
   assert.equal(stale.error, "interrupted");
+});
+
+test("HEAD on a download is refused and logs nothing", async (t) => {
+  const { post, fetchWithCookies, url } = await setup(t);
+  await post(url, {}, json);
+  await evidenceRoutes._settled();
+  const [{ id }] = (await (await fetchWithCookies(url, json)).json()).packages;
+  const before = (await EvidencePackage.findById(id).lean()).custody.length;
+  const res = await fetchWithCookies(`${url}/${id}/download`, { method: "HEAD" });
+  assert.equal(res.status, 405);
+  assert.equal((await EvidencePackage.findById(id).lean()).custody.length, before);
+});
+
+test("parallel capture requests start one build", async (t) => {
+  const { post, url, sighting } = await setup(t);
+  const results = await Promise.all([1, 2, 3, 4].map(() => post(url, {}, json)));
+  await evidenceRoutes._settled();
+  assert.equal(results.filter((r) => r.status === 202).length, 1);
+  assert.ok(results.every((r) => r.status === 202 || r.status === 409));
+  assert.equal(await EvidencePackage.countDocuments({ sightingId: sighting._id }), 1);
 });
 
 test("a package still building cannot be downloaded", async (t) => {

@@ -162,9 +162,9 @@ test("recipients can check the package with sha256sum and openssl alone", { skip
   assert.equal(built.status, "ready");
   assert.equal(built.timestamps[0].ok, true, JSON.stringify(built.timestamps[0]));
 
-  const pkg = await evidence.recordDownload(built._id, "p@example.com");
+  const { pkg, zip } = await evidence.recordDownload(built._id, "p@example.com");
   const zipFile = path.join(dir, "p.zip");
-  fs.writeFileSync(zipFile, evidence.packageZip(pkg));
+  fs.writeFileSync(zipFile, zip);
   execFileSync("unzip", ["-q", zipFile, "-d", path.join(dir, "out")]);
   const root = path.join(dir, "out", pkg.folder);
 
@@ -172,7 +172,7 @@ test("recipients can check the package with sha256sum and openssl alone", { skip
     cwd: root,
     encoding: "utf8",
   });
-  assert.equal(sums.trim().split("\n").length, 10);
+  assert.equal(sums.trim().split("\n").length, 11);
   assert.ok(
     sums
       .trim()

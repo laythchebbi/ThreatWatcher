@@ -1,4 +1,5 @@
 const { buckets: defaultBuckets } = require("../watch/providers");
+const { readCapped } = require("./tsa");
 
 const MAX_BYTES = 1024 * 1024;
 
@@ -35,8 +36,9 @@ async function fetchRdapRaw(
     out.finalUrl = res.url || requestUrl;
     out.status = res.status;
     out.contentType = res.headers.get("content-type");
-    const text = await res.text();
-    if (text.length > MAX_BYTES) return { ...out, error: "too_large" };
+    const buf = await readCapped(res, MAX_BYTES);
+    if (!buf) return { ...out, error: "too_large" };
+    const text = buf.toString("utf8");
     if (!res.ok) return { ...out, error: `http_${res.status}` };
     try {
       out.body = JSON.parse(text);

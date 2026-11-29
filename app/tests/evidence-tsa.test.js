@@ -92,8 +92,42 @@ for (const alg of ["rsa", "ec"]) {
     assert.match(info.signer.subject, new RegExp(`Test TSA ${alg}`));
     assert.equal((info.certsPem.match(/BEGIN CERTIFICATE/g) || []).length, 2);
     assert.equal(info.chainsToPublicRoot, false);
+    assert.equal(info.anchor, null); // valid, but nothing vouches for this test root
   });
 }
+
+test("a pinned root anchors the token; another root does not", () => {
+  const { token } = tsa.parseResponse(response("rsa"));
+  const root = new crypto.X509Certificate(fs.readFileSync(path.join(FIX, "ca.pem")));
+  assert.equal(tsa.inspectToken(token, { hash, nonce, anchors: [root] }).anchor, "pinned");
+  const stranger = new crypto.X509Certificate(
+    tsa.inspectToken(token, { hash, nonce }).certsPem.split(/(?=-----BEGIN)/)[0]
+  );
+  // pinning the signer itself also anchors; pinning an unrelated public root does not
+  assert.equal(tsa.inspectToken(token, { hash, nonce, anchors: [stranger] }).anchor, "pinned");
+  const unrelated = new crypto.X509Certificate(require("node:tls").rootCertificates[0]);
+  assert.equal(tsa.inspectToken(token, { hash, nonce, anchors: [unrelated] }).anchor, null);
+});
+
+test("a token whose named signer is missing is refused", () => {
+  const { token } = tsa.parseResponse(response("ec"));
+  // drop the certificates field: the SignerInfo then names a certificate the token lacks
+  const top = der.read(token);
+  const [type, wrapped] = der.children(top);
+  const sd = der.children(der.children(wrapped)[0]);
+  const without = sd.filter((n, i) => !(i > 2 && n.tag === 0xa0)).map((n) => n.raw);
+  const rebuilt = der.seq(type.raw, der.explicit(0, der.seq(...without)));
+  const info = tsa.inspectToken(rebuilt, { hash, nonce });
+  assert.equal(info.ok, false);
+  assert.ok(info.problems.includes("signer_not_found"));
+});
+
+test("readCapped stops at the limit", async () => {
+  const big = new Response("x".repeat(5000));
+  assert.equal(await tsa.readCapped(big, 1000), null);
+  const small = await tsa.readCapped(new Response("abc"), 1000);
+  assert.equal(small.toString(), "abc");
+});
 
 test("a token over another hash is refused", () => {
   const { token } = tsa.parseResponse(response("rsa"));

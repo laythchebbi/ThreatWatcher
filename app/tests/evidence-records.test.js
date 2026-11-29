@@ -26,7 +26,8 @@ test("DNS snapshot keeps every record type and the error of the empty ones", asy
   const snap = await snapshotDns("acme-c0rp.com", { resolver, now: () => at });
   assert.equal(snap.name, "acme-c0rp.com");
   assert.equal(snap.queriedAt, at.toISOString());
-  assert.deepEqual(snap.resolvers, ["192.0.2.53"]);
+  assert.doesNotMatch(JSON.stringify(snap), /192\.0\.2\.53/); // internal resolver withheld
+  assert.match(snap.resolver, /addresses withheld/);
   assert.deepEqual(snap.records.A, ["203.0.113.7"]);
   assert.deepEqual(snap.records.NS, ["ns1.example.net", "ns2.example.net"]);
   assert.deepEqual(snap.records.TXT, ["v=spf1 include:x -all"]);
@@ -115,6 +116,23 @@ test("the inert copy cannot run code, load anything or navigate", () => {
   assert.match(out, /2026-11-29T17:00:00Z/);
   // the CSP meta is the first thing in head, before any captured markup
   assert.ok(out.indexOf("Content-Security-Policy") < out.indexOf("Sign in"));
+});
+
+test("SVG animation cannot put a link back, and a frameset page still gets the banner", () => {
+  const svg = makeInert(
+    '<body><svg><a><animate attributeName="href" to="https://evil.example/x"/><set attributeName="href" to="https://evil.example/y"/><text>Go</text></a></svg></body>',
+    { sourceUrl: "https://a.test/", capturedAt: at }
+  );
+  assert.doesNotMatch(svg, /<animate|<set|evil\.example/i);
+  const frames = makeInert(
+    '<html><frameset><frame src="https://evil.example/f"></frameset></html>',
+    {
+      sourceUrl: "https://a.test/",
+      capturedAt: at,
+    }
+  );
+  assert.match(frames, /Inert copy of https:\/\/a\.test\//);
+  assert.doesNotMatch(frames, /evil\.example/);
 });
 
 test("page text is the title and the visible text", () => {

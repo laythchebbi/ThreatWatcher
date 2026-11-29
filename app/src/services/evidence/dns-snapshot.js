@@ -46,7 +46,8 @@ async function snapshotDns(name, { resolver = dnsPromises, now = () => new Date(
   return {
     name,
     queriedAt,
-    resolvers: typeof resolver.getServers === "function" ? resolver.getServers() : [],
+    // The capture host's resolver addresses are internal; the package goes to third parties.
+    resolver: "the capture server's configured recursive resolver (addresses withheld)",
     records,
     errors,
   };

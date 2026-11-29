@@ -185,6 +185,7 @@ test("a build stores every artifact, a manifest over them and a timestamp over t
       "records/rdap.json",
       "records/certificates.json",
       "records/sighting.json",
+      "records/custody-at-capture.txt",
       "manifest-sha256.txt",
       "timestamps/tsa.test.tsr",
       "timestamps/tsa.test-certs.pem",
@@ -193,7 +194,7 @@ test("a build stores every artifact, a manifest over them and a timestamp over t
   // the manifest covers every evidence file and nothing else, in sha256sum format
   const manifest = f.get("manifest-sha256.txt").toString();
   const lines = manifest.trim().split("\n");
-  assert.equal(lines.length, 10);
+  assert.equal(lines.length, 11);
   for (const line of lines) {
     const [, hash, name] = line.match(/^([0-9a-f]{64}) {2}(.+)$/);
     assert.equal(sha(f.get(name)), hash, name);
@@ -209,7 +210,12 @@ test("a build stores every artifact, a manifest over them and a timestamp over t
     "capture.started",
     "capture.finished",
   ]);
-  assert.equal(actions.filter((a) => a === "artifact.recorded").length, 10);
+  assert.equal(actions.filter((a) => a === "artifact.recorded").length, 11);
+  // the custody up to the recording of the files sits inside the manifest
+  const snapshot = f.get("records/custody-at-capture.txt").toString();
+  assert.equal(custody.verify(snapshot).ok, true);
+  assert.equal(custody.verify(snapshot).lines, 13);
+  assert.ok(custody.render(pkg.custody).startsWith(snapshot));
   assert.deepEqual(actions.slice(-3), ["manifest.sealed", "timestamp.obtained", "package.sealed"]);
   assert.equal(pkg.custody[0].actor, "p@example.com");
   assert.match(pkg.custody.at(-1).detail, new RegExp(pkg.manifestSha256));
@@ -223,7 +229,7 @@ test("a build stores every artifact, a manifest over them and a timestamp over t
   assert.doesNotMatch(f.get("capture/page-view.html").toString(), /<script/i);
   assert.match(f.get("capture/page.warc").toString("latin1"), /^WARC\/1\.1\r\nWARC-Type: warcinfo/);
   const certs = JSON.parse(f.get("records/certificates.json").toString());
-  assert.equal(certs.seenDuringCapture.protocol, "TLSv1.3");
+  assert.equal(certs.seenDuringCapture[0].protocol, "TLSv1.3");
   assert.equal(certs.certificateTransparency.issuer, "Let's Encrypt R11");
   assert.equal(pkg.facts.hasPasswordForm, true);
 });
@@ -247,9 +253,10 @@ test("summaries state the facts in English and French, without dashes", async (t
     "  1. http://acme-c0rp.com/ from 203.0.113.7: HTTP 301",
     "The page contains a password field: yes.",
     "The page names the protected brand: yes.",
-    "Browsers would trust it.",
+    "The chain validates against the public root store Threat Watcher uses (revocation not checked).",
     "rates it high",
     "capture/page.warc: the HTTP exchanges as received",
+    "records/custody-at-capture.txt: the custody log as it stood when the files were recorded",
     "No screenshot is included.",
     "https://tsa.test/tsr",
     "It is not legal advice.",
@@ -277,6 +284,79 @@ test("summaries state the facts in English and French, without dashes", async (t
     .split("\n")
     .filter((l) => /[^\u00a0]:(\s|$)/.test(l));
   assert.deepEqual(bare, []);
+});
+
+test("the summary describes the lookalike's certificate, not a redirect target's", async (t) => {
+  const { user, domain, sighting } = await setup(t);
+  const cap = fakeCapture();
+  cap.exchanges[1].url = "https://www.real-bank.example/";
+  cap.finalUrl = cap.exchanges[1].url;
+  const started = await evidence.startPackage({ user, domain, sighting, now: T0 });
+  const pkg = await evidence.buildPackage(started._id, deps({ capture: async () => cap }));
+  const en = files(pkg).get("summary.en.txt").toString();
+  assert.doesNotMatch(en, /^TLS certificate:/m);
+  const certs = JSON.parse(files(pkg).get("records/certificates.json").toString());
+  assert.equal(certs.seenDuringCapture[0].url, "https://www.real-bank.example/"); // still recorded
+});
+
+test("a capture that stopped mid-chain lists the hops it made", async (t) => {
+  const { user, domain, sighting } = await setup(t);
+  const cap = fakeCapture();
+  cap.exchanges = [cap.exchanges[0]];
+  cap.finalUrl = null;
+  cap.error = "private_target";
+  const started = await evidence.startPackage({ user, domain, sighting, now: T0 });
+  const pkg = await evidence.buildPackage(started._id, deps({ capture: async () => cap }));
+  const en = files(pkg).get("summary.en.txt").toString();
+  assert.match(en, /The capture stopped before a final page: private_target\./);
+  assert.match(en, /1\. http:\/\/acme-c0rp\.com\/ from 203\.0\.113\.7: HTTP 301/);
+  assert.doesNotMatch(en, /no answer/);
+});
+
+test("bodies are decoded with their declared charset", () => {
+  const cp1251 = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]); // "Привет"
+  assert.equal(evidence.decodeBody(cp1251, "text/html; charset=windows-1251"), "Привет");
+  const meta = Buffer.concat([Buffer.from('<meta charset="windows-1251">'), cp1251]);
+  assert.match(evidence.decodeBody(meta, "text/html"), /Привет$/);
+  assert.equal(evidence.decodeBody(Buffer.from("é"), null), "é");
+  assert.equal(evidence.decodeBody(Buffer.from("x"), "text/html; charset=bogus-9"), "x");
+});
+
+test("two TSA URLs on one host get distinct files", async (t) => {
+  const { user, domain, sighting } = await setup(t);
+  const started = await evidence.startPackage({ user, domain, sighting, now: T0 });
+  const pkg = await evidence.buildPackage(
+    started._id,
+    deps({ tsaUrls: ["https://tsa.test/a", "https://tsa.test/b"] })
+  );
+  const names = pkg.files.map((f) => f.name).filter((n) => n.startsWith("timestamps/"));
+  assert.deepEqual(names, [
+    "timestamps/tsa.test.tsr",
+    "timestamps/tsa.test-certs.pem",
+    "timestamps/tsa.test-2.tsr",
+    "timestamps/tsa.test-2-certs.pem",
+  ]);
+  const { zip } = await evidence.recordDownload(pkg._id, "p@example.com");
+  assert.ok(zip.length > 0);
+});
+
+test("a build expired as stale stays failed when it finishes late", async (t) => {
+  const { user, domain, sighting } = await setup(t);
+  const started = await evidence.startPackage({ user, domain, sighting, now: T0 });
+  const pkg = await evidence.buildPackage(
+    started._id,
+    deps({
+      capture: async () => {
+        await EvidencePackage.updateOne(
+          { _id: started._id },
+          { status: "failed", error: "interrupted" }
+        );
+        return fakeCapture();
+      },
+    })
+  );
+  assert.equal(pkg.status, "failed");
+  assert.equal(pkg.error, "interrupted");
 });
 
 test("a TSA failure still seals the package and says so in the log", async (t) => {
@@ -343,7 +423,7 @@ test("downloads are logged before the zip is made, and concurrent ones keep the 
   const { user, domain, sighting } = await setup(t);
   const started = await evidence.startPackage({ user, domain, sighting, now: T0 });
   const built = await evidence.buildPackage(started._id, deps());
-  const [a, b] = await Promise.all([
+  const [{ pkg: a }, { pkg: b }] = await Promise.all([
     evidence.recordDownload(built._id, "p@example.com", new Date("2026-11-30T09:00:00Z")),
     evidence.recordDownload(built._id, "p@example.com", new Date("2026-11-30T09:00:01Z")),
   ]);

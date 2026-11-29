@@ -28,7 +28,7 @@ const newId = () => `<urn:uuid:${crypto.randomUUID()}>`;
 /**
  * @param {{ type: string, date: Date, block: Buffer, contentType: string, targetUri?: string,
  *   ip?: string, concurrentTo?: string, warcinfoId?: string, payload?: Buffer,
- *   truncated?: boolean, id?: string }} r
+ *   truncated?: boolean | string, id?: string }} r
  * @returns {{ id: string, buf: Buffer }}
  */
 function record(r) {
@@ -42,8 +42,9 @@ function record(r) {
     r.concurrentTo && ["WARC-Concurrent-To", r.concurrentTo],
     r.warcinfoId && ["WARC-Warcinfo-ID", r.warcinfoId],
     ["WARC-Block-Digest", digest(r.block)],
-    r.payload && ["WARC-Payload-Digest", digest(r.payload)],
-    r.truncated && ["WARC-Truncated", "length"],
+    // A cut record's payload is incomplete; a digest over part of it would mislead.
+    r.payload && !r.truncated && ["WARC-Payload-Digest", digest(r.payload)],
+    r.truncated && ["WARC-Truncated", r.truncated === true ? "length" : String(r.truncated)],
     ["Content-Type", r.contentType],
     ["Content-Length", String(r.block.length)],
   ].filter(Boolean);
@@ -91,7 +92,7 @@ function fromCapture(capture, info) {
       contentType: "application/http;msgtype=response",
       block: ex.response,
       payload: ex.body,
-      truncated: Boolean(ex.truncated),
+      truncated: ex.truncated || false,
     });
     const req = record({
       type: "request",
