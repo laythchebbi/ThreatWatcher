@@ -6,4 +6,6 @@ module.exports = {
   Mention: require("./mention"),
   DarkwebPage: require("./darkwebPage"),
   DarkwebSource: require("./darkwebSource"),
+  IntelFeed: require("./intelFeed"),
+  StixObject: require("./stixObject"),
 };
