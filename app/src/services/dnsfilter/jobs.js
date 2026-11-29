@@ -293,6 +293,29 @@ async function finalize(now) {
   }
 }
 
+const PURGE_AFTER_MS = 30 * 24 * 3600 * 1000;
+
+/**
+ * Deleted accounts: purge once nothing is left to remove at a vendor, or after 30 days even if
+ * a vendor kept refusing (the credentials must not outlive the account for long).
+ */
+async function purgeDeleted(now) {
+  const gone = await DnsFilterConfig.find({ accountDeletedAt: { $exists: true } });
+  for (const cfg of gone) {
+    const busy =
+      KINDS.some((k) => cfg[k] && cfg[k].disconnecting) ||
+      (await DnsFilterEntry.exists({
+        userId: cfg.userId,
+        state: { $in: ["pending", "active", "removing"] },
+      }));
+    const overdue = now.getTime() - cfg.accountDeletedAt.getTime() >= PURGE_AFTER_MS;
+    if (busy && !overdue) continue;
+    if (busy)
+      logger.warn({ userId: String(cfg.userId) }, "dns filter purge left blocks at a vendor");
+    await service.purgeAccount(cfg.userId);
+  }
+}
+
 /** The minute tick. */
 async function tick(deps = {}) {
   const now = deps.now || new Date();
@@ -301,6 +324,7 @@ async function tick(deps = {}) {
   await expireDue(now);
   await syncAccounts(deps, now, lists);
   await finalize(now);
+  await purgeDeleted(now);
 }
 
 /** Nightly: check every live entry again, then run a tick to carry out the removals. */

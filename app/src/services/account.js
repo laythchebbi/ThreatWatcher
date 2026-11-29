@@ -150,6 +150,8 @@ async function deleteAccount(user, { typedEmail, password }) {
   if (!(await verifyPassword(password, user.passwordHash))) return "bad_password";
   // Blocking keeps tombstones until its Defender indicators are deleted from the tenant.
   await require("./blocking/service").releaseAccount(user._id);
+  // DNS filters likewise remove their pushed blocks before the vendor secrets are dropped.
+  await require("./dnsfilter/service").releaseAccount(user._id);
   for (const Model of ownedModels()) await Model.deleteMany({ userId: user._id });
   await User.deleteOne({ _id: user._id });
   await mailer.send({ to: user.email, ...templates.accountDeleted() });

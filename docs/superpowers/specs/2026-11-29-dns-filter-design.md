@@ -140,6 +140,12 @@ added to shared models. API credentials are sealed with AES-256-GCM under a key 
 `SESSION_PASSWORD` (HKDF, label `threat-watcher/dnsfilter`), in `services/dnsfilter/secrets.js`.
 F04 has a similar `lib/secret-box.js`; one of the two should go after the merge.
 
+Account deletion (added at merge, 2026-11-29): live entries end at once and the feed token is
+dropped. Entries already pushed to a vendor stay as `removing` with that vendor marked
+disconnecting, so the next tick removes them with the stored credentials. The tick then
+deletes the config, entries and audit rows of the account, or does so after 30 days even if a
+vendor keeps refusing, so the credentials never outlive the account for long.
+
 ## Decisions taken here
 
 - The customer creates the destination list, Gateway list or NextDNS profile; we only add and

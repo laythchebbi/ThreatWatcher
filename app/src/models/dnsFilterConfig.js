@@ -23,6 +23,8 @@ const configSchema = new Schema(
     cloudflare: { accountId: String, listId: String, token: String, ...conn },
     umbrella: { listId: String, apiKey: String, apiSecret: String, ...conn },
     nextdns: { profile: String, apiKey: String, ...conn },
+    // Set when the account is deleted; jobs.js purges the row once vendor lists are clean.
+    accountDeletedAt: Date,
   },
   { timestamps: true, collection: "dnsfilterconfigs" }
 );

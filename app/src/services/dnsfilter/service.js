@@ -333,6 +333,39 @@ function notePull(cfg, which, now = new Date()) {
   return DnsFilterConfig.updateOne({ _id: cfg._id }, { $set: { [`lastPull.${which}`]: now } });
 }
 
+/** Drop every DNS-filter row of one account: config (with vendor secrets), entries, audit. */
+async function purgeAccount(userId) {
+  await DnsFilterConfig.deleteMany({ userId });
+  await DnsFilterEntry.deleteMany({ userId });
+  await require("../../models/dnsFilterAudit").deleteMany({ userId });
+}
+
+/**
+ * Account deletion. Live entries end now and the feed token stops working. Blocks already in a
+ * vendor list stay as `removing` with the vendor marked disconnecting, so the next tick removes
+ * them with the stored credentials; jobs.js then purges the rest (or after 30 days regardless).
+ * An account with nothing left at a vendor loses all its rows here.
+ */
+async function releaseAccount(userId, { now = new Date() } = {}) {
+  const live = await DnsFilterEntry.find({ userId, state: { $in: ["pending", "active"] } });
+  for (const entry of live) {
+    endEntry(entry, "account_deleted", now);
+    await entry.save();
+  }
+  const cfg = await DnsFilterConfig.findOne({ userId });
+  const removing = await DnsFilterEntry.exists({ userId, state: "removing" });
+  if (!cfg || !removing) return purgeAccount(userId);
+  await DnsFilterEntry.deleteMany({ userId, state: { $in: ["removed", "cancelled"] } });
+  await require("../../models/dnsFilterAudit").deleteMany({ userId });
+  for (const kind of KINDS) {
+    if (cfg[kind] && (cfg[kind].token || cfg[kind].apiKey)) cfg.set(`${kind}.disconnecting`, true);
+  }
+  cfg.feedTokenHash = undefined;
+  cfg.feedTokenAt = undefined;
+  cfg.accountDeletedAt = now;
+  await cfg.save();
+}
+
 module.exports = {
   getConfig,
   protectedLists,
@@ -352,4 +385,6 @@ module.exports = {
   feedFor,
   rpzFor,
   notePull,
+  releaseAccount,
+  purgeAccount,
 };
