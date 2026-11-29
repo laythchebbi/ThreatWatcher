@@ -1,0 +1,98 @@
+[
+  {
+    "id": 9001,
+    "name_value": "acmecorp.sso.guide",
+    "not_before": "2026-10-30T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9002,
+    "name_value": "acmecorp.okta.guide\nwww.acmecorp.okta.guide",
+    "not_before": "2026-10-29T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R10"
+  },
+  {
+    "id": 9003,
+    "name_value": "login.acmecorp.support-desk.net",
+    "not_before": "2026-10-28T00:00:00",
+    "issuer_name": "C=US, O=Google Trust Services, CN=WR1"
+  },
+  {
+    "id": 9004,
+    "name_value": "acmecorp-login.azurewebsites.net",
+    "not_before": "2026-10-27T00:00:00",
+    "issuer_name": "C=US, O=Microsoft Corporation, CN=Microsoft Azure RSA TLS Issuing CA 03"
+  },
+  {
+    "id": 9005,
+    "name_value": "acmecorp.okta.com",
+    "not_before": "2026-10-26T00:00:00",
+    "issuer_name": "C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1"
+  },
+  {
+    "id": 9006,
+    "name_value": "acmecorp.my.salesforce.com",
+    "not_before": "2026-10-26T00:00:00",
+    "issuer_name": "C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256 2020 CA1"
+  },
+  {
+    "id": 9007,
+    "name_value": "www.acmecorp.com\nacmecorp.com",
+    "not_before": "2026-10-25T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9008,
+    "name_value": "acmecorp.acmecorp-sso.com",
+    "not_before": "2026-10-24T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9009,
+    "name_value": "acmecorp.acme-partner.com",
+    "not_before": "2026-10-23T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9010,
+    "name_value": "acmecorptools.example.com",
+    "not_before": "2026-10-22T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9011,
+    "name_value": "acmecorp.sso.co.uk",
+    "not_before": "2026-10-21T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9012,
+    "name_value": "acmecorp.randomshop.com",
+    "not_before": "2026-10-20T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9013,
+    "name_value": "*.acmecorp.wild-host.net",
+    "not_before": "2026-10-19T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9014,
+    "name_value": "acmecorp-login.com",
+    "not_before": "2026-10-18T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9015,
+    "name_value": "acmecorp.it-help.support",
+    "not_before": "2026-10-17T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  },
+  {
+    "id": 9016,
+    "name_value": "acme-corp.helpdesk.example.org",
+    "not_before": "2026-10-16T00:00:00",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R11"
+  }
+]
