@@ -103,4 +103,4 @@ function postureEvents(previous, next) {
   ];
 }
 
-module.exports = { checkPosture, postureEvents, COMMON_SELECTORS };
+module.exports = { checkPosture, postureEvents, COMMON_SELECTORS, parseDmarc };

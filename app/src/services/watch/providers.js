@@ -71,6 +71,7 @@ const buckets = {
   dnstwister: createBucket({ perMinute: 30 }),
   rdap: createBucket({ perMinute: 60 }),
   hibp: createBucket({ perMinute: 10 }),
+  m365: createBucket({ perMinute: 30 }),
 };
 
 const labelCache = createCache({ ttlMs: 6 * 3600_000 });
