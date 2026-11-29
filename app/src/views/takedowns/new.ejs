@@ -1,0 +1,29 @@
+<link rel="stylesheet" href="/static/css/takedowns.css">
+<div class="tw-page-head">
+  <div>
+    <p class="tw-case tw-display">NEW CASE</p>
+    <h1 class="tw-mono"><%= sighting.lookalike %></h1>
+    <p class="tw-lede">Imitates <span class="tw-mono"><%= domain.name %></span>. Opening the case prepares the first report. You read and confirm each report before it goes out; nothing is sent automatically.</p>
+  </div>
+</div>
+
+<section class="tw-panel tw-frame" aria-labelledby="ladder-h">
+  <div class="tw-panel-head"><h2 id="ladder-h">Contacts, in escalation order</h2></div>
+  <form method="post" action="/takedowns" class="tw-panel-section tw-form">
+    <input type="hidden" name="sightingId" value="<%= sighting._id %>">
+    <fieldset class="tw-td-ladder">
+      <legend class="tw-sr-only">Contacts</legend>
+      <% choices.forEach(function (ch, i) { %>
+        <label class="tw-td-choice">
+          <input type="checkbox" name="ladder" value="<%= ch.id %>"<%- ch.checked ? " checked" : "" %>>
+          <span><b><%= i + 1 %>. <%= ch.label %></b> <span class="tw-chip"><%= ch.api ? "API" : "prepared text" %></span><span class="tw-help"><%= ch.blurb %></span></span>
+        </label>
+      <% }); %>
+    </fieldset>
+    <label class="tw-field"><span>Follow up after (hours)</span>
+      <input class="tw-input tw-mono" name="followUpHours" type="number" min="1" max="720" value="<%= followUpHours %>" required>
+      <span class="tw-help">When a contact has not removed the site in this time, the report for the next contact is prepared for you. After the last one, an ICANN complaint is prepared if the registrar had the report.</span>
+    </label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Open case</button> <a class="tw-btn tw-btn-ghost" href="/domains/<%= domain._id %>">Cancel</a></div>
+  </form>
+</section>

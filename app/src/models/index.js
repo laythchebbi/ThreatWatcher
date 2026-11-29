@@ -19,4 +19,6 @@ module.exports = {
   FreeScanClaim: require("./freeScanClaim"),
   CheckPage: require("./checkPage"),
   PhishReport: require("./phishReport"),
+  TakedownCase: require("./takedownCase"),
+  TakedownSettings: require("./takedownSettings"),
 };

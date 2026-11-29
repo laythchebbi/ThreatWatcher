@@ -1,0 +1,28 @@
+<link rel="stylesheet" href="/static/css/takedowns.css">
+<div class="tw-page-head">
+  <div>
+    <h1>Takedown settings</h1>
+    <p class="tw-lede">Who reports come from, when to follow up, and the Cloudflare key. Netcraft's report API needs no key. NetBeacon and APWG have no public API, so their reports are prepared for you to send.</p>
+  </div>
+  <a class="tw-btn tw-btn-ghost tw-btn-sm" href="/takedowns">Back to cases</a>
+</div>
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="tds-h">
+  <div class="tw-panel-head"><h2 id="tds-h">Reporter and channels</h2></div>
+  <form method="post" action="/takedowns/settings" class="tw-panel-section tw-form" autocomplete="off">
+    <label class="tw-field"><span>Reporter name</span><input class="tw-input" name="reporterName" maxlength="80" value="<%= s.reporterName || "" %>"><span class="tw-help">Defaults to your profile name.</span></label>
+    <label class="tw-field"><span>Reporter email</span><input class="tw-input tw-mono" name="reporterEmail" type="email" maxlength="254" value="<%= s.reporterEmail || "" %>"><span class="tw-help">Where channels send their answers. Defaults to your sign-in email.</span></label>
+    <label class="tw-field"><span>Follow up after (hours)</span><input class="tw-input tw-mono" name="followUpHours" type="number" min="1" max="720" value="<%= s.followUpHours || 48 %>" required></label>
+    <% [
+      ["cloudflareApiToken", "Cloudflare API token", s.cloudflare && s.cloudflare.apiToken, "Needs the abuse report write permission. Without it, the text is prepared for abuse.cloudflare.com."]
+    ].forEach(function (f) { %>
+      <label class="tw-field"><span><%= f[1] %></span>
+        <input class="tw-input tw-mono" name="<%= f[0] %>" type="password" maxlength="200" spellcheck="false" placeholder="<%= f[2] ? "stored, ending " + String(f[2]).slice(-4) : "not set" %>">
+        <span class="tw-help"><%= f[3] %> Leave empty to keep the stored key; type a single - to remove it.</span>
+      </label>
+    <% }); %>
+    <label class="tw-field"><span>Cloudflare account ID</span><input class="tw-input tw-mono" name="cloudflareAccountId" maxlength="32" spellcheck="false" value="<%= (s.cloudflare && s.cloudflare.accountId) || "" %>"><span class="tw-help">32 hex characters, from the Cloudflare dashboard.</span></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save settings</button></div>
+  </form>
+</section>

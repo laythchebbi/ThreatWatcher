@@ -126,6 +126,8 @@ function ownedModels() {
     m.AdvisorCandidate,
     m.CheckPage,
     m.PhishReport,
+    m.TakedownCase,
+    m.TakedownSettings,
   ];
 }
 
