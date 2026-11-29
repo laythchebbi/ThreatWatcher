@@ -72,10 +72,8 @@ router.post(
     const feed = await feeds.getOrCreate(req.user._id);
     const newToken = await feeds.issueToken(feed);
     res.set("Cache-Control", "no-store");
-    return render(req, res, 200, {
-      newToken,
-      notice: "Copy the token now. It is not shown again.",
-    });
+    // The token box says "copy it now"; no second banner.
+    return render(req, res, 200, { newToken, notice: null });
   })
 );
 
