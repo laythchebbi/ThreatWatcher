@@ -1,0 +1,85 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Code and packages</h1>
+    <p class="tw-lede">GitHub and GitLab accounts and repositories, and npm, PyPI and NuGet packages, whose names copy your brand or your own packages. Checked once a day through each site's public search API.</p>
+  </div>
+  <form method="post" action="/code-watch/run" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- watch && watch.enabled && !watch.runningSince ? "" : " disabled" %>>Run now</button></form>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<ul class="tw-facts" aria-label="Watch status">
+  <li>Status <b><%= watch && watch.enabled ? "On" : "Off" %></b></li>
+  <li>Last run <b class="tw-mono"><%= watch && watch.lastRunAt ? fmtTime(watch.lastRunAt) + " UTC" : "never" %></b></li>
+  <li>Next run <b class="tw-mono"><%= watch && watch.enabled && watch.nextRunAt ? fmtTime(watch.nextRunAt) + " UTC" : "—" %></b></li>
+  <li>Open <b><%= open.length %></b></li>
+</ul>
+<% if (watch && watch.lastErrors && watch.lastErrors.length) { %>
+  <div class="tw-banner tw-banner-info" role="status">
+    Last run had problems:
+    <% watch.lastErrors.forEach(function (e, i) { %><%= i ? "; " : " " %><strong style="font-weight:500"><%= platformLabels[e.source] || e.source %></strong> <%= e.message %><% }); %>.
+    The other sources still ran.
+  </div>
+<% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="open-h">
+  <div class="tw-panel-head"><h2 id="open-h">Open findings</h2><span class="tw-meta">worst first</span></div>
+  <ul class="tw-list">
+    <% open.forEach(function (s) { %>
+      <li>
+        <span class="line">
+          <span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span>
+          <span class="tw-chip"><%= s.platformLabel %></span>
+          <% if (s.link) { %><a class="tw-mono" href="<%= s.link %>" rel="noopener noreferrer" target="_blank"><%= s.name %></a><% } else { %><span class="tw-mono"><%= s.name %></span><% } %>
+          <span class="tw-meta"><%= s.assetType || "" %> · <%= s.matchLabel %> <span class="tw-mono"><%= s.matchWith %></span> · first seen <%= fmtDate(s.firstSeenAt) %><% if (s.owner) { %> · by <span class="tw-mono"><%= s.owner %></span><% } %></span>
+        </span>
+        <% if (s.description) { %><span class="excerpt"><%= s.description %></span><% } %>
+        <span class="actions">
+          <form method="post" action="/code-watch/sightings/<%= s._id %>/dismiss" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Dismiss <%= s.name %>">Dismiss</button></form>
+          <form method="post" action="/code-watch/sightings/<%= s._id %>/ours" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Mark <%= s.name %> as ours">Ours</button></form>
+        </span>
+      </li>
+    <% }); %>
+    <% if (open.length === 0) { %><li class="tw-empty"><%= watch && watch.enabled ? "Nothing open. New matches appear here after each daily run." : "The watch is off. Turn it on below to start the first run." %></li><% } %>
+  </ul>
+</section>
+
+<section class="tw-panel" aria-labelledby="settings-h">
+  <div class="tw-panel-head"><h2 id="settings-h">Watch settings</h2><span class="tw-meta">brand terms come from your domains</span></div>
+  <form method="post" action="/code-watch/settings" class="tw-panel-section tw-form">
+    <label class="tw-field" style="grid-template-columns:auto 1fr;align-items:center">
+      <input type="checkbox" name="enabled"<%- values.enabled ? " checked" : "" %>>
+      <span>Watch code hosts and package registries for this account</span>
+    </label>
+    <label class="tw-field"><span>Your packages</span>
+      <textarea class="tw-input tw-mono" name="ownPackages" rows="4" style="height:auto;padding:8px 10px" placeholder="npm:@acme/sdk&#10;pypi:acme-tools&#10;nuget:Acme.Client" spellcheck="false"><%= values.ownPackages %></textarea>
+      <span class="tw-help">One per line as <span class="tw-mono">npm:</span>, <span class="tw-mono">pypi:</span> or <span class="tw-mono">nuget:</span> and the name, at most 20. Names close to these are rated high.</span>
+    </label>
+    <label class="tw-field"><span>Your accounts</span>
+      <textarea class="tw-input tw-mono" name="ownAccounts" rows="4" style="height:auto;padding:8px 10px" placeholder="github:acme-corp&#10;gitlab:acme&#10;npm:acme" spellcheck="false"><%= values.ownAccounts %></textarea>
+      <span class="tw-help">Your real GitHub organisations, GitLab groups and registry publisher accounts, one per line, at most 20. Anything they own is never reported.</span>
+    </label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save</button></div>
+  </form>
+</section>
+
+<% if (dismissed.length) { %>
+<section class="tw-panel" aria-labelledby="dismissed-h">
+  <div class="tw-panel-head"><h2 id="dismissed-h">Dismissed</h2><span class="tw-meta">reopen on their own if they get worse</span></div>
+  <ul class="tw-list">
+    <% dismissed.forEach(function (s) { %>
+      <li>
+        <span class="line">
+          <span class="tw-chip"><%= s.platformLabel %></span>
+          <span class="tw-mono"><%= s.name %></span>
+          <span class="tw-meta"><%= s.matchLabel %> <span class="tw-mono"><%= s.matchWith %></span></span>
+          <form method="post" action="/code-watch/sightings/<%= s._id %>/reopen" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Reopen <%= s.name %>">Reopen</button></form>
+        </span>
+      </li>
+    <% }); %>
+  </ul>
+</section>
+<% } %>
+
+<p class="tw-help">Sources: GitHub search, GitLab public groups and projects, the npm registry search, PyPI project lookups (PyPI has no search, so common brand names are looked up one by one) and NuGet search. Docker Hub is not checked: it has no public search API for this.</p>

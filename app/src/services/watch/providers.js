@@ -71,6 +71,12 @@ const buckets = {
   dnstwister: createBucket({ perMinute: 30 }),
   rdap: createBucket({ perMinute: 60 }),
   hibp: createBucket({ perMinute: 10 }),
+  // Code-host and package watch (spec 2026-11-29-code-package-watch-design).
+  github: createBucket({ perMinute: 10 }), // search API, unauthenticated
+  gitlab: createBucket({ perMinute: 40 }), // unauthenticated projects list: 400 per 10 min
+  npm: createBucket({ perMinute: 60 }),
+  pypi: createBucket({ perMinute: 60 }),
+  nuget: createBucket({ perMinute: 60 }),
 };
 
 const labelCache = createCache({ ttlMs: 6 * 3600_000 });

@@ -6,6 +6,7 @@ const mlBridge = require("./services/ml-bridge");
 const { runCycle } = require("./services/watch/cycle");
 const { createScheduler } = require("./services/watch/scheduler");
 const warninglists = require("./services/watch/warninglists");
+const { createCodeWatchScheduler } = require("./services/codewatch/scheduler");
 
 async function start() {
   await db.connect();
@@ -20,6 +21,9 @@ async function start() {
     },
   });
   scheduler.start();
+  // Code-host and package watch: opt-in per account, one account at a time, daily.
+  const codeWatch = createCodeWatchScheduler({ deps: { fetchImpl: fetch } });
+  codeWatch.start();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
@@ -29,6 +33,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     server.close(async () => {
       await scheduler.stop().catch(() => {});
+      await codeWatch.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

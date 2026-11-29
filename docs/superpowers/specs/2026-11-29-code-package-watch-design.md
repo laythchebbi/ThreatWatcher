@@ -98,10 +98,17 @@ fenced: a failure is logged, stored in `lastErrors`, and the other sources still
 - Not seen: nothing. Search results are capped, so absence is not proof that a package is gone.
 
 `CodeSighting` (collection `codesightings`): `userId`, `domainId`, `platform`, `assetType`
-(`org|repo|group|project|package`), `name`, `owner`, `description`, `sourceCreatedAt`, `match {
-type, term, ownPackage, distance }`, `severity`, `state` (`open|dismissed|ignored`),
-`dismissedAtSeverity`, `firstSeenAt`, `lastSeenAt`, `baseline`. Unique on
-`(userId, platform, name)`.
+(`org|repo|group|project|package`), `name` (as the source spells it), `key` (the normalised
+name), `url`, `owner`, `owners`, `description`, `sourceCreatedAt`, `match { kind, term,
+ownPackage, distance }` (`kind`, because a key named `type` is a type declaration to mongoose),
+`severity`, `state` (`open|dismissed|ignored`), `dismissedAtSeverity`, `firstSeenAt`,
+`lastSeenAt`, `baseline`. Unique on `(userId, platform, key)`. The models are required directly,
+not added to `models/index.js`, to keep that shared file out of the merge.
+
+Events: `kind: "code_lookalike"`, `payload { codeSightingId, platform, assetType, name, url,
+match, term, ownPackage, baseline?, reopened? }`. The payload has no `lookalike` field on purpose:
+sibling features read `payload.lookalike` as a hostname. `partials/event-subject.ejs` shows the
+platform and name instead.
 
 Why a new collection and not a `kind` on `Sighting`: every reader of `Sighting` (the domain cycle's
 diff, the domain page, the dashboard counters, and the sibling features that block or report
