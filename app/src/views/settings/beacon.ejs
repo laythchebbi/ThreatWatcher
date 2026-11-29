@@ -1,0 +1,89 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">A clone beacon reports any copy of your login page the moment someone opens it.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="how-h">
+  <div class="tw-panel-head"><h2 id="how-h">How it works</h2><span class="tw-meta">one beacon per domain</span></div>
+  <div class="tw-panel-section">
+    <p style="margin:0 0 10px">Put one snippet on the login pages you host yourself. Each time the page opens, the browser loads a tiny file from Threat Watcher and says which site it came from. A load from a host outside your allowed list opens a critical sighting for that host and sends an alert. A copied page that keeps the snippet reports its own address.</p>
+    <p class="tw-help" style="margin:0">Not for the Microsoft 365 sign-in page. Microsoft is retiring custom CSS in Entra company branding: tenants created after 5 January 2026 do not have it, tenants created earlier that do not already use it cannot turn it on after 21 July 2026, and Microsoft says custom CSS will later be retired entirely. Source: <a href="https://learn.microsoft.com/entra/fundamentals/reference-company-branding-css-template">learn.microsoft.com/entra/fundamentals/reference-company-branding-css-template</a> (checked 2026-11-29). Use the beacon on your own portal, VPN or remote-access page, or an identity provider page that accepts custom HTML.</p>
+  </div>
+</section>
+
+<% rows.forEach(function (r) { var d = r.domain, b = r.beacon; %>
+<section class="tw-panel" style="margin-top:16px" aria-labelledby="b-<%= d._id %>">
+  <div class="tw-panel-head"><h2 id="b-<%= d._id %>" class="tw-mono"><%= d.name %></h2><span class="tw-meta"><%= b ? "beacon on" : "no beacon" %></span></div>
+  <% if (!b) { %>
+    <form method="post" action="/settings/beacon/<%= d._id %>/create" class="tw-panel-section">
+      <p class="tw-help" style="margin:0 0 10px">Allowed hosts start as <span class="tw-mono"><%= d.name %></span> and <span class="tw-mono">*.<%= d.name %></span>; you can change them after.</p>
+      <button class="tw-btn tw-btn-primary" type="submit">Create beacon</button>
+    </form>
+  <% } else { %>
+    <div class="tw-panel-section tw-form">
+      <label class="tw-field"><span>Image tag (recommended), anywhere in the login page body</span>
+        <textarea class="tw-input tw-mono" rows="2" readonly><%= r.snippet.img %></textarea></label>
+      <label class="tw-field"><span>Or a stylesheet link, in the page head</span>
+        <textarea class="tw-input tw-mono" rows="2" readonly><%= r.snippet.link %></textarea></label>
+      <label class="tw-field"><span>Or the first line of a stylesheet you already serve</span>
+        <textarea class="tw-input tw-mono" rows="1" readonly><%= r.snippet.css %></textarea>
+        <span class="tw-help">Weaker: a clone that links your real stylesheet from your own site looks allowed. Prefer the tag in the HTML.</span></label>
+    </div>
+    <form method="post" action="/settings/beacon/<%= b._id %>/allowed" class="tw-panel-section tw-form">
+      <label class="tw-field"><span>Allowed hosts, one per line</span>
+        <textarea class="tw-input tw-mono" name="hosts" rows="4" maxlength="5000"><%= r.draft !== null ? r.draft : (b.allowedHosts || []).join("\n") %></textarea>
+        <span class="tw-help"><span class="tw-mono">*.example.com</span> covers every subdomain but not <span class="tw-mono">example.com</span> itself. Up to 50 hosts.</span></label>
+      <div><button class="tw-btn tw-btn-primary" type="submit">Save allowed hosts</button></div>
+    </form>
+    <div class="tw-panel-section">
+      <p class="tw-meta" style="margin:0 0 10px">
+        allowed loads <span class="tw-num"><%= b.stats.allowed || 0 %></span> (approximate) · no referrer <span class="tw-num"><%= b.stats.noReferrer || 0 %></span> · local copies <span class="tw-num"><%= b.stats.local || 0 %></span> · translation and archive <span class="tw-num"><%= b.stats.benign || 0 %></span> · foreign <span class="tw-num"><%= b.stats.foreign || 0 %></span>
+        <% if (b.stats.lastAllowedAt) { %> · last allowed <%= fmtTime(b.stats.lastAllowedAt) %> UTC<% } %>
+      </p>
+      <% if (r.hits.length) { %>
+      <table class="tw-table tw-table-stack">
+        <thead><tr><th scope="col">Foreign host</th><th scope="col">First seen (UTC)</th><th scope="col">Last seen (UTC)</th><th scope="col" class="tw-num">Loads</th><th scope="col" class="tw-num">From a browser</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+        <tbody>
+        <% r.hits.forEach(function (h) { %>
+          <tr>
+            <td><a class="tw-mono" href="/domains/<%= d._id %>"><%= h.host %></a></td>
+            <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(h.firstSeenAt) %></td>
+            <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(h.lastSeenAt) %></td>
+            <td class="tw-num"><%= h.hits %></td>
+            <td class="tw-num"><%= h.browserHits %></td>
+            <td class="end"><form method="post" action="/settings/beacon/<%= b._id %>/allow/<%= h._id %>" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Allow <%= h.host %>">Allow this host</button></form></td>
+          </tr>
+        <% }); %>
+        </tbody>
+      </table>
+      <% } else { %><p class="tw-empty" style="margin:0">No foreign host has loaded this beacon.</p><% } %>
+    </div>
+    <form method="post" action="/settings/beacon/<%= b._id %>/rotate" class="tw-panel-section" onsubmit="return confirm('Make a new token? The current snippet stops reporting until you replace it.')">
+      <button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Rotate token</button>
+      <span class="tw-help">The old snippet stops reporting at once.</span>
+    </form>
+  <% } %>
+</section>
+<% }); %>
+<% if (rows.length === 0) { %><p class="tw-empty">Add a domain first; each domain gets its own beacon.</p><% } %>
+
+<details class="tw-panel" style="margin-top:16px" open>
+  <summary><h2>What the beacon cannot catch</h2></summary>
+  <div class="tw-panel-section">
+    <ul class="tw-list" style="margin:0;padding-left:18px;line-height:1.6">
+      <li>A copy that removes the snippet, rewrites its address, or downloads the file and serves it itself. Nothing reaches us.</li>
+      <li>A copy that removes the <span class="tw-mono">referrerpolicy</span> attribute and turns referrers off, or a browser or extension that strips them. The load arrives without a source and only counts as "no referrer".</li>
+      <li>The stylesheet line, when the copy links your real stylesheet from your own site: the source is then your host and the load looks allowed.</li>
+      <li>A copy nobody has opened yet. The beacon reports on the first visit, not when the kit is set up.</li>
+      <li>Repeat loads hidden by a cache in front of the copy. Our answer says never to cache, but a copy that stored the file once serves its own.</li>
+      <li>Made-up sources. Anyone can send a fake referrer with the token from your page. Each address can report three new hosts an hour, each beacon opens at most 20 new hosts a day, and "From a browser" shows which loads carried browser headers.</li>
+      <li>The Microsoft 365 sign-in page (see above).</li>
+    </ul>
+  </div>
+</details>

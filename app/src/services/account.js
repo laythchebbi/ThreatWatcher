@@ -115,6 +115,8 @@ function ownedModels() {
     m.TriageRule,
     m.ListedDomain,
     m.TriageModel,
+    m.Beacon,
+    m.BeaconHit,
   ];
 }
 
@@ -132,6 +134,7 @@ async function deleteAccount(user, { typedEmail, password }) {
 }
 
 module.exports = {
+  _ownedModels: ownedModels,
   deleteAccount,
   TIMEZONES,
   TIMEZONE_SET,

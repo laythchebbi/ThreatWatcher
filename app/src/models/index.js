@@ -10,4 +10,6 @@ module.exports = {
   TriageRule: require("./triageRule"),
   ListedDomain: require("./listedDomain"),
   TriageModel: require("./triageModel"),
+  Beacon: require("./beacon"),
+  BeaconHit: require("./beaconHit"),
 };

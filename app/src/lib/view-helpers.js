@@ -17,6 +17,8 @@ const EVENT_LABELS = {
   brand_subdomain: "Brand under another domain",
   mail_ready: "Ready to send mail",
   ...require("../services/watch/integrity/labels").INTEGRITY_EVENT_LABELS,
+  clone_beacon: "Login page copy loaded our beacon",
+  clone_beacon_flood: "Beacon flooded with new hosts",
 };
 
 /** Mail providers named by the mail-ready signals. */
