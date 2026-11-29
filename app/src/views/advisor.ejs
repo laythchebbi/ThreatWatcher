@@ -1,0 +1,83 @@
+<div class="tw-page-head">
+  <div>
+    <p class="tw-case tw-display"><%= domain.target ? caseLabel(domain.target) + " // " : "" %><%= fileNo(domain._id) %> // REGISTRATION ADVISOR</p>
+    <h1 class="tw-mono"><%= domain.name %></h1>
+    <p class="tw-lede">
+      <% if (!permutations && !pastedCount && !sourceCount) { %>
+        No permutations yet. The list fills after the first watch cycle.
+      <% } else if (picks.length) { %>
+        <strong><%= picks.length %> name<%= picks.length === 1 ? "" : "s" %> worth buying before someone else does.</strong>
+        Nobody has been seen registering them, and each one scores high on how it looks, its TLD or the words around your brand.
+      <% } else { %>
+        None of the <%= considered %> names checked is both unregistered and high-risk.
+      <% } %>
+    </p>
+  </div>
+  <a class="tw-btn tw-btn-ghost" href="/domains/<%= domain._id %>">Back to <%= domain.name %></a>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-critical" role="alert"><%= notice %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="picks-h">
+  <div class="tw-panel-head">
+    <h2 id="picks-h">Short list</h2>
+    <span class="tw-meta"><%= highRisk %> high-risk · <%= excluded %> already registered or yours · <%= considered %> checked</span>
+  </div>
+  <div class="tw-panel-body">
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Score</th><th scope="col">Why it ranks high</th></tr></thead>
+      <tbody>
+      <% picks.forEach(function (p, i) { %>
+        <tr data-pick="<%= p.name %>">
+          <td class="tw-num tw-mono"><%= String(i + 1).padStart(2, "0") %></td>
+          <td>
+            <span class="domain-name"><%= p.name %></span>
+            <% if (p.unicode) { %><span class="tw-sub">shown as <span class="tw-mono"><%= p.unicode %></span></span><% } %>
+            <span class="tw-chips" style="margin-top:4px">
+              <% if (p.idn) { %><span class="tw-chip tw-chip-warn">IDN</span><% } %>
+              <% if (p.ai) { %><span class="tw-chip tw-chip-info">AI-named</span><% } %>
+              <% if (!p.checked) { %><span class="tw-chip">not checked by the watch yet</span><% } %>
+            </span>
+          </td>
+          <td class="tw-num tw-mono"><%= p.score %></td>
+          <td class="span">
+            <ul class="tw-evidence">
+              <% p.reasons.forEach(function (r) { %><li class="wrap"><%= r %></li><% }); %>
+              <% if (p.idn) { %><li class="wrap tw-fg-3">many registries refuse names that mix scripts, so this one may not be registrable at all</li><% } %>
+            </ul>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (picks.length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty">Nothing to buy right now.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="ai-h">
+  <div class="tw-panel-head"><h2 id="ai-h">Names an AI assistant gave</h2><span class="tw-meta"><%= sourceCount %> from the AI watch · <%= pastedCount %> pasted</span></div>
+  <div class="tw-panel-section">
+    <form method="get" action="/domains/<%= domain._id %>/advisor" class="tw-form">
+      <label class="tw-field" for="ai-input">
+        Paste the domains an assistant named when asked for your login or support pages, one per line
+        <textarea class="tw-input tw-mono" id="ai-input" name="ai" rows="4" maxlength="<%= maxChars %>" spellcheck="false" style="height:auto;padding:8px 10px" placeholder="support-<%= domain.name %>"><%= pastedText %></textarea>
+        <span class="tw-help">Up to <%= maxPasted %> names. They are ranked with the rest and not stored. Subdomains count as the domain you would buy.</span>
+      </label>
+      <div><button class="tw-btn tw-btn-primary" type="submit">Rank these too</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="how-h">
+  <div class="tw-panel-head"><h2 id="how-h">How the score works</h2></div>
+  <div class="tw-panel-section">
+    <ul class="tw-findings">
+      <li><strong>The name</strong>, up to <%= weights.name %> points. Full marks when it reads the same as yours once lookalike characters fold (0 and o, rn and m, Cyrillic а and a, accents) or is your name under another TLD. Your brand plus a lure word such as login, sso or payroll earns <%= Math.round(weights.name * comboStrength) %>. A typo earns less the further it is from your name.</li>
+      <li><strong>The TLD</strong>, up to <%= weights.tld %> points. Your own TLD and .com score highest, then the 20 TLDs with the most phishing domains and the 20 with the highest phishing domain score.</li>
+      <li><strong>Named by an AI assistant</strong>, <%= weights.ai %> points, and always listed, because people are already being sent there.</li>
+    </ul>
+    <p class="tw-help">A name is listed when it scores <%= highRiskAt %> or more, or reads the same as your name. The top 10 are shown.</p>
+    <p class="tw-help">"Not seen registered" is not "available". The watch saw no DNS, certificate, web page or registration record for these names, but a name can be registered without any of them, and registries reserve or block some names. Check each one with your own registrar before you plan a purchase.</p>
+    <p class="tw-help">TLD lists: <%= tlds.source %>, <%= tlds.period %>.</p>
+  </div>
+</section>

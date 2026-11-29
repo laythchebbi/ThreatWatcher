@@ -37,18 +37,25 @@ a watch cycle at all; they are marked "not checked by the watch yet".
 
 Each factor is 0 to 1; the score is out of 100.
 
-| Factor            | Weight | How                                                                                                                                                                                                                                                                       |
-| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visual similarity | 45     | 1.0 when the label reads the same as the brand once confusables fold (`0`→`o`, `1`/`i`→`l`, `rn`→`m`, `vv`→`w`, `cl`→`d`, Cyrillic and Greek lookalikes, accents). Otherwise Dice similarity (the `string-similarity` package the app already uses) on the folded labels. |
-| TLD risk          | 30     | 1.0 for the brand's own TLD and `.com`; 0.8 for the 20 TLDs with the most phishing domains; 0.7 for the 20 with the highest phishing domain score; 0.3 for any other.                                                                                                     |
-| Combosquat word   | 15     | 1.0 when the label is the brand joined to a lure word (`login`, `sso`, `helpdesk`, `payroll` …).                                                                                                                                                                          |
-| AI-invented name  | 10+    | 1.0 when an AI assistant gave the name. An AI name also bypasses the high-risk cut below, because real people are being sent to it.                                                                                                                                       |
+| Factor           | Weight | How                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name             | 60     | 1.0 when the label reads the same as the brand once confusables fold (`0`→`o`, `1`/`i`→`l`, `rn`→`m`, `vv`→`w`, `cl`→`d`, Cyrillic and Greek lookalikes, accents), or is the brand under another TLD. 0.8 when it is the brand joined to a lure word. Otherwise the square of the Dice similarity on the folded labels. |
+| TLD risk         | 30     | 1.0 for the brand's own TLD and `.com`; 0.8 for the 20 TLDs with the most phishing domains; 0.7 for the 20 with the highest phishing domain score; 0.3 for any other.                                                                                                                                                   |
+| AI-invented name | 10     | 1.0 when an AI assistant gave the name. An AI name also bypasses the high-risk cut below, because real people are being sent to it.                                                                                                                                                                                     |
 
-A candidate is high-risk when the score is at least 60 or the label folds to the brand.
-The short list is the top 10 high-risk names (score, then name). The rest are counted, not
-listed. Each pick shows the reasons that earned it points, in words ("reads as acme-corp:
-0 for o"; "same TLD as your domain"; "top-20 TLD for phishing domains, May 2024 to April
-2025"; "brand plus the lure word login"; "an AI assistant named it").
+A candidate is high-risk when the score is at least 65, the label folds to the brand, or an AI
+assistant named it. The short list is the top 10 high-risk names (score, then name). The rest
+are counted, not listed. Each pick shows the reasons that earned it points, in words ("reads as
+acme-corp (0 for o)"; "same TLD as your domain (.com)"; ".top is among the 20 TLDs with the
+most phishing domains (May 2024 to April 2025)"; "brand plus the lure word "login""; "an AI
+assistant named it as a site for your brand").
+
+Why one name factor and not separate visual and combosquat factors: the first version added
+Dice similarity and a combosquat bonus. On a preview with the real generator output,
+`acme-corpid.com` (short word, high Dice, plus the bonus) scored 85 and pushed
+`acme-c0rp.com` (75) off the top, and 86 of 133 names passed the cut. A combosquat now earns
+only its combosquat strength, every lure word counts the same, and typos are damped by squaring
+the similarity, so names that read as the brand lead the list.
 
 ### TLD data
 
