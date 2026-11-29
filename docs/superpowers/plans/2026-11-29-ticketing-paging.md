@@ -31,17 +31,17 @@ injects a stub `post`.
 
 ### Task 1: Common helpers
 
-- [ ] Failing tests: `keyFor` gives `tw-sighting-<id>`, `tw-mention-<id>`, `tw-event-<id>`;
+- [x] Failing tests: `keyFor` gives `tw-sighting-<id>`, `tw-mention-<id>`, `tw-event-<id>`;
       `groupByKey` keeps one group per key with the worst severity and the latest event;
       `stripOnion` removes v3 onion hosts; `clip` never exceeds its limit; `facts` lists
       registrar, registration date, IPs, MX, certificate issuer, page and login form;
       `call` maps 401/403 to `auth_failed`, other non-2xx to `http_<status>`, keeps
       `json`, and never echoes the URL.
-- [ ] Implement, run, commit `feat(app): ticketing common helpers`.
+- [x] Implement, run, commit `feat(app): ticketing common helpers`.
 
 ### Task 2: Jira
 
-- [ ] Failing tests: settings schema refuses `http://`, a non-`atlassian.net` host and a bad
+- [x] Failing tests: settings schema refuses `http://`, a non-`atlassian.net` host and a bad
       project key, and normalises the URL to its origin; `format` builds `fields.project.key`,
       `issuetype.name`, a summary ≤ 255 with severity, lookalike and domain, labels
       `threat-watcher` and the key, ADF description with a link mark to the deep link only;
@@ -49,32 +49,32 @@ injects a stub `post`.
       (`labels = "<key>"`), creates with `POST /rest/api/3/issue` and `retry: false` when none,
       comments when one exists, sends Basic `email:token`, stops on `auth_failed`; `check`
       calls `GET /rest/api/3/project/<key>`.
-- [ ] Implement, run, commit `feat(app): Jira Cloud ticket connector`.
+- [x] Implement, run, commit `feat(app): Jira Cloud ticket connector`.
 
 ### Task 3: ServiceNow
 
-- [ ] Failing tests: settings refuse non-`service-now.com` hosts; `format` builds
+- [x] Failing tests: settings refuse non-`service-now.com` hosts; `format` builds
       `short_description` ≤ 160, `description`, `impact`/`urgency` from severity,
       `correlation_id` = key, `correlation_display`, optional `assignment_group`, `caller_id`,
       `category`; `send` looks up by `correlation_id`, creates with `retry: false`, or
       `PATCH`es `work_notes` on the found `sys_id`; `check` reads one incident.
-- [ ] Implement, run, commit `feat(app): ServiceNow incident connector`.
+- [x] Implement, run, commit `feat(app): ServiceNow incident connector`.
 
 ### Task 4: PagerDuty
 
-- [ ] Failing tests: settings need a 32-character key and `us`/`eu`; the URL follows the
+- [x] Failing tests: settings need a 32-character key and `us`/`eu`; the URL follows the
       region; `format` builds a trigger with `dedup_key` = key, summary ≤ 1024, mapped
       severity, `source` = lookalike, `component` = domain, `class` = latest kind,
       `custom_details`, one link; a group ending in `gone` becomes a resolve with only
       `routing_key`, `dedup_key` and `event_action`; `send` accepts 202 and reports 400;
       `check` triggers `tw-test-<id>` at `info` then resolves it; `resolve()` sends a resolve.
-- [ ] Implement, run, commit `feat(app): PagerDuty Events v2 connector`.
+- [x] Implement, run, commit `feat(app): PagerDuty Events v2 connector`.
 
 ### Task 5: Registry, integration note, gates
 
-- [ ] Failing tests: `KINDS` lists the three; `format`/`send`/`check`/`describe` dispatch by
+- [x] Failing tests: `KINDS` lists the three; `format`/`send`/`check`/`describe` dispatch by
       kind and refuse an unknown one; `describe` masks the secret to its last 4 characters.
-- [ ] Implement; write the integration note below; run lint, typecheck, test, audit; commit.
+- [x] Implement; write the integration note below; run lint, typecheck, test, audit; commit.
 
 ## Integration note (how each kind hooks into Plan 2)
 
@@ -112,3 +112,16 @@ Plan 2 changes, all additive:
 9. The connectors page adds the three kinds to the "Add connector" form with their fields
    (`settings.*`), and the help `<details>` explains the API token (Jira), a user allowed to
    create incidents, often through the `itil` role (ServiceNow; confirm with the instance admin) and the Events API v2 integration key (PagerDuty).
+10. Mongoose: this branch pins `mongoose` 8.24.11 in `app/` and `backend/` (GHSA-gg4r-jv3p-qx3c),
+    the same exact version the other feature branches use, so the lockfile conflict resolves by
+    keeping either side and running `npm install`.
+
+Known limits to carry into Plan 2's review:
+
+- Jira search is eventually consistent ("recent updates might not be immediately visible").
+  Two sends for the same sighting seconds apart could both miss the first issue and open two.
+  The delivery job's 60-second tick and the 4-hour re-notify rule make this unlikely; if it
+  shows up, keep the issue key from `Delivery.ref` and skip the search when it is known.
+- `safePost` must keep refusing redirects and private addresses for these hosts too. The
+  host suffix rules here (`*.atlassian.net`, `*.service-now.com`, the two PagerDuty hosts) are
+  on top of that guard, not instead of it.
