@@ -94,6 +94,13 @@ const sightingSchema = new Schema(
     severity: { type: String, enum: SEVERITIES, default: "low" },
     state: { type: String, enum: STATES, default: "open" },
     dismissedAtSeverity: { type: String, enum: SEVERITIES },
+    // Set when a triage rule or the owned/partner list hid the sighting (state "ignored").
+    suppressed: {
+      by: { type: String, enum: ["rule", "owned", "partner"] },
+      ruleId: { type: Schema.Types.ObjectId },
+      value: String,
+      at: Date,
+    },
   },
   { timestamps: true, collection: "sightings" }
 );

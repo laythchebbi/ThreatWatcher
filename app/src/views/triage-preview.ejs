@@ -1,0 +1,43 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Rule preview</h1>
+    <p class="tw-lede">Never alert on: <strong><%= sentence %></strong> (<%= scope %>).</p>
+  </div>
+</div>
+
+<div class="tw-banner tw-banner-info" role="status">
+  With this rule in place, <%= preview.total %> past sighting<%= preview.total === 1 ? "" : "s" %> and <%= preview.events %> alert<%= preview.events === 1 ? "" : "s" %> would have been hidden.
+  <%= preview.openNow %> <%= preview.openNow === 1 ? "is" : "are" %> open now and will be hidden when you save.
+</div>
+<% if (preview.confirmed) { %>
+  <div class="tw-banner tw-banner-critical" role="alert">
+    It also matches <%= preview.confirmed %> you confirmed as a threat. Confirmed sightings stay visible, but new lookalikes on the same infrastructure would be hidden.
+  </div>
+<% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="matches-h">
+  <div class="tw-panel-head"><h2 id="matches-h">Matching sightings</h2><span class="tw-meta"><%= preview.rows.length < preview.total ? "first " + preview.rows.length + " of " + preview.total : preview.total %></span></div>
+  <table class="tw-table tw-table-stack">
+    <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">State</th><th scope="col" class="end">Alerts</th></tr></thead>
+    <tbody>
+      <% preview.rows.forEach(function (s) { %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
+          <td><span class="tw-mono"><%= s.lookalike %></span><span class="tw-sub">for <span class="tw-mono"><%= s.domainName %></span> · first seen <%= fmtDate(s.firstSeenAt) %></span></td>
+          <td><span class="tw-chip"><%= s.state %></span><% if (s.rating === "confirmed") { %> <span class="tw-chip tw-chip-warn">confirmed threat</span><% } %></td>
+          <td class="end tw-mono"><%= s.events %></td>
+        </tr>
+      <% }); %>
+      <% if (preview.total === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty">No past sighting matches. The rule only affects future lookalikes.</td></tr><% } %>
+    </tbody>
+  </table>
+</section>
+
+<form method="post" action="/triage/rules" class="tw-inline-form" style="margin-top:16px">
+  <input type="hidden" name="field" value="<%= rule.field %>">
+  <input type="hidden" name="value" value="<%= rule.display %>">
+  <input type="hidden" name="domainId" value="<%= rule.domainId || "" %>">
+  <input type="hidden" name="note" value="<%= rule.note %>">
+  <button class="tw-btn tw-btn-primary" type="submit">Save the rule</button>
+  <a class="tw-btn tw-btn-ghost" href="/triage">Back</a>
+</form>

@@ -1,0 +1,177 @@
+<%
+  const pct = (p) => Math.round(p * 100) + "%";
+  const signed = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+  const reasonLabel = (r) => (reasons[r.label] && reasons[r.label][r.reason]) || r.reason;
+  const ready = model && model.status === "ready";
+%>
+<div class="tw-page-head">
+  <div>
+    <h1>Triage</h1>
+    <p class="tw-lede">Rate lookalikes, write rules for what never needs an alert, and list the domains you and your partners own. The model learns from your ratings and shows its reasons.</p>
+  </div>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+<% if (importResult) { const ir = importResult; %>
+  <div class="tw-banner tw-banner-info" role="status">
+    Added <%= ir.added %> domain<%= ir.added === 1 ? "" : "s" %>, changed the kind of <%= ir.updated %>; hid <%= ir.hidden %> open sighting<%= ir.hidden === 1 ? "" : "s" %>.
+    <% if (ir.duplicates) { %> <%= ir.duplicates %> repeated line<%= ir.duplicates === 1 ? "" : "s" %> skipped.<% } %>
+    <% if (ir.truncated) { %> Only the first 5,000 domains were read.<% } %>
+    <% if (ir.invalid.length) { %>
+      <br><%= ir.invalid.length %> line<%= ir.invalid.length === 1 ? "" : "s" %> not read:
+      <% ir.invalid.slice(0, 10).forEach(function (l, i) { %><%= i ? ", " : " " %>line <%= l.line %> (<span class="tw-mono"><%= l.text %></span>)<% }); %><%= ir.invalid.length > 10 ? ", …" : "" %>
+    <% } %>
+  </div>
+<% } %>
+
+<div class="tw-grid-main">
+  <section class="tw-panel tw-frame" aria-labelledby="queue-h">
+    <div class="tw-panel-head"><h2 id="queue-h">Open lookalikes</h2><span class="tw-meta"><%= rows.length %> open · unrated first</span></div>
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">Model</th><th scope="col" class="end">Rating</th></tr></thead>
+      <tbody>
+        <% rows.forEach(function (row) { const s = row.sighting; const sc = row.score; %>
+          <tr id="s-<%= s._id %>">
+            <td>
+              <span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span>
+              <span class="tw-mono"><%= s.lookalike %></span>
+              <% if (unicodeOf(s.lookalike)) { %><span class="tw-sub">shown as <span class="tw-mono"><%= unicodeOf(s.lookalike) %></span></span><% } %>
+              <span class="tw-sub">for <span class="tw-mono"><%= row.domain ? row.domain.name : "" %></span> · first seen <%= fmtDate(s.firstSeenAt) %></span>
+            </td>
+            <td>
+              <% if (sc) { const shown = sc.contributions.filter(function (c) { return Math.abs(c.value) >= 0.01; }); %>
+                <span class="tw-num"><%= pct(sc.p) %></span>
+                <%# A tag needs a present signal pushing that way, not just a low or high starting point. %>
+                <% if (sc.p >= 0.8 && shown.some(function (c) { return c.value > 0; })) { %><span class="tw-chip tw-chip-warn">likely threat</span><% } else if (sc.p <= 0.2 && shown.some(function (c) { return c.value < 0; })) { %><span class="tw-chip">suggest dismiss</span><% } %>
+                <details>
+                  <summary class="tw-meta">Why</summary>
+                  <p class="tw-meta" style="margin:4px 0">Starting point with no signals: <%= pct(sc.baseline) %>. Each signal adds to or takes from the log-odds:</p>
+                  <ul class="tw-evidence" style="display:grid">
+                    <% shown.slice(0, 6).forEach(function (c) { %>
+                      <li class="wrap"><span class="tw-mono <%= c.value > 0 ? "alert" : "k" %>"><%= signed(c.value) %></span> <%= c.label %><%= c.x > 0 && c.x < 1 ? " (" + c.x.toFixed(2) + ")" : "" %></li>
+                    <% }); %>
+                    <% if (shown.length === 0) { %><li class="k">None of the signals it has learned are present.</li><% } %>
+                  </ul>
+                </details>
+              <% } else { %>
+                <span class="tw-fg-3">not trained</span>
+              <% } %>
+            </td>
+            <td class="end">
+              <% if (row.rating) { %>
+                <span class="tw-chip<%= row.rating.label === "confirmed" ? " tw-chip-warn" : "" %>"><%= row.rating.label %>: <%= reasonLabel(row.rating) %></span>
+                <form method="post" action="/triage/sightings/<%= s._id %>/clear" style="display:inline;margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Clear the rating of <%= s.lookalike %>">Clear</button></form>
+              <% } else { %>
+                <form method="post" action="/triage/sightings/<%= s._id %>/rate" class="tw-inline-form" style="justify-content:flex-end;margin:0">
+                  <label class="tw-sr-only" for="v-<%= s._id %>">Rating for <%= s.lookalike %></label>
+                  <select class="tw-input" id="v-<%= s._id %>" name="verdict" style="max-width:220px">
+                    <optgroup label="Confirm as a threat">
+                      <% Object.entries(reasons.confirmed).forEach(function ([code, text]) { %><option value="confirmed:<%= code %>"><%= text %></option><% }); %>
+                    </optgroup>
+                    <optgroup label="Dismiss">
+                      <% Object.entries(reasons.dismissed).forEach(function ([code, text]) { %><option value="dismissed:<%= code %>"><%= text %></option><% }); %>
+                    </optgroup>
+                  </select>
+                  <button class="tw-btn tw-btn-sm" type="submit">Rate</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+        <% if (rows.length === 0) { %><tr class="tw-empty-row"><td colspan="3" class="tw-empty">No open lookalikes. Rules and lists you add apply to the next ones.</td></tr><% } %>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="tw-stack">
+    <section class="tw-panel" aria-labelledby="model-h">
+      <div class="tw-panel-head"><h2 id="model-h">Your model</h2><span class="tw-meta"><%= ready ? "trained " + fmtDate(model.trainedAt) : "learning" %></span></div>
+      <div class="tw-panel-section">
+        <% if (ready) { %>
+          <p style="margin:0 0 8px">Logistic regression over <%= model.n %> ratings (<%= model.positives %> confirmed, <%= model.negatives %> dismissed). It agrees with <%= model.agreed %> of your <%= model.n %> ratings. That is fit on your own ratings, not a measured error rate. It sorts the list and suggests; it never hides anything.</p>
+          <table class="tw-table">
+            <thead><tr><th scope="col">Signal</th><th scope="col" class="end">Weight</th></tr></thead>
+            <tbody>
+              <% learned.forEach(function (w) { %><tr><td><%= w.label %></td><td class="end tw-mono"><%= signed(w.weight) %></td></tr><% }); %>
+              <% if (learned.length === 0) { %><tr><td colspan="2" class="tw-empty">No signal stands out yet.</td></tr><% } %>
+            </tbody>
+          </table>
+          <p class="tw-help" style="margin:8px 0 0">Positive weights push towards "threat", negative towards "dismiss".</p>
+        <% } else { %>
+          <p style="margin:0">The model needs <%= minRatings %> ratings, at least <%= minPerClass %> confirmed and <%= minPerClass %> dismissed. You have <%= model ? model.positives : 0 %> confirmed and <%= model ? model.negatives : 0 %> dismissed.</p>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="tw-panel" aria-labelledby="rules-h">
+      <div class="tw-panel-head"><h2 id="rules-h">Never alert on</h2><span class="tw-meta"><%= rules.length %> rule<%= rules.length === 1 ? "" : "s" %></span></div>
+      <ul class="tw-list">
+        <% rules.forEach(function (r) { %>
+          <li>
+            <span class="line"><span><%= r.sentence %></span></span>
+            <span class="line tw-meta"><span><%= r.scope %> · hides <%= r.hidden %> now<%= r.note ? " · " + r.note : "" %></span>
+              <span>
+                <a href="/triage/rules/preview?field=<%= encodeURIComponent(r.field) %>&value=<%= encodeURIComponent(r.display || r.value) %>&domainId=<%= r.domainId || "" %>">Preview</a>
+                <form method="post" action="/triage/rules/<%= r._id %>/delete" style="display:inline;margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Delete the rule <%= r.sentence %>">Delete</button></form>
+              </span>
+            </span>
+          </li>
+        <% }); %>
+        <% if (rules.length === 0) { %><li class="tw-empty">No rules yet.</li><% } %>
+      </ul>
+      <form method="get" action="/triage/rules/preview" class="tw-panel-section tw-form">
+        <label class="tw-field"><span>Compare</span>
+          <select class="tw-input" name="field">
+            <% Object.entries(fields).forEach(function ([k, f]) { %><option value="<%= k %>"><%= f.label %> (<%= f.help %>)</option><% }); %>
+          </select>
+        </label>
+        <label class="tw-field"><span>Value</span><input class="tw-input" name="value" maxlength="253" required placeholder="registrar name, host, IP or CIDR"></label>
+        <label class="tw-field"><span>Applies to</span>
+          <select class="tw-input" name="domainId">
+            <option value="">All domains</option>
+            <% domains.forEach(function (d) { %><option value="<%= d._id %>"><%= d.name %></option><% }); %>
+          </select>
+        </label>
+        <label class="tw-field"><span>Note</span><input class="tw-input" name="note" maxlength="120" placeholder="optional"></label>
+        <div><button class="tw-btn tw-btn-primary" type="submit">Preview the rule</button></div>
+      </form>
+      <% if (shortcuts.length) { %>
+        <div class="tw-panel-section">
+          <p class="tw-meta" style="margin:0 0 6px">From your own domains</p>
+          <div class="tw-chips">
+            <% shortcuts.forEach(function (sc) { %>
+              <a class="tw-chip" href="/triage/rules/preview?field=<%= sc.field %>&value=<%= encodeURIComponent(sc.value) %>&domainId="><%= sc.label %>: <span class="tw-mono"><%= sc.value %></span></a>
+            <% }); %>
+          </div>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="tw-panel" aria-labelledby="lists-h">
+      <div class="tw-panel-head"><h2 id="lists-h">Owned and partner domains</h2><span class="tw-meta"><%= listCounts.owned || 0 %> owned · <%= listCounts.partner || 0 %> partner · hides <%= hiddenByList %> now</span></div>
+      <ul class="tw-list">
+        <% listed.forEach(function (e) { %>
+          <li><span class="line"><span class="tw-mono"><%= e.name %></span><span><span class="tw-chip"><%= e.kind %></span>
+            <form method="post" action="/triage/lists/<%= e._id %>/delete" style="display:inline;margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Remove <%= e.name %> from the list">Remove</button></form></span></span></li>
+        <% }); %>
+        <% const total = (listCounts.owned || 0) + (listCounts.partner || 0); if (total > listed.length) { %><li class="tw-meta">and <%= total - listed.length %> more</li><% } %>
+        <% if (listed.length === 0) { %><li class="tw-empty">No domains listed yet.</li><% } %>
+      </ul>
+      <form method="post" action="/triage/lists/import" class="tw-panel-section tw-form">
+        <label class="tw-field"><span>Domains</span>
+          <textarea class="tw-input tw-mono" name="text" rows="6" data-import-text placeholder="acme.de&#10;acme-partner.com,partner"></textarea>
+          <span class="tw-help">One per line, or CSV with a kind column (owned or partner). URLs and emails are cut down to the domain. A lookalike equal to a listed domain or under it is hidden.</span>
+        </label>
+        <label class="tw-field"><span>Or load a file</span><input class="tw-input" type="file" accept=".txt,.csv,text/plain,text/csv" data-import-file></label>
+        <label class="tw-field"><span>Kind when the line has none</span>
+          <select class="tw-input" name="kind">
+            <% kinds.forEach(function (k) { %><option value="<%= k %>"><%= k %></option><% }); %>
+          </select>
+        </label>
+        <div><button class="tw-btn tw-btn-primary" type="submit">Import</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+<script src="/static/js/triage.js"></script>
