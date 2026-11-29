@@ -22,6 +22,7 @@ const EVENT_LABELS = {
   code_lookalike: "Lookalike code account or package",
   ai_answer_host: "Named by an AI assistant",
   ai_answer_phone: "AI assistant gave a new number",
+  mail_reached: "Mail reached staff",
 };
 
 /** Mail providers named by the mail-ready signals. */

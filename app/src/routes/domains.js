@@ -12,6 +12,10 @@ const { directSendFix } = require("../services/watch/direct-send");
 const { contactsView } = require("../services/contacts/links");
 const { campaignsFor } = require("../services/campaigns");
 const { logAction } = require("../lib/action-log");
+const ReachCheck = require("../models/reachCheck");
+const M365Connection = require("../models/m365Connection");
+const reachRunner = require("../services/reach/runner");
+const reachText = require("../services/reach/messages");
 
 const router = Router();
 router.use(requireAuth);
@@ -105,6 +109,7 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
       Mention.deleteMany({ domainId }),
       TakedownCase.deleteMany({ domainId }),
       require("../models/evidencePackage").deleteMany({ domainId }),
+      ReachCheck.deleteMany({ domainId }),
       Domain.deleteOne({ _id: domainId }),
     ]);
     return res.redirect(req.domain.kind === "supplier" ? "/suppliers" : "/domains");
@@ -134,18 +139,21 @@ router.get("/:id", loadDomain, async (req, res, next) => {
     }
     const domainId = req.domain._id;
     const now = Date.now();
-    const [events, sightings, changed, mentions, allCampaigns] = await Promise.all([
-      Event.find({ domainId }).sort({ at: -1 }).limit(100).lean(),
-      // severity is a string enum: sort by rank in JS, not by the string.
-      Sighting.find({ domainId }).sort({ lastSeenAt: -1 }).lean(),
-      Event.distinct("sightingId", {
-        domainId,
-        kind: "infra_changed",
-        at: { $gte: new Date(now - WEEK_MS) },
-      }),
-      Mention.find({ domainId }).sort({ firstSeenAt: -1 }).limit(50).lean(),
-      campaignsFor(req.user._id),
-    ]);
+    const [events, sightings, changed, mentions, allCampaigns, reachChecks, m365] =
+      await Promise.all([
+        Event.find({ domainId }).sort({ at: -1 }).limit(100).lean(),
+        // severity is a string enum: sort by rank in JS, not by the string.
+        Sighting.find({ domainId }).sort({ lastSeenAt: -1 }).lean(),
+        Event.distinct("sightingId", {
+          domainId,
+          kind: "infra_changed",
+          at: { $gte: new Date(now - WEEK_MS) },
+        }),
+        Mention.find({ domainId }).sort({ firstSeenAt: -1 }).limit(50).lean(),
+        campaignsFor(req.user._id),
+        ReachCheck.find({ domainId }).lean(),
+        M365Connection.exists({ userId: req.user._id }),
+      ]);
     const contacts = await contactsView(
       { userId: req.user._id, domainId, mentions },
       { Sighting, Domain }
@@ -185,6 +193,13 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       contacts,
       campaigns,
       campaignOf,
+      reach: {
+        checks: new Map(reachChecks.map((c) => [String(c.sightingId), c])),
+        connected: Boolean(m365),
+        isStale: (c) => reachRunner.isStale(c),
+        summary: reachText.summary,
+        errorText: reachText.errorText,
+      },
     });
   } catch (err) {
     next(err);

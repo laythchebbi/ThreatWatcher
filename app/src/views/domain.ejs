@@ -94,12 +94,15 @@
                   <% if (http.clickfix && http.clickfix.found) { %><li class="wrap"><span class="k">clickfix</span> <span class="alert">paste-and-run lure</span><% if ((http.clickfix.evidence || [])[0]) { %> <span class="tw-mono"><%= http.clickfix.evidence[0].slice(0, 80) %><%= http.clickfix.evidence[0].length > 80 ? "…" : "" %></span><% } %></li><% } %>
                   <% if (typeof s.similarity === "number") { %><li><span class="k">similarity</span> <%= s.similarity.toFixed(2) %></li><% } %>
                   <%- include("partials/contacts-evidence", { list: contacts.bySighting[String(s._id)] }) %>
+                  <%- include("partials/reach", { check: reach.checks.get(String(s._id)) || null, reach: reach }) %>
                 </ul>
               </td>
               <td class="span">
                 <div class="tw-row-actions">
                   <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/domains/<%= domain._id %>/sightings/<%= s._id %>/evidence" aria-label="Evidence for <%= s.lookalike %>">Evidence</a>
-                  <% if (s.state === "open") { %>
+                  <% if (s.state === "open") { var rc = reach.checks.get(String(s._id)); var checking = rc && (rc.status === "queued" || rc.status === "running") && !reach.isStale(rc); %>
+                    <% if (!reach.connected) { %><a class="tw-btn tw-btn-sm tw-btn-ghost" href="/settings/microsoft" title="Connect Microsoft 365 to check who received mail from <%= s.lookalike %>">Check mail</a>
+                    <% } else { %><form method="post" action="/domains/<%= domain._id %>/sightings/<%= s._id %>/reach" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Check whether mail from <%= s.lookalike %> reached staff"<%- checking ? " disabled" : "" %>><%= rc && rc.status === "done" ? "Check again" : "Check mail" %></button></form><% } %>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="dismiss" aria-label="Dismiss <%= s.lookalike %>">Dismiss</button>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="ignore" aria-label="Ignore <%= s.lookalike %>">Ignore</button>
                     <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/takedowns/new?sighting=<%= s._id %>" aria-label="Start a takedown for <%= s.lookalike %>">Takedown</a>

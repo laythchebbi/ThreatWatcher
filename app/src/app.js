@@ -95,6 +95,7 @@ function createApp() {
   app.use("/compliance", require("./routes/compliance"));
   app.use("/blocking", require("./routes/blocking"));
   app.use("/dns-filters", require("./routes/dnsfilters").router);
+  app.use(require("./routes/reach"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

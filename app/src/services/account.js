@@ -131,6 +131,8 @@ function ownedModels() {
     require("../models/evidencePackage"),
     m.PostureSnapshot,
     m.ActionLog,
+    require("../models/m365Connection"),
+    require("../models/reachCheck"),
   ];
 }
 
