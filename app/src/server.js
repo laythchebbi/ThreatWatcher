@@ -6,6 +6,7 @@ const mlBridge = require("./services/ml-bridge");
 const { runCycle } = require("./services/watch/cycle");
 const { createScheduler } = require("./services/watch/scheduler");
 const warninglists = require("./services/watch/warninglists");
+const dnsFilterJobs = require("./services/dnsfilter/jobs");
 
 async function start() {
   await db.connect();
@@ -20,6 +21,8 @@ async function start() {
     },
   });
   scheduler.start();
+  const dnsFilters = dnsFilterJobs.createScheduler();
+  dnsFilters.start();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
@@ -29,6 +32,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     server.close(async () => {
       await scheduler.stop().catch(() => {});
+      await dnsFilters.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

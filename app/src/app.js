@@ -43,6 +43,8 @@ function createApp() {
   app.use(express.json({ limit: "256kb" }));
   app.use(express.urlencoded({ extended: false }));
   app.use(requestId);
+  // DNS-filter feeds carry their token in the path, so they sit ahead of the request logger.
+  app.use("/dns-filters/feed", require("./routes/dnsfilters").feed);
   app.use(pinoHttp({ logger, customProps: (req) => ({ reqId: req.id }) }));
 
   app.set("views", path.join(__dirname, "views"));
@@ -71,6 +73,7 @@ function createApp() {
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
+  app.use("/dns-filters", require("./routes/dnsfilters").router);
 
   app.use(errors.notFound);
   app.use(errors.handler);

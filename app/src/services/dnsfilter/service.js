@@ -69,7 +69,7 @@ function placesFor(cfg) {
  * Confirm one open sighting as malicious. The entry is pending for the warning period.
  * @param {{ _id: any, email: string }} user
  * @param {{ sightingId: any, days?: any, confirmed: boolean }} input
- * @returns {Promise<{ ok: true, entry: any } | { ok: false, reason: string }>}
+ * @returns {Promise<{ ok: boolean, entry?: any, reason?: string }>}
  */
 async function confirm(user, { sightingId, days, confirmed }, now = new Date()) {
   if (confirmed !== true) return { ok: false, reason: "not_confirmed" };

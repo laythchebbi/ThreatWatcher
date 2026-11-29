@@ -1,0 +1,27 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Confirm a DNS block</h1>
+    <p class="tw-lede">Only confirm a lookalike you have checked yourself. Nothing is blocked automatically.</p>
+  </div>
+  <a class="tw-btn tw-btn-sm" href="/dns-filters">Back</a>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="what-h">
+  <div class="tw-panel-head"><h2 id="what-h">What will happen</h2><span class="tw-sev" data-sev="<%= sighting.severity %>"><%= sevLabel(sighting.severity) %></span></div>
+  <div class="tw-panel-section">
+    <p style="margin:0 0 12px"><span class="tw-mono"><%= sighting.lookalike %></span> and every name under it (<span class="tw-mono">*.<%= sighting.lookalike %></span>) will be blocked<%= domainName ? " as a lookalike of " : "" %><% if (domainName) { %><span class="tw-mono"><%= domainName %></span><% } %>.</p>
+    <ul style="margin:0 0 12px;padding-left:18px">
+      <li>Starts <span class="tw-mono"><%= fmtTime(activatesAt) %> UTC</span>, after a warning period of <%= warnHours %> hours<%= warnHours === 0 ? " (so within a minute)" : "" %>. You can cancel until then and nothing is sent anywhere.</li>
+      <li>Where: <% if (places.length) { %><%= places.join(", ") %><% } else { %>no filter is connected yet; the block applies once you connect one or set up a feed<% } %>.</li>
+      <li>People on your network get a failed lookup (no such domain, or a refused query) instead of the page.</li>
+      <li>It ends by itself at the expiry below, and earlier if you dismiss the lookalike or it turns out to cover one of your own or partner domains.</li>
+    </ul>
+  </div>
+  <form method="post" action="/dns-filters/block/<%= sighting._id %>" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Expiry (days after it starts, 1 to 90)</span><input class="tw-input tw-mono" name="days" type="number" min="1" max="90" step="1" value="<%= days %>" required></label>
+    <label class="tw-field" style="flex-direction:row;align-items:flex-start;gap:10px"><input type="checkbox" name="confirm" value="yes" style="margin-top:4px"><span>I have checked <span class="tw-mono"><%= sighting.lookalike %></span> and confirm it is malicious. Block it in the filters listed above.</span></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Schedule the block</button></div>
+  </form>
+</section>
