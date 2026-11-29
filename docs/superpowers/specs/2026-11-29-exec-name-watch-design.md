@@ -90,9 +90,9 @@ Flood controls:
    `lastRun.capped`, and the page asks the user to tick "common name" or add context.
 5. The first run is a baseline: matches are stored with `baseline: true`.
 
-Severity: `high` when the brand also appears or the match is a resolving registration of the
-full name; `medium` otherwise; `critical` when a leak page shows the name next to a password or
-credential keyword and the brand.
+Severity: `high` when the brand also appears; `medium` otherwise (a bare-name registration can be
+the person's own site); `critical` when a leak page shows the name and the brand next to a
+password or credential keyword (English or French). The People page lets the user dismiss a match.
 
 ## Alerts
 
@@ -134,10 +134,25 @@ Ops Center look, existing `tw-*` classes only, no new colour tokens.
 
 `app/src/app.js` (one mount), `app/src/server.js` (start/stop the scheduler),
 `app/src/services/account.js` (`ownedModels` adds two models),
-`app/src/views/settings/_nav.ejs` (one tab), `app/package.json` and `backend/package.json`
-(mongoose 8.24.11, same pin as f01/f07).
+`app/src/views/settings/_nav.ejs` (one tab), `app/README.md` (two layout lines),
+`app/package.json`, `backend/package.json` and `package-lock.json` (mongoose 8.24.11, same pin
+as f01/f07). `models/index.js` is not touched: the two models are required directly.
+
+## Checked by hand
+
+The People page was rendered on a local in-memory instance (no scheduler, no outside calls).
+That check found and fixed three things: consent boxes were pre-ticked (now unticked, since
+consent must be given, not assumed), auto-detected common names had no chip, and matches seen at
+the same time were not ordered worst first.
 
 ## Not verified
 
-- Live Cert Spotter and crt.sh behaviour for a person-name label: tests use stubs only.
-- The privacy notice wording is not legal advice; a Law 25 privacy officer should review it.
+- Live Cert Spotter and crt.sh behaviour for a person-name label: tests use stubs only. Cert
+  Spotter expects a domain, so with an API key set it will likely refuse the bare label and the
+  code falls back to crt.sh; confirm on the first live run.
+- Mongo regex prefilter on accented names relies on explicit accent classes, not on MongoDB
+  case-folding of non-ASCII letters.
+- The privacy notice wording is not legal advice; the customer's person in charge of personal
+  information should review it before use.
+- The account deletion page text does not list watched people yet (the deletion itself does
+  remove them); left alone to avoid a conflict in a shared view.

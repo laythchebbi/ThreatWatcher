@@ -1,0 +1,119 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Watch for your executives' names in new domains, certificates and leaks. Only with each person's consent.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="people-h">
+  <div class="tw-panel-head"><h2 id="people-h">People watched</h2><span class="tw-meta"><%= people.length %> of <%= max %></span></div>
+  <table class="tw-table tw-table-stack">
+    <thead><tr><th scope="col">Person</th><th scope="col">Consent</th><th scope="col">Last search (UTC)</th><th scope="col">Matches</th><th scope="col"><span class="tw-sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      <% people.forEach(function (row) { var p = row.person; %>
+        <tr>
+          <td>
+            <strong><%= p.firstName %> <%= p.lastName %></strong>
+            <% if (p.otherNames && p.otherNames.length) { %><div class="tw-meta">also <%= p.otherNames.join(", ") %></div><% } %>
+            <% if (row.common) { %><span class="tw-chips" style="margin-top:4px"><span class="tw-chip">common name</span></span><% } %>
+          </td>
+          <td>
+            <div>by <%= p.consent.givenBy %>, <span class="tw-mono"><%= fmtDate(p.consent.givenAt) %></span></div>
+            <span class="tw-chips" style="margin-top:4px"><% p.consent.scope.forEach(function (s) { %><span class="tw-chip tw-chip-info"><%= sourceLabels[s] || s %></span><% }); %></span>
+            <div class="tw-meta">notice <%= p.consent.noticeVersion %><% if (p.consent.reference) { %>, filed at <%= p.consent.reference %><% } %></div>
+          </td>
+          <td class="tw-mono tw-nowrap">
+            <%= p.lastRunAt ? fmtTime(p.lastRunAt) : "queued" %>
+            <% if (p.lastRun && p.lastRun.capped) { %><div><span class="tw-chip tw-chip-warn">capped at 25 new</span></div><% } %>
+            <% if (p.lastRun && p.lastRun.errors && p.lastRun.errors.length) { %><div class="tw-meta"><%= p.lastRun.errors.length %> source(s) failed</div><% } %>
+          </td>
+          <td class="tw-num"><%= row.open %> open<span class="tw-meta"> / <%= row.total %></span></td>
+          <td>
+            <details>
+              <summary class="tw-btn tw-btn-sm tw-btn-ghost">Remove</summary>
+              <form method="post" action="/settings/people/<%= p._id %>/delete" class="tw-inline-form" style="margin-top:8px">
+                <span class="tw-help">Deletes the person, the consent record and <%= row.total %> match(es).</span>
+                <button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Remove and delete</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        <% if (p.lastRun && p.lastRun.capped) { %>
+          <tr class="tw-row-error"><td colspan="5" class="tw-help">Too many new matches in one search. If the name is common, remove and add the person again with "common name" ticked, so only matches next to your brand count.</td></tr>
+        <% } %>
+      <% }); %>
+      <% if (people.length === 0) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty">Nobody is watched. Add a person below once they have read the privacy notice and agreed.</td></tr><% } %>
+    </tbody>
+  </table>
+</section>
+
+<% var recent = people.flatMap(function (row) { return row.matches.map(function (m) { return { m: m, p: row.person }; }); }).sort(function (a, b) { return (new Date(b.m.lastSeenAt) - new Date(a.m.lastSeenAt)) || (sevRank(b.m.severity) - sevRank(a.m.severity)); }).slice(0, 30); %>
+<section class="tw-panel tw-frame" aria-labelledby="matches-h">
+  <div class="tw-panel-head"><h2 id="matches-h">Recent matches</h2><span class="tw-meta">kept <%= retentionDays %> days after last seen</span></div>
+  <table class="tw-table tw-table-stack">
+    <thead><tr><th scope="col">Severity</th><th scope="col">Found</th><th scope="col">Person</th><th scope="col">Seen (UTC)</th><th scope="col"><span class="tw-sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      <% recent.forEach(function (r) { var m = r.m; %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= m.severity %>"><%= sevLabel(m.severity) %></span></td>
+          <td>
+            <span class="tw-mono"><%= m.ref %></span>
+            <span class="tw-chips" style="margin-top:4px">
+              <span class="tw-chip"><%= sourceLabels[m.source] || m.source %></span>
+              <% if (m.variant !== "full") { %><span class="tw-chip"><%= m.variant %></span><% } %>
+              <% if (m.brand) { %><span class="tw-chip tw-chip-info">with your brand</span><% } %>
+              <% if (m.baseline) { %><span class="tw-chip">baseline</span><% } %>
+            </span>
+            <% if (m.excerpt) { %><div class="tw-meta" style="margin-top:4px"><%= m.excerpt %></div><% } %>
+          </td>
+          <td><%= r.p.firstName %> <%= r.p.lastName %></td>
+          <td class="tw-mono tw-nowrap"><%= fmtTime(m.lastSeenAt) %></td>
+          <td>
+            <% if (m.state === "open") { %>
+              <form method="post" action="/settings/people/matches/<%= m._id %>/dismiss"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Dismiss</button></form>
+            <% } else { %><span class="tw-chip">dismissed</span><% } %>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (recent.length === 0) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty">No matches yet. Each search runs every few hours.</td></tr><% } %>
+    </tbody>
+  </table>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="add-h">
+  <div class="tw-panel-head"><h2 id="add-h">Add a person</h2><span class="tw-meta">consent first</span></div>
+  <form method="post" action="/settings/people" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>First name</span><input class="tw-input" name="firstName" maxlength="60" autocomplete="off" required value="<%= values.firstName || "" %>"></label>
+    <label class="tw-field"><span>Last name</span><input class="tw-input" name="lastName" maxlength="60" autocomplete="off" required value="<%= values.lastName || "" %>"></label>
+    <label class="tw-field"><span>Other names (optional, one per line, at most three)</span>
+      <textarea class="tw-input" name="otherNames" rows="2" autocomplete="off"><%= values.otherNames || "" %></textarea>
+      <span class="tw-help">A name the person goes by, such as a nickname or a previous last name.</span>
+    </label>
+    <label class="tw-help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="common" value="on"<%- values.common === "on" ? " checked" : "" %>> Common name: only count matches next to your brand. Frequent names are detected on their own too.</label>
+
+    <fieldset class="tw-stack" style="border:0;padding:0;margin:0">
+      <legend class="tw-label" style="margin-bottom:8px">Consent</legend>
+      <label class="tw-field"><span>Who consented</span><input class="tw-input" name="consentGivenBy" maxlength="80" autocomplete="off" required value="<%= values.consentGivenBy || "" %>">
+        <span class="tw-help">The person, or someone authorised to act for them.</span></label>
+      <label class="tw-field"><span>Date of consent</span><input class="tw-input tw-mono" type="date" name="consentGivenAt" max="<%= today %>" required value="<%= values.consentGivenAt || "" %>"></label>
+      <div class="tw-field"><span>Searches the person agreed to</span>
+        <% sources.forEach(function (s) { var on = (values.scope || []).indexOf(s) >= 0; %>
+          <label class="tw-help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="scope" value="<%= s %>"<%- on ? " checked" : "" %>> <%= sourceLabels[s] %></label>
+        <% }); %>
+      </div>
+      <label class="tw-field"><span>Where the consent is filed (optional)</span><input class="tw-input" name="consentReference" maxlength="120" autocomplete="off" value="<%= values.consentReference || "" %>">
+        <span class="tw-help">For example, an HR file number. Keep the signed or emailed consent there.</span></label>
+      <label class="tw-help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="noticeRead" value="on" required> This person read the privacy notice below (version <%= noticeVersion %>) and agreed.</label>
+    </fieldset>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Add and start watching</button></div>
+  </form>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="notice-h">
+  <div class="tw-panel-head"><h2 id="notice-h">Privacy notice</h2><a class="tw-meta" href="/settings/people/notice">printable copy</a></div>
+  <%- include("_people-notice", { org: org, retentionDays: retentionDays, noticeVersion: noticeVersion }) %>
+</section>
