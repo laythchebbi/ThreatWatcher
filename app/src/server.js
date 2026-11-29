@@ -19,6 +19,7 @@ const dnsFilterJobs = require("./services/dnsfilter/jobs");
 const tenant = require("./services/tenant");
 const { runTenantChecks } = require("./services/tenant/run");
 const { createTenantScheduler } = require("./services/tenant/scheduler");
+const { createIntelJob } = require("./services/intel/job");
 
 async function start() {
   await db.connect();
@@ -62,6 +63,9 @@ async function start() {
     graphFor: tenant.graphFor,
   });
   if (tenant.isConfigured()) tenantScheduler.start();
+  // Sentinel delivery (feature #12); idle unless a feed switches a push on.
+  const intelJob = createIntelJob();
+  intelJob.start();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
@@ -80,6 +84,7 @@ async function start() {
       await blocking.stop().catch(() => {});
       await dnsFilters.stop().catch(() => {});
       await tenantScheduler.stop().catch(() => {});
+      await intelJob.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

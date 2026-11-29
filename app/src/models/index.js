@@ -25,4 +25,6 @@ module.exports = {
   ActionLog: require("./actionLog"),
   TenantLink: require("./tenantLink"),
   TenantFinding: require("./tenantFinding"),
+  IntelFeed: require("./intelFeed"),
+  StixObject: require("./stixObject"),
 };

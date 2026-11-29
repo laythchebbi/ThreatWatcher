@@ -135,6 +135,8 @@ function ownedModels() {
     require("../models/reachCheck"),
     m.TenantLink,
     m.TenantFinding,
+    m.IntelFeed,
+    m.StixObject,
   ];
 }
 

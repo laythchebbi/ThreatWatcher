@@ -60,6 +60,8 @@ function createApp() {
   );
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
+  // TAXII 2.1 feed: token auth, no session cookie (feature #12).
+  app.use("/taxii2", require("./routes/taxii"));
 
   app.locals.nav = NAV;
   Object.assign(app.locals, require("./lib/view-helpers"));
@@ -80,6 +82,7 @@ function createApp() {
   app.use("/domains", require("./routes/advisor"));
   app.use("/domains", require("./routes/dossier"));
   app.use("/settings/reports", require("./routes/reports"));
+  app.use("/settings/feeds", require("./routes/feeds"));
   app.use("/settings", require("./routes/settings"));
   app.use("/settings/people", require("./routes/people"));
   app.use("/settings/check", require("./routes/check-settings"));
