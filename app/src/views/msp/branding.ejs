@@ -1,0 +1,19 @@
+<div class="tw-page-head">
+  <div>
+    <h1><%= org.name %></h1>
+    <p class="tw-lede">The name and colour your staff and clients see in the console and inside each client.</p>
+  </div>
+</div>
+<%- include("_nav", { section: "branding" }) %>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="brand-h">
+  <div class="tw-panel-head"><h2 id="brand-h">Branding</h2><span class="tw-meta">owner only</span></div>
+  <form method="post" action="/msp/branding" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Product name</span><input class="tw-input" name="productName" minlength="2" maxlength="40" required value="<%= values.productName || "Threat Watcher" %>"><span class="tw-help">Shown in the page title and the sidebar.</span></label>
+    <label class="tw-field"><span>Accent colour</span><input class="tw-input tw-mono" name="accent" placeholder="#4fc3e8" pattern="^#[0-9a-fA-F]{6}$" value="<%= values.accent || "" %>"><span class="tw-help">Hex. It must stay readable on the dark panels, so dark colours are refused. Leave empty for the default.</span></label>
+    <label class="tw-field"><span>Support email</span><input class="tw-input" type="email" name="supportEmail" maxlength="120" value="<%= values.supportEmail || "" %>"><span class="tw-help">Shown in the sidebar inside each client.</span></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save branding</button></div>
+  </form>
+</section>

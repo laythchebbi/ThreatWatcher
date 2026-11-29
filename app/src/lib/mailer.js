@@ -19,6 +19,11 @@ function getTransport() {
  * @param {{ to: string, subject: string, text: string, html?: string, headers?: Record<string, string> }} msg
  */
 async function send(msg) {
+  // `.invalid` never resolves (RFC 2606); MSP client workspaces use it as a placeholder.
+  if (/\.invalid>?$/i.test(String(msg.to).trim())) {
+    logger.info({ subject: msg.subject }, "mail dropped: .invalid recipient");
+    return;
+  }
   if (!isProd) outbox.push(msg);
   const t = getTransport();
   if (t) {

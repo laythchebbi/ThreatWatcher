@@ -1,0 +1,83 @@
+<div class="tw-page-head">
+  <div>
+    <h1><%= org.name %></h1>
+    <p class="tw-lede">Who can work on your clients, and how much they can change.</p>
+  </div>
+</div>
+<%- include("_nav", { section: "members" }) %>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+<% if (newLink) { %>
+<div class="tw-banner tw-banner-info" role="status">
+  Invite link, shown only now. Send it to the person yourself; it works once and expires in 7 days.
+  <div class="tw-mono" style="margin-top:8px;word-break:break-all"><%= newLink %></div>
+</div>
+<% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="members-h">
+  <div class="tw-panel-head"><h2 id="members-h">Members</h2><span class="tw-meta"><%= members.length %></span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Clients</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% members.forEach(function (x) { %>
+        <tr>
+          <td class="tw-mono"><%= x.email %><%= x.id === me ? " (you)" : "" %></td>
+          <td><%= x.role %></td>
+          <td><%= x.scope ? (x.scope.length ? x.scope.join(", ") : "none") : "all" %></td>
+          <td class="end">
+            <% if (x.role !== "owner" || role === "owner") { %>
+            <form method="post" action="/msp/members/<%= x.id %>/role" style="display:inline;margin:0">
+              <label class="tw-sr-only" for="role-<%= x.id %>">Role for <%= x.email %></label>
+              <select class="tw-input" id="role-<%= x.id %>" name="role" style="width:auto;display:inline-block">
+                <% roles.forEach(function (r) { %><option value="<%= r %>"<%- r === x.role ? " selected" : "" %>><%= r %></option><% }); %>
+              </select>
+              <button class="tw-btn tw-btn-sm" type="submit">Set role</button>
+            </form>
+            <form method="post" action="/msp/members/<%= x.id %>/remove" style="display:inline;margin:0" onsubmit="return confirm('Remove <%= x.email %> from <%= org.name %>?')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Remove</button></form>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="invite-h">
+  <div class="tw-panel-head"><h2 id="invite-h">Invite someone</h2><span class="tw-meta">link, no email sent</span></div>
+  <form method="post" action="/msp/invites" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Role</span>
+      <select class="tw-input" name="role">
+        <% roles.forEach(function (r) { %><option value="<%= r %>"<%- r === "analyst" ? " selected" : "" %>><%= r %></option><% }); %>
+      </select>
+      <span class="tw-help">Viewer reads only. Analyst also triages, edits brand terms and starts scans. Admin also adds and removes clients and domains and manages members. Owner also edits branding.</span>
+    </label>
+    <% if (clients.length) { %>
+    <fieldset class="tw-field" style="border:0;padding:0;margin:0">
+      <legend>Clients (leave all unticked for every client, including future ones)</legend>
+      <% clients.forEach(function (c) { %>
+        <label style="display:block"><input type="checkbox" name="clientIds" value="<%= c.id %>"> <%= c.name %></label>
+      <% }); %>
+    </fieldset>
+    <% } %>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Create invite link</button></div>
+  </form>
+  <% if (invites.length) { %>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Pending invite</th><th scope="col">Clients</th><th scope="col">Expires (UTC)</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% invites.forEach(function (i) { %>
+        <tr>
+          <td><%= i.role %></td>
+          <td><%= i.scope ? (i.scope.length ? i.scope.join(", ") : "none") : "all" %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(i.expiresAt) %></td>
+          <td class="end"><form method="post" action="/msp/invites/<%= i.id %>/revoke" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Revoke</button></form></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</section>

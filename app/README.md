@@ -53,6 +53,17 @@ crawled leak page. The sign-in details are at the top of `scripts/seed-demo.js`.
 Running it again replaces that account's data and signs it out. Next real scan
 is five hours out; press **Scan now** to run one against live sources.
 
+## MSP console
+
+`/msp` (spec `docs/superpowers/specs/2026-11-29-msp-console-design.md`). A verified person
+creates an MSP and adds clients; each client is an account nobody signs in to, so every page
+and the watch cycle work per client unchanged. **Open** a client to work inside it;
+the console (or **Back to console**) leaves it. Roles: owner, admin, analyst, viewer, each
+optionally limited to some clients. Invites are links the owner copies and sends; no email
+goes out. The billing CSV gives domains now and the month's peak per client, no prices.
+PSA ticket builders for ConnectWise, Autotask and HaloPSA are in `src/services/psa/`;
+sending them is phase 2 (it needs the `safePost` from `account-connectors`).
+
 ## Tests
 
 ```bash

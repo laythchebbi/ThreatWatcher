@@ -61,16 +61,21 @@ function createApp() {
   app.locals.nav = NAV;
   Object.assign(app.locals, require("./lib/view-helpers"));
   app.use(readSession);
+  // MSP console: may swap req.user to a client workspace (req.actor stays the person).
+  const mspMiddleware = require("./middleware/msp");
+  app.use(mspMiddleware.mspContext);
   app.use((req, res, next) => {
     res.locals.user = req.user;
     next();
   });
   app.use(originCheck(env.BASE_URL));
+  app.use(mspMiddleware.mspGuard);
   app.use(authRoutes);
   app.use(dashboardRoutes);
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
+  app.use("/msp", require("./routes/msp"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

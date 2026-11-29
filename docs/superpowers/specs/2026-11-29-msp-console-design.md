@@ -205,3 +205,23 @@ Low/Medium/High.
 whether Halo needs `client_id`, `tickettype_id` or a site on a new ticket; the least Halo scope
 that can create tickets (`edit:tickets` is listed, but no page maps scopes to endpoints);
 Halo's error body.
+
+## 11. Notes for the other feature branches (merge order)
+
+- Anything keyed on `userId` works per client with no change, because inside a client
+  `req.user` is the client workspace. Use `req.actor` only for "who did this" (audit logs).
+- Add new owned collections to `account.ownedModels()`: removing a client deletes through
+  that list, as account deletion does.
+- Any new route that adds or removes a protected domain outside `POST /domains` and
+  `POST /domains/:id/delete` (for example a bulk import) must also be refused below `admin`
+  inside a client; add its path to `DOMAIN_ADD` / `DOMAIN_DELETE` in `middleware/msp.js`.
+- Mail to `user.email` for a client goes nowhere (`.invalid` is dropped by the mailer).
+  Per-client alert recipients are phase 3.
+- `/settings/*` answers 403 inside a client; a settings page meant for client-level data
+  (for example connectors per client) needs an allow-list entry in `middleware/msp.js`.
+
+## 12. Status
+
+Phase 1 built on 2026-11-29 (plan `docs/superpowers/plans/2026-11-29-msp-console-phase1.md`).
+Not booted against a live MongoDB or a browser; tested through the app with
+mongodb-memory-server. No PSA vendor endpoint was called.

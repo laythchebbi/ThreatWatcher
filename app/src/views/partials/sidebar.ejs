@@ -1,5 +1,5 @@
 <aside class="tw-sidebar">
-  <a class="tw-brand" href="/" aria-label="Threat Watcher, threat board">
+  <a class="tw-brand" href="/" aria-label="<%= (typeof brand !== "undefined" && brand) ? brand.productName : "Threat Watcher" %>, threat board">
     <%- include("emblem", { size: 30 }) %>
     <%- include("wordmark") %>
   </a>
@@ -14,9 +14,17 @@
       <% } %>
     <% }); %>
   </nav>
-  <% if (user) { %>
+  <% if (typeof msp !== "undefined" && msp && msp.client) { %>
     <div class="tw-sidebar-foot">
-      <div class="email" title="<%= user.email %>"><%= user.email %></div>
+      <div class="tw-nav-section">Client</div>
+      <div class="email" title="<%= msp.client.name %>"><%= msp.client.name %></div>
+      <% if (brand && brand.supportEmail) { %><div class="email" title="Support">Support <%= brand.supportEmail %></div><% } %>
+      <a class="tw-btn tw-btn-ghost tw-btn-sm" href="/msp">Back to console</a>
+    </div>
+  <% } %>
+  <% if (user) { var who = (typeof actor !== "undefined" && actor) ? actor : user; %>
+    <div class="tw-sidebar-foot">
+      <div class="email" title="<%= who.email %>"><%= who.email %></div>
       <form method="post" action="/logout" style="margin:0"><button class="tw-btn tw-btn-ghost tw-btn-sm" type="submit">Sign out</button></form>
     </div>
   <% } %>

@@ -7,6 +7,7 @@ const NAV = [
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "settings", label: "Settings", href: "/settings/profile" },
+  { id: "msp", label: "MSP console", href: "/msp" },
 ];
 
 module.exports = { NAV };
