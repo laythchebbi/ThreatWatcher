@@ -23,7 +23,8 @@ page titles or leak text.
   from the node package, mounted with `router.all("/", ...)` in our Express 4 app. The factory
   runs once per HTTP request, so each request gets a fresh `McpServer` bound to one user. This is
   Streamable HTTP, stateless. The default `legacy: "stateless"` also serves 2025-era clients,
-  which most clients still are; the test client negotiated `2025-11-25`. GET and DELETE answer 405.
+  which most clients still are. Tests cover both: the official client by default negotiates
+  `2025-11-25`, and pinned with `versionNegotiation` it speaks `2026-07-28`. GET and DELETE answer 405.
 - The packages ship a CommonJS build, so plain `require()` works. They use zod 4 and dedupe onto
   the app's zod 4.6.7.
 - `@modelcontextprotocol/express` is not used. It adds `cors` and mostly builds a separate app.

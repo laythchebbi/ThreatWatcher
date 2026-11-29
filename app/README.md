@@ -34,6 +34,30 @@ link out of the log. Behind nginx set `TRUST_PROXY=loopback` so the per-IP
 rate limits see real client addresses. Add a domain, press **Scan now** or wait for the
 minute tick, and the first watch cycle (the baseline) fills the domain page.
 
+## MCP endpoint (read only)
+
+`POST /mcp` is a Model Context Protocol server over streamable HTTP (MCP TypeScript SDK v2,
+stateless; 2025-era and 2026-07-28 clients). Create a token under **Settings → API tokens**
+and give the client `Authorization: Bearer <token>`:
+
+```json
+{
+  "mcpServers": {
+    "threat-watcher": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer tw_..." }
+    }
+  }
+}
+```
+
+Tools: `list_domains`, `list_open_threats`, `get_sighting`, `posture_summary`,
+`list_leak_mentions`. They return structured fields only, never page HTML, titles or leak text
+(prompt-injection boundary in `docs/superpowers/specs/2026-11-29-mcp-server-design.md`).
+Tokens are stored as sha256, carry the `read` scope, and stop working after a password or
+email change.
+
 ## Fonts and look
 
 The interface uses fonts served by the app itself from `src/public/fonts/`
@@ -76,6 +100,7 @@ src/services/watch/   permute → certs → dns → rdap → http → posture �
                       providers (token buckets, label cache), severity, warninglists, hibp
 src/services/ml-bridge.js  the Python worker (permute + classify)
 src/routes/           auth, dashboard, domains (+ sighting/mention actions, terms, HIBP key, scan now), darkweb
+src/mcp/              MCP endpoint: router (bearer auth), tools, shape (what may leave)
 src/views/            EJS, Console look; styles in public/css/styles.css
 ml/url_classifier.py  worker; ml/requirements.txt
 data/warninglists/    vendored MISP lists (npm run update:warninglists)

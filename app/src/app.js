@@ -60,6 +60,8 @@ function createApp() {
 
   app.locals.nav = NAV;
   Object.assign(app.locals, require("./lib/view-helpers"));
+  // Bearer tokens only; mounted before the session cookie is read.
+  app.use("/mcp", require("./mcp/router"));
   app.use(readSession);
   app.use((req, res, next) => {
     res.locals.user = req.user;
