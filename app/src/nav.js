@@ -3,6 +3,7 @@ const NAV = [
   { section: "Watch" },
   { id: "dashboard", label: "Dashboard", href: "/" },
   { id: "domains", label: "Domains", href: "/domains" },
+  { id: "triage", label: "Triage", href: "/triage" },
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },

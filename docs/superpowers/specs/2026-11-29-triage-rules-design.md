@@ -58,6 +58,10 @@ in `app/`, all explainable, none using an LLM.
 - **The model advises; it never hides.** It sorts the triage queue (likeliest threat first)
   and tags rows "likely threat" (≥ 0.8) or "suggest dismiss" (≤ 0.2). A missed lookalike
   costs more than a noisy one; auto-hiding below a threshold can be a later switch.
+- **A tag needs a present signal pushing that way.** A signal the customer has never rated
+  has weight 0, so a sighting made only of such signals scores at the starting point. It gets
+  no "suggest dismiss" or "likely threat" tag, and its "Why" says none of the learned signals
+  are present. Contributions under 0.01 are not listed.
 - **Feature values stay in [0, 1] without standardising**, so a weight reads directly as
   "what this signal is worth when present". Contributions are relative to a sighting with no
   signals at all (the bias), which is easy to say in a sentence.
