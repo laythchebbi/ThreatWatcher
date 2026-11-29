@@ -23,4 +23,6 @@ module.exports = {
   TakedownSettings: require("./takedownSettings"),
   PostureSnapshot: require("./postureSnapshot"),
   ActionLog: require("./actionLog"),
+  TenantLink: require("./tenantLink"),
+  TenantFinding: require("./tenantFinding"),
 };

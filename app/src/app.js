@@ -96,6 +96,7 @@ function createApp() {
   app.use("/blocking", require("./routes/blocking"));
   app.use("/dns-filters", require("./routes/dnsfilters").router);
   app.use(require("./routes/reach"));
+  app.use("/tenant", require("./routes/tenant"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

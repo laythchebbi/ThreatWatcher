@@ -133,6 +133,8 @@ function ownedModels() {
     m.ActionLog,
     require("../models/m365Connection"),
     require("../models/reachCheck"),
+    m.TenantLink,
+    m.TenantFinding,
   ];
 }
 

@@ -49,6 +49,9 @@ const schema = z
       .default(["https://freetsa.org/tsr"]),
     // PEM bundle of TSA roots the operator checked; tokens chaining to one are marked "pinned".
     EVIDENCE_TSA_CA_FILE: z.string().optional(),
+    // Threat Watcher's multi-tenant app registration for the Microsoft 365 tenant connector.
+    M365_CLIENT_ID: z.string().optional(),
+    M365_CLIENT_SECRET: z.string().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.SMTP_URL && !v.MAIL_FROM) {
@@ -56,6 +59,13 @@ const schema = z
         code: "custom",
         path: ["MAIL_FROM"],
         message: "MAIL_FROM is required when SMTP_URL is set",
+      });
+    }
+    if (Boolean(v.M365_CLIENT_ID) !== Boolean(v.M365_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [v.M365_CLIENT_ID ? "M365_CLIENT_SECRET" : "M365_CLIENT_ID"],
+        message: "Set M365_CLIENT_ID and M365_CLIENT_SECRET together",
       });
     }
   });

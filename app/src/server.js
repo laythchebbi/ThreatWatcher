@@ -16,6 +16,9 @@ const { createReportScheduler } = require("./services/reports/scheduler");
 const blockingConfig = require("./services/blocking/config");
 const { createBlockScheduler } = require("./services/blocking/jobs");
 const dnsFilterJobs = require("./services/dnsfilter/jobs");
+const tenant = require("./services/tenant");
+const { runTenantChecks } = require("./services/tenant/run");
+const { createTenantScheduler } = require("./services/tenant/scheduler");
 
 async function start() {
   await db.connect();
@@ -54,6 +57,12 @@ async function start() {
   const dnsFilters = dnsFilterJobs.createScheduler();
   dnsFilters.start();
 
+  const tenantScheduler = createTenantScheduler({
+    run: runTenantChecks,
+    graphFor: tenant.graphFor,
+  });
+  if (tenant.isConfigured()) tenantScheduler.start();
+
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
   });
@@ -70,6 +79,7 @@ async function start() {
       await reports.stop().catch(() => {});
       await blocking.stop().catch(() => {});
       await dnsFilters.stop().catch(() => {});
+      await tenantScheduler.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);
