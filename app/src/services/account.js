@@ -129,6 +129,8 @@ function ownedModels() {
     m.TakedownCase,
     m.TakedownSettings,
     require("../models/evidencePackage"),
+    m.PostureSnapshot,
+    m.ActionLog,
   ];
 }
 

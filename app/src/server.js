@@ -12,6 +12,7 @@ const { runPersonWatch } = require("./services/people/watch");
 const { createCodeWatchScheduler } = require("./services/codewatch/scheduler");
 const { startAiWatch } = require("./services/aiwatch/boot");
 const { createTakedownTicker } = require("./services/takedown/ticker");
+const { createReportScheduler } = require("./services/reports/scheduler");
 
 async function start() {
   await db.connect();
@@ -39,6 +40,8 @@ async function start() {
   const aiWatch = startAiWatch();
   const takedowns = createTakedownTicker();
   takedowns.start();
+  const reports = createReportScheduler();
+  reports.start();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "app listening");
@@ -53,6 +56,7 @@ async function start() {
       await codeWatch.stop().catch(() => {});
       await aiWatch?.stop().catch(() => {});
       await takedowns.stop().catch(() => {});
+      await reports.stop().catch(() => {});
       await mlBridge.stop().catch(() => {});
       await db.disconnect().catch(() => {});
       process.exit(0);

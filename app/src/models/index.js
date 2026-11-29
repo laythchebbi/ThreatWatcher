@@ -21,4 +21,6 @@ module.exports = {
   PhishReport: require("./phishReport"),
   TakedownCase: require("./takedownCase"),
   TakedownSettings: require("./takedownSettings"),
+  PostureSnapshot: require("./postureSnapshot"),
+  ActionLog: require("./actionLog"),
 };

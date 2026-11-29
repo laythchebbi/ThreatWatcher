@@ -39,6 +39,14 @@ const userSchema = new Schema(
     },
     // Who staff report lookalike mail to, printed on briefing cards (routes/briefing.js).
     briefingReportTo: { type: String, trim: true },
+    // Scheduled reports (services/reports). lastPeriod is the key of the last period sent.
+    reports: {
+      cadence: { type: String, enum: ["off", "monthly", "quarterly"], default: "off" },
+      lang: { type: String, enum: ["en", "fr"], default: "en" },
+      edition: { type: String, enum: ["full", "shareable"], default: "full" },
+      lastPeriod: { type: String },
+      lastError: { type: String },
+    },
   },
   { timestamps: true, collection: "users" }
 );

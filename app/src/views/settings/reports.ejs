@@ -1,0 +1,50 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">A monthly or quarterly report by email, as a PDF with the data in two CSV files.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+<% if (lastError && !error) { %><div class="tw-banner tw-banner-critical" role="alert">The last report could not be sent (<%= lastError %>). It is retried every hour.</div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="schedule-h">
+  <div class="tw-panel-head"><h2 id="schedule-h">Scheduled report</h2><span class="tw-meta"><%= values.cadence === "off" ? "off" : "on" %></span></div>
+  <form method="post" action="/settings/reports" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>How often</span>
+      <select class="tw-input" name="cadence">
+        <% [["off", "Off"], ["monthly", "Monthly"], ["quarterly", "Quarterly"]].forEach(function (o) { %><option value="<%= o[0] %>"<%- values.cadence === o[0] ? " selected" : "" %>><%= o[1] %></option><% }); %>
+      </select>
+      <span class="tw-help">Sent at 08:00 on the first day after the month or quarter, in your time zone (<span class="tw-mono"><%= timezone %></span>, set in Profile). The first one covers the next full period.</span>
+    </label>
+    <label class="tw-field"><span>Language</span>
+      <select class="tw-input" name="lang">
+        <% [["en", "English"], ["fr", "Français (Canada)"]].forEach(function (o) { %><option value="<%= o[0] %>"<%- values.lang === o[0] ? " selected" : "" %>><%= o[1] %></option><% }); %>
+      </select>
+    </label>
+    <label class="tw-field"><span>Edition</span>
+      <select class="tw-input" name="edition">
+        <% [["full", "Full: includes leak mentions"], ["shareable", "Shareable: no leak data"]].forEach(function (o) { %><option value="<%= o[0] %>"<%- values.edition === o[0] ? " selected" : "" %>><%= o[1] %></option><% }); %>
+      </select>
+      <span class="tw-help">Pick the shareable edition for a report you will forward to management or a client. It leaves out dark web and breach mentions entirely.</span>
+    </label>
+    <% if (lastPeriod && values.cadence !== "off") { %><p class="tw-help" style="margin:0">Last period covered: <span class="tw-mono"><%= lastPeriod %></span>.</p><% } %>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save report settings</button></div>
+  </form>
+</section>
+
+<section class="tw-panel" aria-labelledby="download-h">
+  <div class="tw-panel-head"><h2 id="download-h">Download</h2><span class="tw-meta">saved language and edition</span></div>
+  <div class="tw-panel-section">
+    <p class="tw-help" style="margin:0 0 12px">New lookalikes, time to detect, takedowns, email posture trend and actions taken for a finished period.</p>
+    <% periods.forEach(function (p) { %>
+      <p style="margin:0 0 10px"><span class="tw-mono"><%= p.label %></span>
+        <a class="tw-btn tw-btn-ghost" href="/settings/reports/download/<%= p.key %>/report.pdf">PDF</a>
+        <a class="tw-btn tw-btn-ghost" href="/settings/reports/download/<%= p.key %>/lookalikes.csv">Lookalikes CSV</a>
+        <a class="tw-btn tw-btn-ghost" href="/settings/reports/download/<%= p.key %>/summary.csv">Summary CSV</a>
+      </p>
+    <% }); %>
+  </div>
+</section>
