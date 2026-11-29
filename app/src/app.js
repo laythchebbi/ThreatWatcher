@@ -67,6 +67,8 @@ function createApp() {
   Object.assign(app.locals, require("./lib/view-helpers"));
   // Clone beacon asset: public, before the session so no cookie is read or set.
   app.use(beaconRoutes.publicRouter);
+  // Bearer tokens only; mounted before the session cookie is read.
+  app.use("/mcp", require("./mcp/router"));
   app.use(readSession);
   app.use((req, res, next) => {
     res.locals.user = req.user;
@@ -83,6 +85,7 @@ function createApp() {
   app.use("/domains", require("./routes/dossier"));
   app.use("/settings/reports", require("./routes/reports"));
   app.use("/settings/feeds", require("./routes/feeds"));
+  app.use("/settings/api-tokens", require("./routes/api-tokens"));
   app.use("/settings", require("./routes/settings"));
   app.use("/settings/people", require("./routes/people"));
   app.use("/settings/check", require("./routes/check-settings"));

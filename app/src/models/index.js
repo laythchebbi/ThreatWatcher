@@ -27,4 +27,5 @@ module.exports = {
   TenantFinding: require("./tenantFinding"),
   IntelFeed: require("./intelFeed"),
   StixObject: require("./stixObject"),
+  ApiToken: require("./apiToken"),
 };

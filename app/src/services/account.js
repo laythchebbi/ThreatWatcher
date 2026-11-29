@@ -137,6 +137,7 @@ function ownedModels() {
     m.TenantFinding,
     m.IntelFeed,
     m.StixObject,
+    m.ApiToken,
   ];
 }
 

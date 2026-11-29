@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "cheerio": "1.0.0",
     "compression": "1.8.2",
     "dotenv": "16.4.5",
@@ -42,6 +44,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "mongodb-memory-server": "10.2.3"
   }
 }
