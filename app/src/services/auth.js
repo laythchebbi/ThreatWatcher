@@ -45,7 +45,8 @@ async function signup({ email, password }) {
 /** Unknown email still pays one scrypt so timing does not reveal accounts. */
 async function login({ email, password }) {
   const user = await User.findOne({ email: normaliseEmail(email) });
-  if (!user) {
+  // A client workspace of an MSP has no sign-in (spec 2026-11-29-msp-console-design.md §2).
+  if (!user || user.kind === "workspace") {
     await verifyPassword(password, await DUMMY_HASH);
     return null;
   }
@@ -79,7 +80,7 @@ async function completeVerify(token) {
 /** Always resolves; mails only when the account exists. */
 async function startReset(email) {
   const user = await User.findOne({ email: normaliseEmail(email) });
-  if (!user) return;
+  if (!user || user.kind === "workspace") return;
   const { token, hash } = createToken();
   user.resetTokenHash = hash;
   user.resetTokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);

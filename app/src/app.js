@@ -72,11 +72,15 @@ function createApp() {
   // Bearer tokens only; mounted before the session cookie is read.
   app.use("/mcp", require("./mcp/router"));
   app.use(readSession);
+  // MSP console: may swap req.user to a client workspace (req.actor stays the person).
+  const mspMiddleware = require("./middleware/msp");
+  app.use(mspMiddleware.mspContext);
   app.use((req, res, next) => {
     res.locals.user = req.user;
     next();
   });
   app.use(originCheck(env.BASE_URL));
+  app.use(mspMiddleware.mspGuard);
   app.use(authRoutes);
   app.use(dashboardRoutes);
   app.use("/domains", require("./routes/integrity"));
@@ -105,6 +109,7 @@ function createApp() {
   app.use("/dns-filters", require("./routes/dnsfilters").router);
   app.use(require("./routes/reach"));
   app.use("/tenant", require("./routes/tenant"));
+  app.use("/msp", require("./routes/msp"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

@@ -1,0 +1,18 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Set up an MSP account</h1>
+    <p class="tw-lede">Watch domains for many client companies from one sign-in, share the work with your staff, and show the console under your own name.</p>
+  </div>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="start-h">
+  <div class="tw-panel-head"><h2 id="start-h">New MSP account</h2><span class="tw-meta">you become its owner</span></div>
+  <form method="post" action="/msp" class="tw-panel-section tw-form">
+    <p style="margin:0">Each client gets its own domains, lookalikes and history. Your own watched domains stay yours and do not move. Joining someone else's MSP? Open the invite link they sent you instead.</p>
+    <label class="tw-field"><span>MSP name</span><input class="tw-input" name="name" maxlength="80" autocomplete="organization" required <%= verified ? "" : "disabled" %>></label>
+    <% if (!verified) { %><p class="tw-help" style="margin:0">Verify your email first. The link is in your inbox.</p><% } %>
+    <div><button class="tw-btn tw-btn-primary" type="submit" <%= verified ? "" : "disabled" %>>Create MSP account</button></div>
+  </form>
+</section>

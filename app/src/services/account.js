@@ -159,6 +159,7 @@ async function deleteAccount(user, { typedEmail, password }) {
 module.exports = {
   _ownedModels: ownedModels,
   deleteAccount,
+  ownedModels,
   TIMEZONES,
   TIMEZONE_SET,
   utcOffset,

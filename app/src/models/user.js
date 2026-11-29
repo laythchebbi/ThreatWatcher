@@ -47,8 +47,16 @@ const userSchema = new Schema(
       lastPeriod: { type: String },
       lastError: { type: String },
     },
+    // MSP console: a "workspace" is one client of an MSP; it owns rows like a person but
+    // nobody signs in to it (spec 2026-11-29-msp-console-design.md §2).
+    kind: { type: String, enum: ["person", "workspace"], default: "person" },
+    mspId: { type: Schema.Types.ObjectId, ref: "Organization" },
+    clientName: { type: String, trim: true },
+    clientRef: { type: String, trim: true },
   },
   { timestamps: true, collection: "users" }
 );
+
+userSchema.index({ mspId: 1 }, { sparse: true });
 
 module.exports = model("User", userSchema);

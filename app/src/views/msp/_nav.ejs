@@ -1,0 +1,5 @@
+<nav class="tw-subnav" aria-label="MSP console">
+  <a class="tw-tab" href="/msp"<%- section === "clients" ? ' aria-current="page"' : "" %>>Clients</a>
+  <% if (can("members.view")) { %><a class="tw-tab" href="/msp/members"<%- section === "members" ? ' aria-current="page"' : "" %>>Members</a><% } %>
+  <% if (can("branding.edit")) { %><a class="tw-tab" href="/msp/branding"<%- section === "branding" ? ' aria-current="page"' : "" %>>Branding</a><% } %>
+</nav>

@@ -28,4 +28,5 @@ module.exports = {
   IntelFeed: require("./intelFeed"),
   StixObject: require("./stixObject"),
   ApiToken: require("./apiToken"),
+  ...require("./msp").models,
 };

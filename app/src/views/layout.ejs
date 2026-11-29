@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title><%= title %> · Threat Watcher</title>
+<title><%= title %> · <%= (typeof brand !== "undefined" && brand) ? brand.productName : "Threat Watcher" %></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <%- include("partials/head") %>
+<% if (typeof brand !== "undefined" && brand && brand.accent) { %><style>:root { --tw-accent: <%= brand.accent %>; --tw-accent-hover: <%= brand.accent %>; --tw-accent-soft: <%= brand.accentSoft %>; }</style><% } %>
 <%- typeof style !== "undefined" ? style : "" %>
 </head>
 <body>
