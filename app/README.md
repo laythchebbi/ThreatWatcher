@@ -80,6 +80,7 @@ src/services/auth.js  signup, login, verify, reset
 src/services/password.js  scrypt
 src/services/watch/   permute → certs → dns → rdap → http → posture → diff → leaks → cycle → scheduler
                       providers (token buckets, label cache), severity, warninglists, hibp
+src/services/evidence/  evidence packages: WARC capture, DNS/RDAP/cert records, RFC 3161, custody log, zip
 src/services/ml-bridge.js  the Python worker (permute + classify)
 src/services/aiwatch/  weekly AI-assistant brand watch: providers (Anthropic SDK, OpenAI Responses),
                       host and phone extraction, cost cap, scheduler; page at /ai-watch

@@ -311,4 +311,6 @@ module.exports = {
   isPrivateIp,
   termRegex,
   makePinnedDispatcher,
+  guardHost,
+  USER_AGENT,
 };

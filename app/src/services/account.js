@@ -128,6 +128,7 @@ function ownedModels() {
     m.PhishReport,
     m.TakedownCase,
     m.TakedownSettings,
+    require("../models/evidencePackage"),
   ];
 }
 

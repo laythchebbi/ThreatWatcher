@@ -72,6 +72,7 @@ function createApp() {
   app.use(authRoutes);
   app.use(dashboardRoutes);
   app.use("/domains", require("./routes/integrity"));
+  app.use("/domains", require("./routes/evidence"));
   app.use("/domains", domainRoutes);
   app.use("/settings/beacon", beaconRoutes.settingsRouter);
   app.use("/domains", require("./routes/advisor"));

@@ -103,6 +103,7 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
       Event.deleteMany({ domainId }),
       Mention.deleteMany({ domainId }),
       TakedownCase.deleteMany({ domainId }),
+      require("../models/evidencePackage").deleteMany({ domainId }),
       Domain.deleteOne({ _id: domainId }),
     ]);
     return res.redirect(req.domain.kind === "supplier" ? "/suppliers" : "/domains");
