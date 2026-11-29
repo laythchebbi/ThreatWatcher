@@ -1,6 +1,7 @@
 require("./helpers/env");
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
+const { png } = require("./helpers/png");
 const { domainToASCII } = require("node:url");
 const {
   buildCard,
@@ -13,11 +14,7 @@ const NOW = new Date("2026-11-29T12:00:00Z");
 const domain = { name: "acme-corp.com" };
 const user = { company: "Acme Corp" };
 const bare = (lookalike, extra = {}) => ({ lookalike, dns: { mx: [] }, http: {}, ...extra });
-const PNG = Buffer.from(
-  "89504e470d0a1a0a0000000d4948445200000001000000010806000000" +
-    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082",
-  "hex"
-);
+const PNG = png(4, 3);
 
 afterEach(() => setScreenshotProvider(null));
 
