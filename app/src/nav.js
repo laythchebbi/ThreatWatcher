@@ -11,6 +11,7 @@ const NAV = [
   { id: "takedowns", label: "Takedowns", href: "/takedowns" },
   { id: "briefings", label: "Staff briefings", href: "/briefings" },
   { id: "blocking", label: "Blocking", href: "/blocking" },
+  { id: "dnsfilters", label: "DNS filters", href: "/dns-filters" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "compliance", label: "Audit export", href: "/compliance" },

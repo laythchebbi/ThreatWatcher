@@ -1,0 +1,149 @@
+<div class="tw-page-head">
+  <div>
+    <h1>DNS filters</h1>
+    <p class="tw-lede">Block confirmed lookalikes in the DNS filters you already run. Each block waits out a warning period and expires on its own.</p>
+  </div>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (feedToken) { %>
+<section class="tw-panel tw-frame" aria-labelledby="token-h" style="margin-bottom:16px">
+  <div class="tw-panel-head"><h2 id="token-h">Your feed addresses</h2><span class="tw-meta">shown once</span></div>
+  <div class="tw-panel-section">
+    <p style="margin:0 0 8px">Copy these now. The token is stored only as a hash; making a new one stops these addresses.</p>
+    <p style="margin:0 0 6px">RPZ zone: <span class="tw-mono" style="word-break:break-all"><%= baseUrl %>/dns-filters/feed/<%= feedToken %>/rpz.zone</span></p>
+    <p style="margin:0">Windows DNS script: <span class="tw-mono" style="word-break:break-all"><%= baseUrl %>/dns-filters/feed/<%= feedToken %>/windows.json</span></p>
+  </div>
+</section>
+<% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="review-h">
+  <div class="tw-panel-head"><h2 id="review-h">Open lookalikes</h2><span class="tw-meta"><%= open.length %> to review</span></div>
+  <div class="tw-panel-body">
+    <% if (!open.length) { %><p class="tw-panel-section tw-fg-2" style="margin:0">No open lookalike without a block.</p><% } else { %>
+    <table class="tw-table">
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">Severity</th><th scope="col" class="tw-hide-sm">Imitates</th><th scope="col" class="end"><span class="tw-fg-3">Action</span></th></tr></thead>
+      <tbody>
+      <% open.forEach(function (s) { %>
+        <tr>
+          <td class="tw-mono"><%= s.lookalike %></td>
+          <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm"><%= s.domainName || "" %></td>
+          <td class="end"><a class="tw-btn tw-btn-sm" href="/dns-filters/block/<%= s._id %>">Review block</a></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="blocks-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="blocks-h">Blocks</h2><span class="tw-meta">times in UTC</span></div>
+  <div class="tw-panel-body">
+    <% if (!entries.length) { %><p class="tw-panel-section tw-fg-2" style="margin:0">No block yet.</p><% } else { %>
+    <table class="tw-table">
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">State</th><th scope="col" class="tw-hide-sm">Starts</th><th scope="col">Expires</th><th scope="col" class="tw-hide-sm">Filters</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% entries.forEach(function (e) { %>
+        <tr>
+          <td class="tw-mono"><%= e.host %></td>
+          <td><span class="tw-chip<%= e.state === "active" ? " tw-chip-warn" : e.state === "pending" ? " tw-chip-info" : "" %>"><%= stateLabels[e.state] %></span><% if (e.endReason) { %><span class="tw-sub"><%= e.endReason.replace(/_/g, " ") %></span><% } %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= fmtTime(e.activatedAt || e.activatesAt) %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
+          <td class="tw-hide-sm"><% if (e.targets.length) { %><% e.targets.forEach(function (t) { %><span class="tw-sub"><%= t.kind %>: <%= targetLabels[t.state] %><%= t.error ? " (" + t.error + ")" : "" %></span><% }); %><% } else if (e.state === "pending") { %><span class="tw-fg-3">after the warning</span><% } else { %><span class="tw-fg-3">feeds only</span><% } %></td>
+          <td class="end">
+            <% if (e.state === "pending" || e.state === "active") { %>
+            <div class="tw-row-actions">
+              <form method="post" action="/dns-filters/entries/<%= e._id %>/renew" style="margin:0;display:flex;gap:6px">
+                <label class="tw-sr-only" for="renew-<%= e._id %>">Days</label>
+                <input id="renew-<%= e._id %>" class="tw-input tw-mono" style="width:5em" name="days" type="number" min="1" max="90" value="<%= e.days %>">
+                <button class="tw-btn tw-btn-sm" type="submit">Renew</button>
+              </form>
+              <form method="post" action="/dns-filters/entries/<%= e._id %>/cancel" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit"><%= e.state === "pending" ? "Cancel" : "Remove" %></button></form>
+            </div>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="filters-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="filters-h">Filters</h2><span class="tw-meta">we add and remove only our own entries</span></div>
+  <% providers.forEach(function (p) { %>
+  <form method="post" action="/dns-filters/providers/<%= p.kind %>" class="tw-panel-section tw-form" aria-label="<%= p.label %>">
+    <h3 style="margin:0"><%= p.label %>
+      <% if (p.disconnecting) { %><span class="tw-chip tw-chip-warn">Disconnecting</span><% } else if (p.connected) { %><span class="tw-chip tw-chip-info">Connected</span><% } else { %><span class="tw-chip">Not connected</span><% } %>
+    </h3>
+    <% if (p.kind === "cloudflare") { %>
+      <p class="tw-help" style="margin:0">Create a Gateway list of type Domain for us, and one DNS policy that blocks it (selector Domain, operator in list). API token permission: Zero Trust Write.</p>
+      <label class="tw-field"><span>Account ID</span><input class="tw-input tw-mono" name="accountId" maxlength="32" autocomplete="off" value="<%= p.ids.accountId || "" %>"></label>
+      <label class="tw-field"><span>List ID</span><input class="tw-input tw-mono" name="listId" maxlength="36" autocomplete="off" value="<%= p.ids.listId || "" %>"></label>
+      <label class="tw-field"><span>API token</span><input class="tw-input tw-mono" name="token" type="password" autocomplete="off" placeholder="<%= p.connected ? "stored; leave empty to keep" : "" %>"></label>
+    <% } else if (p.kind === "umbrella") { %>
+      <p class="tw-help" style="margin:0">Create a block destination list for us and add it to your DNS policy. API key scopes: Policies, destination lists and destinations, read and write.</p>
+      <label class="tw-field"><span>Destination list ID</span><input class="tw-input tw-mono" name="listId" maxlength="12" autocomplete="off" value="<%= p.ids.listId || "" %>"></label>
+      <label class="tw-field"><span>API key</span><input class="tw-input tw-mono" name="apiKey" type="password" autocomplete="off" placeholder="<%= p.connected ? "stored; leave empty to keep" : "" %>"></label>
+      <label class="tw-field"><span>Key secret</span><input class="tw-input tw-mono" name="apiSecret" type="password" autocomplete="off" placeholder="<%= p.connected ? "stored; leave empty to keep" : "" %>"></label>
+    <% } else { %>
+      <p class="tw-help" style="margin:0">Entries go into one profile's denylist and cover every subdomain. The NextDNS API is in beta.</p>
+      <label class="tw-field"><span>Profile ID</span><input class="tw-input tw-mono" name="profile" maxlength="32" autocomplete="off" value="<%= p.ids.profile || "" %>"></label>
+      <label class="tw-field"><span>API key</span><input class="tw-input tw-mono" name="apiKey" type="password" autocomplete="off" placeholder="<%= p.connected ? "stored; leave empty to keep" : "" %>"></label>
+    <% } %>
+    <% if (p.lastError) { %><p class="tw-help" style="margin:0" role="status">Last error: <span class="tw-mono"><%= p.lastError %></span><%= p.pausedUntil ? " (paused until " + fmtTime(p.pausedUntil) + " UTC)" : "" %></p><% } else if (p.lastOkAt) { %><p class="tw-help" style="margin:0">Last good run <span class="tw-mono"><%= fmtTime(p.lastOkAt) %> UTC</span></p><% } %>
+    <div class="tw-row-actions">
+      <button class="tw-btn tw-btn-primary tw-btn-sm" type="submit"><%= p.connected ? "Save" : "Connect" %></button>
+      <% if (p.connected) { %><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit" formaction="/dns-filters/providers/<%= p.kind %>/disconnect">Disconnect</button><% } %>
+    </div>
+  </form>
+  <% }); %>
+  <div class="tw-panel-section">
+    <h3 style="margin:0 0 6px">RPZ feed and Windows DNS script</h3>
+    <p class="tw-help" style="margin:0 0 8px">Your resolver pulls the RPZ zone (Unbound takes it by URL; BIND and PowerDNS through a fetch-and-reload job). Windows DNS Server 2016 or later runs our PowerShell script on a schedule; it keeps one query resolution policy per block. Download the <a href="/dns-filters/downloads/Sync-ThreatWatcherDnsPolicy.ps1">Windows script</a>, its <a href="/dns-filters/downloads/dns-config.example.json">example config</a> and <a href="/dns-filters/downloads/windows-dns-README.md">setup notes</a>, or the <a href="/dns-filters/downloads/rpz-README.md">RPZ setup notes</a> for Unbound, BIND and PowerDNS.</p>
+    <p class="tw-help" style="margin:0 0 8px">Last pull: RPZ <span class="tw-mono"><%= cfg.lastPull && cfg.lastPull.rpz ? fmtTime(cfg.lastPull.rpz) + " UTC" : "never" %></span>, Windows <span class="tw-mono"><%= cfg.lastPull && cfg.lastPull.windows ? fmtTime(cfg.lastPull.windows) + " UTC" : "never" %></span></p>
+    <form method="post" action="/dns-filters/feed-token" style="margin:0" <%- cfg.feedTokenHash ? "onsubmit=\"return confirm('Make a new feed token? The current addresses stop working.')\"" : "" %>>
+      <button class="tw-btn tw-btn-sm" type="submit"><%= cfg.feedTokenHash ? "Make a new feed token" : "Create feed token" %></button>
+    </form>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="rules-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="rules-h">Rules</h2><span class="tw-meta">apply to new blocks</span></div>
+  <form method="post" action="/dns-filters/defaults" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Warning period (hours, 0 to 72)</span><input class="tw-input tw-mono" name="warnHours" type="number" min="0" max="72" value="<%= cfg.warnHours %>"></label>
+    <label class="tw-field"><span>Default expiry (days, 1 to 90)</span><input class="tw-input tw-mono" name="days" type="number" min="1" max="90" value="<%= cfg.days %>"></label>
+    <div><button class="tw-btn tw-btn-sm" type="submit">Save rules</button></div>
+  </form>
+  <form method="post" action="/dns-filters/partners" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Partner domains (one per line). Never blocked, nor anything that covers them. Your watched domains are always protected.</span>
+      <textarea class="tw-input tw-mono" name="partners" rows="4" spellcheck="false"><%= (cfg.partners || []).join("\n") %></textarea></label>
+    <div><button class="tw-btn tw-btn-sm" type="submit">Save partners</button></div>
+  </form>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="audit-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="audit-h">Audit log</h2><span class="tw-meta">last <%= audit.length %></span></div>
+  <div class="tw-panel-body">
+    <% if (!audit.length) { %><p class="tw-panel-section tw-fg-2" style="margin:0">Nothing yet.</p><% } else { %>
+    <table class="tw-table">
+      <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Who</th><th scope="col">What</th><th scope="col" class="tw-hide-sm">Lookalike</th></tr></thead>
+      <tbody>
+      <% audit.forEach(function (a) { %>
+        <tr>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(a.at) %></td>
+          <td><%= a.actor === "user" ? "You" : "System" %></td>
+          <td><%= a.action.replace(/_/g, " ") %><% if (a.detail && a.detail.provider) { %> <span class="tw-fg-3">(<%= a.detail.provider %>)</span><% } %><% if (a.detail && a.detail.reason) { %> <span class="tw-fg-3"><%= String(a.detail.reason).replace(/_/g, " ") %></span><% } %></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm"><%= a.host || "" %></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</section>
