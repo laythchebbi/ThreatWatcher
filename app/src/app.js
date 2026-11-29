@@ -57,6 +57,8 @@ function createApp() {
   );
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
+  // TAXII 2.1 feed: token auth, no session cookie (feature #12).
+  app.use("/taxii2", require("./routes/taxii"));
 
   app.locals.nav = NAV;
   Object.assign(app.locals, require("./lib/view-helpers"));
