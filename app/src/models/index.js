@@ -6,4 +6,7 @@ module.exports = {
   Mention: require("./mention"),
   DarkwebPage: require("./darkwebPage"),
   DarkwebSource: require("./darkwebSource"),
+  AiWatchState: require("./aiWatchState"),
+  AiWatchRun: require("./aiWatchRun"),
+  AdvisorCandidate: require("./advisorCandidate"),
 };

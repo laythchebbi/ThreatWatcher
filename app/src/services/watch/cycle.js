@@ -98,12 +98,15 @@ async function runCycle(domain, deps) {
       update.certCursor = certResult.cursor;
     const certs = certCandidates(domain.name, certResult.certs);
 
-    // 3. DNS
-    const candidates = [...new Set([...permuted, ...certs.keys()])];
-    const wild = await probeWildcardTlds([...new Set(candidates.map(tldOf))], { resolver, random });
-    const kept = candidates.filter((c) => !wild.has(tldOf(c)));
-    const observed = await resolveCandidates(kept, { resolver });
+    // 3. DNS (plus names AI assistants gave, which no permutation or certificate produces)
     const previous = await Sighting.find({ domainId: domain._id }).lean();
+    const fromAi = previous.filter((s) => s.aiWatch?.firstSeenAt).map((s) => s.lookalike);
+    const candidates = [...new Set([...permuted, ...certs.keys(), ...fromAi])];
+    const wild = await probeWildcardTlds([...new Set(candidates.map(tldOf))], { resolver, random });
+    // An AI-named host is a fact, not a guess: keep it even under a wildcard parent.
+    const named = new Set(fromAi);
+    const kept = candidates.filter((c) => named.has(c) || !wild.has(tldOf(c)));
+    const observed = await resolveCandidates(kept, { resolver });
     const prevByName = new Map(previous.map((s) => [s.lookalike, s]));
 
     // 3b. RDAP: the customer's own domain monthly, lookalikes on their first resolve

@@ -1,0 +1,33 @@
+{
+  "description": "Platforms an assistant names in passing (app stores, social networks, search, reference, review sites). Hosts under these registrable names are listed as common, not raised as sightings. Matched on the registrable name.",
+  "items": [
+    "amazon.com",
+    "apple.com",
+    "bbb.org",
+    "bing.com",
+    "facebook.com",
+    "github.com",
+    "glassdoor.com",
+    "google.com",
+    "instagram.com",
+    "linkedin.com",
+    "microsoft.com",
+    "office.com",
+    "live.com",
+    "outlook.com",
+    "reddit.com",
+    "tiktok.com",
+    "trustpilot.com",
+    "twitter.com",
+    "wikipedia.org",
+    "x.com",
+    "yelp.com",
+    "youtube.com",
+    "whatsapp.com",
+    "indeed.com",
+    "yahoo.com",
+    "example.com",
+    "example.org",
+    "example.net"
+  ]
+}

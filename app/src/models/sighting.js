@@ -60,6 +60,13 @@ const sightingSchema = new Schema(
     severity: { type: String, enum: SEVERITIES, default: "low" },
     state: { type: String, enum: STATES, default: "open" },
     dismissedAtSeverity: { type: String, enum: SEVERITIES },
+    // Named by an AI assistant in the weekly AI watch (services/aiwatch/run.js).
+    aiWatch: {
+      firstSeenAt: Date,
+      lastSeenAt: Date,
+      providers: { type: [String], default: undefined },
+      questions: { type: [String], default: undefined },
+    },
   },
   { timestamps: true, collection: "sightings" }
 );
