@@ -4,6 +4,7 @@ const NAV = [
   { id: "dashboard", label: "Dashboard", href: "/" },
   { id: "domains", label: "Domains", href: "/domains" },
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
+  { id: "takedowns", label: "Takedowns", href: "/takedowns" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "settings", label: "Settings", href: "/settings/profile" },

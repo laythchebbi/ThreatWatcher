@@ -5,7 +5,7 @@ const validate = require("../middleware/validate");
 const { domainBody } = require("../schemas/domain");
 const { termSchema, tooCommon, MAX_TERMS } = require("../schemas/terms");
 const { DarkwebPage, Mention } = require("../models");
-const { Domain, Sighting, Event } = require("../models");
+const { Domain, Sighting, Event, TakedownCase } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
 const { nextTarget, ensureTargets } = require("../services/targets");
 
@@ -97,6 +97,7 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
       Sighting.deleteMany({ domainId }),
       Event.deleteMany({ domainId }),
       Mention.deleteMany({ domainId }),
+      TakedownCase.deleteMany({ domainId }),
       Domain.deleteOne({ _id: domainId }),
     ]);
     return res.redirect("/domains");

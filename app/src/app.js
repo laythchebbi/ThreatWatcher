@@ -71,6 +71,7 @@ function createApp() {
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
+  app.use("/takedowns", require("./routes/takedowns"));
 
   app.use(errors.notFound);
   app.use(errors.handler);
