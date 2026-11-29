@@ -3,6 +3,8 @@
  * runs the injected transport (Plan 2's safePost) and turns its answer into a safe result.
  */
 
+const { z } = require("zod");
+
 const RANK = { low: 0, medium: 1, high: 2, critical: 3 };
 const ONION_RE = /\S*\.onion\b\S*/gi;
 
@@ -164,6 +166,40 @@ async function sendEach(tickets, one) {
 /** @typedef {{ ok: true, value: any } | { ok: false, message: string }} Validation */
 
 /**
+ * A zod string that must be `https://<one label>.<suffix>`, with no credentials or port, and is
+ * normalised to that origin. Applied before anything is stored or sent.
+ * @param {string} suffix such as ".atlassian.net"
+ * @param {string} message shown when the address does not fit
+ */
+function originOn(suffix, message) {
+  return z
+    .string({ message })
+    .max(2048)
+    .transform((v, ctx) => {
+      let u = null;
+      try {
+        u = new URL(v);
+      } catch {
+        u = null;
+      }
+      const host = u ? u.hostname.toLowerCase() : "";
+      const label = host.endsWith(suffix) ? host.slice(0, -suffix.length) : "";
+      const fits =
+        u &&
+        u.protocol === "https:" &&
+        !u.username &&
+        !u.password &&
+        !u.port &&
+        /^[a-z0-9-]+$/.test(label);
+      if (!fits) {
+        ctx.addIssue({ code: "custom", message });
+        return z.NEVER;
+      }
+      return `https://${host}`;
+    });
+}
+
+/**
  * Turns a zod result into the shape the connectors page uses.
  * @returns {Validation}
  */
@@ -177,6 +213,7 @@ module.exports = {
   RANK,
   sendEach,
   fromZod,
+  originOn,
   keyFor,
   groupByKey,
   stripOnion,

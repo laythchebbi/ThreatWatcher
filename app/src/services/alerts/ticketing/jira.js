@@ -8,34 +8,10 @@ const c = require("./common");
 
 const SUMMARY_MAX = 255; // Jira's summary limit; not stated on the API page, see the spec.
 
-const siteUrl = z
-  .string()
-  .max(2048)
-  .transform((v, ctx) => {
-    let u;
-    try {
-      u = new URL(v);
-    } catch {
-      u = null;
-    }
-    const host = u?.hostname.toLowerCase() || "";
-    const label = host.endsWith(".atlassian.net") ? host.slice(0, -".atlassian.net".length) : "";
-    if (
-      !u ||
-      u.protocol !== "https:" ||
-      u.username ||
-      u.password ||
-      u.port ||
-      !/^[a-z0-9-]+$/.test(label)
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Use your Jira Cloud address, like https://yourcompany.atlassian.net.",
-      });
-      return z.NEVER;
-    }
-    return `https://${host}`;
-  });
+const siteUrl = c.originOn(
+  ".atlassian.net",
+  "Use your Jira Cloud address, like https://yourcompany.atlassian.net."
+);
 
 const schema = z.object({
   url: siteUrl,
