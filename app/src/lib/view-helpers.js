@@ -11,6 +11,7 @@ const EVENT_LABELS = {
   cert_issued: "TLS certificate issued",
   page_live: "Web page went live",
   page_mimics_login: "Login page copy is live",
+  page_clickfix: "Paste-and-run lure (ClickFix)",
   posture_weak: "Your email posture is weak",
   leak_mention: "Mentioned in a leak",
 };

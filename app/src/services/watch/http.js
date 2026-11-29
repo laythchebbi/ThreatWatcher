@@ -65,6 +65,7 @@ function makePinnedDispatcher(address, family) {
 }
 
 const { termRegex } = require("./leaks");
+const { detectClickfix } = require("./clickfix");
 
 async function readCapped(res) {
   const reader = res.body?.getReader?.();
@@ -87,6 +88,7 @@ async function readCapped(res) {
 }
 
 function analyse(html, { brandTerms, referenceText }) {
+  const clickfix = detectClickfix(html); // before scripts are stripped below
   const $ = cheerio.load(html);
   $("script, style, noscript, template, svg, iframe, [hidden]").remove();
   $(
@@ -110,7 +112,7 @@ function analyse(html, { brandTerms, referenceText }) {
   const similarity = referenceText
     ? Number(stringSimilarity.compareTwoStrings(visibleText, referenceText).toFixed(4))
     : null;
-  return { title, visibleText, brandTermFound, hasPasswordForm, similarity };
+  return { title, visibleText, brandTermFound, hasPasswordForm, similarity, clickfix };
 }
 
 /**
