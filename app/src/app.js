@@ -70,6 +70,7 @@ function createApp() {
   app.use(dashboardRoutes);
   app.use("/domains", domainRoutes);
   app.use("/settings", require("./routes/settings"));
+  app.use("/check", require("./routes/check"));
   app.use("/dark-web", darkwebRoutes);
 
   app.use(errors.notFound);

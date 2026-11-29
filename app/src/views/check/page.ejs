@@ -1,0 +1,60 @@
+<%- include("_frame", { pageTitle: t("htmlTitle", { name: name }) }) %>
+    <div class="chk-top"><a href="/check/<%= slug %>?lang=<%= lang === "fr" ? "en" : "fr" %>" lang="<%= lang === "fr" ? "en" : "fr" %>"><%= t("otherLang") %></a></div>
+    <h1><%= t("title", { name: name }) %></h1>
+    <p class="chk-lede"><%= t("lede", { name: name }) %></p>
+
+    <form method="post" action="/check/<%= slug %>">
+      <input type="hidden" name="lang" value="<%= lang %>">
+      <label class="tw-field"><span><%= t("label") %></span>
+        <input class="tw-input tw-mono" name="q" maxlength="2048" required autocomplete="off" spellcheck="false" placeholder="<%= t("placeholder") %>" value="<%= thanks ? "" : q %>">
+      </label>
+      <div><button class="tw-btn tw-btn-primary" type="submit"><%= t("submit") %></button></div>
+    </form>
+
+    <% if (error) { %><div class="chk-msg error" role="alert"><%= t(error) %></div><% } %>
+    <% if (thanks) { %><div class="chk-msg info" role="status"><%= t("thanks", { name: name }) %></div><% } %>
+
+    <% if (result) { var vars = { name: name, subject: result.subject }; %>
+      <section class="chk-verdict chk-<%= result.verdict %>" data-verdict="<%= result.verdict %>" role="status" aria-live="polite">
+        <% if (result.verdict === "ours") { %>
+          <h2><span class="chk-mark" aria-hidden="true">✓</span><%= t("oursHead") %></h2>
+          <% if (result.kind === "url") { %>
+            <p><%= t("oursUrl", vars) %></p><p><%= t("oursUrlCaution") %></p>
+          <% } else if (result.kind === "email") { %>
+            <p><%= t("oursEmail", vars) %></p><p><%= t("oursEmailCaution") %></p>
+          <% } else { %>
+            <p><%= t("oursPhone", vars) %></p><p><%= t("oursPhoneCaution") %></p>
+          <% } %>
+        <% } else if (result.verdict === "impostor") { %>
+          <h2><span class="chk-mark" aria-hidden="true">✕</span><%= t("impostorHead") %></h2>
+          <p><%= t("impostorBody", vars) %></p>
+        <% } else { %>
+          <h2><span class="chk-mark" aria-hidden="true">!</span><%= t("unknownHead") %></h2>
+          <p><%= t("unknownBody", vars) %></p>
+        <% } %>
+        <p class="chk-checked"><%= t("checked", vars) %></p>
+      </section>
+
+      <% if (reportToken) { %>
+        <section class="chk-report" aria-labelledby="chk-report-h">
+          <h2 id="chk-report-h"><%= t("reportHead", { name: name }) %></h2>
+          <p class="chk-lede"><%= t("reportHelp") %></p>
+          <form method="post" action="/check/<%= slug %>/report">
+            <input type="hidden" name="lang" value="<%= lang %>">
+            <input type="hidden" name="value" value="<%= q.trim() %>">
+            <input type="hidden" name="token" value="<%= reportToken %>">
+            <label class="tw-field"><span><%= t("noteLabel") %></span>
+              <textarea class="tw-input" name="note" maxlength="1000"><%= note %></textarea>
+            </label>
+            <label class="tw-field"><span><%= t("contactLabel") %></span>
+              <input class="tw-input" type="email" name="contact" maxlength="254" autocomplete="email" value="<%= contact %>">
+            </label>
+            <div class="chk-trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+            <div><button class="tw-btn tw-btn-danger" type="submit"><%= t("reportSubmit") %></button></div>
+          </form>
+        </section>
+      <% } %>
+    <% } %>
+
+    <p class="chk-foot"><%= t("footer", { name: name }) %></p>
+<%- include("_end") %>
