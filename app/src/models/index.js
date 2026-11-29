@@ -6,4 +6,8 @@ module.exports = {
   Mention: require("./mention"),
   DarkwebPage: require("./darkwebPage"),
   DarkwebSource: require("./darkwebSource"),
+  Rating: require("./rating"),
+  TriageRule: require("./triageRule"),
+  ListedDomain: require("./listedDomain"),
+  TriageModel: require("./triageModel"),
 };

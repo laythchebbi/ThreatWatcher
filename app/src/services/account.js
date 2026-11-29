@@ -106,7 +106,16 @@ async function changePassword(user, { current, next }) {
  */
 function ownedModels() {
   const m = require("../models");
-  return [m.Domain, m.Sighting, m.Event, m.Mention];
+  return [
+    m.Domain,
+    m.Sighting,
+    m.Event,
+    m.Mention,
+    m.Rating,
+    m.TriageRule,
+    m.ListedDomain,
+    m.TriageModel,
+  ];
 }
 
 /**

@@ -15,6 +15,7 @@ const { lookupRdap } = require("./rdap");
 const { checkPosture, postureEvents } = require("./posture");
 const { labelCache } = require("./providers");
 const { diffDomain } = require("./diff");
+const { applyTriage } = require("../triage/apply");
 
 const JITTER_MS = 15 * 60 * 1000;
 const DAY_MS = 24 * 3600_000;
@@ -202,8 +203,8 @@ async function runCycle(domain, deps) {
       }
     }
 
-    // 6. diff + persist
-    const { upserts, events } = diffDomain({
+    // 6. diff + triage rules + persist
+    const diffed = diffDomain({
       domain,
       previous,
       observed,
@@ -216,6 +217,12 @@ async function runCycle(domain, deps) {
       rdap,
       ownRdap,
     });
+    const { upserts, events } = await step(
+      "triage",
+      domain,
+      () => applyTriage(domain, diffed, { now }),
+      diffed
+    );
     if (upserts.length) {
       await Sighting.bulkWrite(
         upserts.map((u) => {
