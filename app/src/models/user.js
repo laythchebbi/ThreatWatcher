@@ -28,6 +28,14 @@ const userSchema = new Schema(
     // Visit tracking for the "new since your last visit" highlight (lib/visit.js).
     lastSeenAt: { type: Date },
     prevVisitAt: { type: Date },
+    // Scheduled reports (services/reports). lastPeriod is the key of the last period sent.
+    reports: {
+      cadence: { type: String, enum: ["off", "monthly", "quarterly"], default: "off" },
+      lang: { type: String, enum: ["en", "fr"], default: "en" },
+      edition: { type: String, enum: ["full", "shareable"], default: "full" },
+      lastPeriod: { type: String },
+      lastError: { type: String },
+    },
   },
   { timestamps: true, collection: "users" }
 );

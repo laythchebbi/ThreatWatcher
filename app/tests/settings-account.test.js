@@ -34,8 +34,21 @@ async function seedRows(m, userId) {
     sourceRef: "hibp:X",
     excerptHash: "h",
   });
+  await m.PostureSnapshot.create({
+    userId,
+    domainId: domain._id,
+    checkedAt: new Date(),
+    grade: "C",
+  });
+  await m.ActionLog.create({
+    userId,
+    domainId: domain._id,
+    subject: "sighting",
+    subjectId: sighting._id,
+    action: "dismiss",
+  });
 }
-const OWNED = ["Domain", "Sighting", "Event", "Mention"];
+const OWNED = ["Domain", "Sighting", "Event", "Mention", "PostureSnapshot", "ActionLog"];
 
 async function setup(t) {
   const m = await withDb(t);

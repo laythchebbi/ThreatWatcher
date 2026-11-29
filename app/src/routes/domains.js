@@ -8,6 +8,7 @@ const { DarkwebPage, Mention } = require("../models");
 const { Domain, Sighting, Event } = require("../models");
 const { byWorst, sevRank } = require("../lib/view-helpers");
 const { nextTarget, ensureTargets } = require("../services/targets");
+const { logAction } = require("../lib/action-log");
 
 const router = Router();
 router.use(requireAuth);
@@ -232,6 +233,14 @@ router.post("/:id/mentions/:mid/:action(dismiss|reopen)", loadDomain, async (req
     if (!mention) return res.status(404).json({ error: "not_found" });
     const patch = MENTION_TRANSITIONS[req.params.action](mention);
     await Mention.updateOne({ _id: mention._id }, { $set: patch });
+    await logAction({
+      userId: req.domain.userId,
+      domainId: req.domain._id,
+      subject: "mention",
+      subjectId: mention._id,
+      label: mention.sourceRef,
+      action: req.params.action,
+    });
     if (req.accepts(["json", "html"]) === "html") return res.redirect(`/domains/${req.domain._id}`);
     return res.json({ ok: true, state: patch.state });
   } catch (err) {
@@ -266,6 +275,14 @@ router.post(
       if (!sighting) return res.status(404).json({ error: "not_found" });
       const patch = TRANSITIONS[req.params.action](sighting);
       await Sighting.updateOne({ _id: sighting._id }, { $set: patch });
+      await logAction({
+        userId: req.domain.userId,
+        domainId: req.domain._id,
+        subject: "sighting",
+        subjectId: sighting._id,
+        label: sighting.lookalike,
+        action: req.params.action,
+      });
       if (req.accepts(["json", "html"]) === "html")
         return res.redirect(`/domains/${req.domain._id}`);
       return res.json({ ok: true, state: patch.state });
