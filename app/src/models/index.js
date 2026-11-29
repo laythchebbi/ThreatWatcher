@@ -6,4 +6,5 @@ module.exports = {
   Mention: require("./mention"),
   DarkwebPage: require("./darkwebPage"),
   DarkwebSource: require("./darkwebSource"),
+  ApiToken: require("./apiToken"),
 };

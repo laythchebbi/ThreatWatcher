@@ -69,6 +69,7 @@ function createApp() {
   app.use(authRoutes);
   app.use(dashboardRoutes);
   app.use("/domains", domainRoutes);
+  app.use("/settings/api-tokens", require("./routes/api-tokens"));
   app.use("/settings", require("./routes/settings"));
   app.use("/dark-web", darkwebRoutes);
 

@@ -1,0 +1,67 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Read-only tokens for AI assistants and other MCP clients.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (created) { %>
+<section class="tw-panel tw-frame" aria-labelledby="new-h">
+  <div class="tw-panel-head"><h2 id="new-h">New token: <%= created.name %></h2><span class="tw-meta">shown once</span></div>
+  <div class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Copy it now. It is not stored and cannot be shown again.</span><input class="tw-input tw-mono" type="text" readonly value="<%= created.token %>" onfocus="this.select()" aria-label="New API token"></label>
+  </div>
+</section>
+<% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="endpoint-h">
+  <div class="tw-panel-head"><h2 id="endpoint-h">MCP endpoint</h2><span class="tw-meta">streamable HTTP · read only</span></div>
+  <div class="tw-panel-section tw-form">
+    <label class="tw-field"><span>URL</span><input class="tw-input tw-mono" type="text" readonly value="<%= endpoint %>" onfocus="this.select()"></label>
+    <label class="tw-field"><span>Client config</span><textarea class="tw-input tw-mono" rows="9" readonly onfocus="this.select()"><%= clientConfig %></textarea></label>
+    <p class="tw-help" style="margin:0">Tools: list_domains, list_open_threats, get_sighting, posture_summary, list_leak_mentions. They return structured facts only: no page content, no page titles and no leak text, so a lookalike site cannot slip instructions to your assistant.</p>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="create-h">
+  <div class="tw-panel-head"><h2 id="create-h">Create a token</h2><span class="tw-meta">at most <%= maxTokens %></span></div>
+  <form method="post" action="/settings/api-tokens" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Name</span><input class="tw-input" name="name" type="text" maxlength="60" placeholder="Claude Desktop on my laptop" required></label>
+    <label class="tw-field"><span>Expires</span>
+      <select class="tw-input" name="expiresInDays">
+        <option value="30">in 30 days</option>
+        <option value="90" selected>in 90 days</option>
+        <option value="365">in 1 year</option>
+        <option value="0">never</option>
+      </select>
+    </label>
+    <p class="tw-help" style="margin:0">Scope is read. A password or email change voids every token.</p>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Create token</button></div>
+  </form>
+</section>
+
+<section class="tw-panel" aria-label="Your tokens">
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Token</th><th scope="col" class="tw-hide-sm">Created (UTC)</th><th scope="col" class="tw-hide-sm">Last used (UTC)</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% tokens.forEach(function (k) { %>
+        <tr>
+          <td><%= k.name %><span class="tw-sub"><%= k.scope %></span></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= k.prefix %>…</td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= fmtTime(k.createdAt) %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= k.lastUsedAt ? fmtTime(k.lastUsedAt) : "never" %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= k.expiresAt ? fmtDate(k.expiresAt) : "never" %></td>
+          <td><span class="tw-chip<%= k.status === "active" ? " tw-chip-info" : " tw-chip-warn" %>"><%= k.status %></span></td>
+          <td class="end"><form method="post" action="/settings/api-tokens/<%= k.id %>/revoke" style="margin:0" onsubmit="return confirm('Revoke this token? Clients using it stop working at once.')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit" aria-label="Revoke <%= k.name %>">Revoke</button></form></td>
+        </tr>
+      <% }); %>
+      <% if (tokens.length === 0) { %><tr class="tw-empty-row"><td colspan="7" class="tw-empty">No tokens yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
