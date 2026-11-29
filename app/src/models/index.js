@@ -6,4 +6,6 @@ module.exports = {
   Mention: require("./mention"),
   DarkwebPage: require("./darkwebPage"),
   DarkwebSource: require("./darkwebSource"),
+  FreeScan: require("./freeScan"),
+  FreeScanClaim: require("./freeScanClaim"),
 };
