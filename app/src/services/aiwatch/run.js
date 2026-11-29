@@ -164,11 +164,11 @@ async function runAiWatch(domain, deps) {
   const phoneRows = [...phones].map(([phone, provs]) => ({
     phone,
     known: known.has(phone),
-    isNew: !seenBefore.has(phone),
+    newNumber: !seenBefore.has(phone),
     providers: [...provs],
   }));
   for (const p of phoneRows) {
-    if (firstRun || p.known || !p.isNew) continue;
+    if (firstRun || p.known || !p.newNumber) continue;
     events.push({
       userId: domain.userId,
       domainId: domain._id,

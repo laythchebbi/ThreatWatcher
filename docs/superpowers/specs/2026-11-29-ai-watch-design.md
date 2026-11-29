@@ -54,7 +54,12 @@ as theirs, and that no earlier run returned, raises an `ai_answer_phone` event (
   unless it had none before.
 - **The watch cycle resolves AI sightings.** The cycle only resolves its own candidates, so a sighting
   from outside would never get DNS facts. `cycle.js` adds names of sightings that carry `aiWatch` to its
-  DNS candidates; from there the normal pipeline (RDAP, page fetch, diff, events) takes over.
+  DNS candidates; from there the normal pipeline (RDAP, page fetch, diff, events) takes over. These
+  names skip the wildcard filter: an assistant named the exact host, so a wildcard parent zone does
+  not make it a guess.
+- **Cleanup.** Account deletion removes the three new collections (`services/account.js`). Deleting a
+  domain does not touch `routes/domains.js`; the AI watch scheduler drops states, runs and advisor
+  rows of domains that no longer exist on its next tick. Runs expire after 400 days (TTL index).
 - **Advisor interface for #14.** Model `AdvisorCandidate` (`userId`, `domainId`, `name`, `sources[]`,
   `firstSeenAt`, `lastSeenAt`, `seenCount`, `detail`), unique on `domainId + name`, written through
   `services/advisor/intake.js` `recordUnregistered({ userId, domainId, name, source, detail, now })`.

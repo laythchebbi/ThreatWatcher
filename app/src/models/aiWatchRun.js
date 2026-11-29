@@ -58,7 +58,7 @@ const aiWatchRunSchema = new Schema(
         _id: false,
         phone: String,
         known: Boolean,
-        isNew: Boolean,
+        newNumber: Boolean,
         providers: [{ type: String }],
       },
     ],
