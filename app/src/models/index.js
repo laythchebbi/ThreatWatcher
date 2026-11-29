@@ -12,4 +12,7 @@ module.exports = {
   TriageModel: require("./triageModel"),
   Beacon: require("./beacon"),
   BeaconHit: require("./beaconHit"),
+  AiWatchState: require("./aiWatchState"),
+  AiWatchRun: require("./aiWatchRun"),
+  AdvisorCandidate: require("./advisorCandidate"),
 };

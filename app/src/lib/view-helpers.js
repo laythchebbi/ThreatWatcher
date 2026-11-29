@@ -20,6 +20,8 @@ const EVENT_LABELS = {
   clone_beacon: "Login page copy loaded our beacon",
   clone_beacon_flood: "Beacon flooded with new hosts",
   code_lookalike: "Lookalike code account or package",
+  ai_answer_host: "Named by an AI assistant",
+  ai_answer_phone: "AI assistant gave a new number",
 };
 
 /** Mail providers named by the mail-ready signals. */

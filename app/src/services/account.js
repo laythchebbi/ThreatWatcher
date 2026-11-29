@@ -121,6 +121,9 @@ function ownedModels() {
     require("../models/watchedPerson"),
     require("../models/codeWatch"),
     require("../models/codeSighting"),
+    m.AiWatchState,
+    m.AiWatchRun,
+    m.AdvisorCandidate,
   ];
 }
 

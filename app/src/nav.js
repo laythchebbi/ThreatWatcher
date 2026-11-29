@@ -7,6 +7,7 @@ const NAV = [
   { id: "suppliers", label: "Suppliers", href: "/suppliers" },
   { id: "darkweb", label: "Dark web", href: "/dark-web" },
   { id: "codewatch", label: "Code & packages", href: "/code-watch" },
+  { id: "aiwatch", label: "AI answers", href: "/ai-watch" },
   { section: "Account" },
   { id: "connectors", label: "Connectors", href: "/settings/connectors" },
   { id: "settings", label: "Settings", href: "/settings/profile" },

@@ -101,6 +101,13 @@ const sightingSchema = new Schema(
       value: String,
       at: Date,
     },
+    // Named by an AI assistant in the weekly AI watch (services/aiwatch/run.js).
+    aiWatch: {
+      firstSeenAt: Date,
+      lastSeenAt: Date,
+      providers: { type: [String], default: undefined },
+      questions: { type: [String], default: undefined },
+    },
   },
   { timestamps: true, collection: "sightings" }
 );

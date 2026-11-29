@@ -80,6 +80,7 @@ function createApp() {
   app.use("/triage", require("./routes/triage"));
   app.use(require("./routes/suppliers"));
   app.use("/code-watch", require("./routes/code-watch"));
+  app.use("/ai-watch", require("./routes/aiwatch"));
 
   app.use(errors.notFound);
   app.use(errors.handler);

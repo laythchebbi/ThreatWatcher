@@ -1,0 +1,90 @@
+<%
+  var VERDICT = {
+    sighting: { label: "Lookalike raised", chip: "tw-chip tw-chip-warn" },
+    unregistered: { label: "Not registered", chip: "tw-chip tw-chip-info" },
+    unknown: { label: "Could not check", chip: "tw-chip" },
+    common: { label: "Common platform", chip: "tw-chip" },
+    owned: { label: "Yours", chip: "tw-chip" }
+  };
+  function usd(n) { return "$" + (Number(n) || 0).toFixed(4); }
+%>
+<div class="tw-page-head">
+  <div>
+    <h1>AI answers</h1>
+    <p class="tw-lede">
+      Every <%= intervalDays %> days each domain's brand is put to AI assistants the way a customer would ask: login page, support phone, contact. Hosts in the answers that are not yours become lookalikes; names nobody has registered yet are kept for defensive registration. Only hosts and phone numbers are read from an answer; the text itself is not kept.
+    </p>
+    <p class="tw-meta" style="margin:6px 0 0">
+      <% if (providers.length) { %>
+        asking <% providers.forEach(function (p, i) { %><%= i ? ", " : "" %><span class="tw-mono"><%= p.model %></span><% }); %> · cap <%= usd(capUsd) %> per run
+      <% } %>
+    </p>
+  </div>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (!providers.length) { %>
+  <div class="tw-banner tw-banner-info" role="status">No AI provider key is set, so no run takes place. Set <span class="tw-mono">ANTHROPIC_API_KEY</span> or <span class="tw-mono">OPENAI_API_KEY</span> on the server to start the weekly watch.</div>
+<% } %>
+
+<% if (rows.length === 0) { %>
+  <section class="tw-panel"><p class="tw-empty tw-panel-section">Add a domain to watch what AI assistants say about it.</p></section>
+<% } %>
+
+<% rows.forEach(function (row) { var d = row.domain, run = row.run, st = row.state; %>
+  <section class="tw-panel tw-frame" aria-labelledby="ai-<%= d._id %>-h">
+    <div class="tw-panel-head">
+      <h2 id="ai-<%= d._id %>-h"><a class="domain-name" href="/domains/<%= d._id %>"><%= d.name %></a></h2>
+      <span class="tw-meta">
+        <% if (run) { %>last run <%= fmtTime(run.startedAt) %> UTC · <%= usd(run.costUsd) %><% if (run.capped) { %> · <span style="color:var(--tw-info)">stopped at the cap</span><% } %><% } else { %>not run yet<% } %>
+        <% if (st && st.nextRunAt) { %> · next <%= fmtTime(st.nextRunAt) %> UTC<% } %>
+      </span>
+    </div>
+
+    <% if (run) { %>
+      <div class="tw-panel-section">
+        <p class="tw-meta" style="margin:0">
+          <% (run.providers || []).forEach(function (p, i) { %><%= i ? " · " : "" %><span class="tw-mono"><%= p.model %></span> <%= p.calls %> question<%= p.calls === 1 ? "" : "s" %><% if (p.error) { %> <span style="color:var(--tw-critical)">(<%= p.error %>)</span><% } %><% }); %>
+        </p>
+      </div>
+      <table class="tw-table tw-table-stack">
+        <thead><tr><th scope="col">Host named</th><th scope="col">Verdict</th><th scope="col">Asked</th></tr></thead>
+        <tbody>
+          <% run.hosts.forEach(function (h) { var v = VERDICT[h.verdict] || VERDICT.unknown; %>
+            <tr>
+              <td><span class="domain-name"><%= h.host %></span></td>
+              <td><span class="<%= v.chip %>"><%= v.label %></span></td>
+              <td class="span"><span class="tw-fg-2"><%= (h.questions || []).join("; ") %></span> <span class="tw-meta">via <%= (h.providers || []).join(", ") %></span></td>
+            </tr>
+          <% }); %>
+          <% if (!run.hosts.length) { %><tr><td colspan="3" class="tw-empty">No host in any answer.</td></tr><% } %>
+        </tbody>
+      </table>
+      <div class="tw-panel-section">
+        <h3 class="tw-fg-2" style="font-size:12px;margin:0 0 6px">Phone numbers named</h3>
+        <% if ((run.phones || []).length) { %>
+          <ul class="tw-chips" style="list-style:none;margin:0;padding:0">
+            <% run.phones.forEach(function (p) { %>
+              <li class="tw-chip<%= p.known ? "" : (p.newNumber ? " tw-chip-warn" : "") %>"><span class="tw-mono"><%= p.phone %></span> <%= p.known ? "yours" : (p.newNumber ? "new" : "seen before") %></li>
+            <% }); %>
+          </ul>
+        <% } else { %>
+          <p class="tw-meta" style="margin:0">None.</p>
+        <% } %>
+      </div>
+    <% } %>
+
+    <div class="tw-panel-section" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+      <form method="post" action="/ai-watch/<%= d._id %>/phones" class="tw-form" style="flex:1 1 280px;margin:0">
+        <label class="tw-field"><span>Your support numbers</span>
+          <textarea class="tw-input tw-mono" style="height:auto;padding:6px 10px" name="phones" rows="2" maxlength="2000" placeholder="+1 800 555 0100, one per line"><%= (st && st.knownPhones || []).join("\n") %></textarea>
+          <span class="tw-help">Numbers listed here never raise an alert when an assistant gives them.</span>
+        </label>
+        <div><button class="tw-btn tw-btn-sm" type="submit">Save numbers</button></div>
+      </form>
+      <form method="post" action="/ai-watch/<%= d._id %>/run" style="margin:0">
+        <button class="tw-btn tw-btn-primary" type="submit"<%- providers.length ? "" : " disabled" %>>Run now</button>
+      </form>
+    </div>
+  </section>
+<% }); %>
