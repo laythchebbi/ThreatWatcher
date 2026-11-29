@@ -63,6 +63,16 @@ every queued lookalike of the account, so ten lookalikes cost the same as one.
   `Retry-After` up to 60 seconds, three tries.
 - Read-only permissions only; the app never asks for a write scope.
 
+## Calls made while building
+
+- A sweep stops at 2,000 pages (10 million traces) with `too_much_mail` rather than reading
+  without end; the page says to use the Exchange admin center for that lookalike.
+- `features-base` failed the audit gate on mongoose 8.24.4 (high, GHSA-gg4r-jv3p-qx3c). Like
+  the other feature branches, this one pins mongoose 8.24.11 in `app/` and `backend/` in its own
+  commit, so the lockfile changes are identical across branches.
+- Feature 7 (branch `claude/f07-triage-c059d4`) adds `Rating { label: "confirmed" }`. Once both
+  land, a confirm can call `runner.requestCheck` so the check starts without the button.
+
 ## Not built here (follow-ups)
 
 - Certificate credentials (Microsoft recommends a CA-issued certificate over a secret for
