@@ -1,3 +1,5 @@
+const crypto = require("node:crypto");
+
 const LEVELS = ["low", "medium", "high", "critical"];
 
 /** Base severity per event kind (spec 7.3, Plan 1 subset). */
@@ -53,4 +55,7 @@ function eventSeverity(kind, sighting, ctx = {}) {
   return level;
 }
 
-module.exports = { LEVELS, BASE, bump, compare, eventSeverity };
+/** Stable fingerprint of a mention excerpt: a changed hash is a changed mention. */
+const hashExcerpt = (excerpt) => crypto.createHash("sha256").update(String(excerpt)).digest("hex");
+
+module.exports = { LEVELS, BASE, bump, compare, eventSeverity, hashExcerpt };

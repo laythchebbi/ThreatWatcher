@@ -1,5 +1,5 @@
-const crypto = require("node:crypto");
-const { compare, bump } = require("./severity");
+const { compare, bump, hashExcerpt } = require("./severity");
+const { writeMentions, leakEventPayload } = require("./mention-writer");
 const { splitDomain } = require("./permute");
 
 const EXCERPT_RADIUS = 200;
@@ -53,8 +53,6 @@ function mentionSeverity({ matchedTerms, excerpt, domainName, customerTerms = []
   return level;
 }
 
-const hashExcerpt = (excerpt) => crypto.createHash("sha256").update(String(excerpt)).digest("hex");
-
 /**
  * Pure diff of mention candidates against stored mentions. A changed excerpt
  * re-raises even a dismissed mention; an unchanged one is silent.
@@ -94,12 +92,7 @@ function diffMentions(previous, candidates, now) {
       sourceRef: c.sourceRef,
       kind: "leak_mention",
       severity: c.severity,
-      payload: {
-        source: c.source,
-        sourceRef: c.sourceRef,
-        matchedTerms: c.matchedTerms,
-        excerpt: c.excerpt.slice(0, 240),
-      },
+      payload: leakEventPayload(c),
     });
   }
   return { upserts, events };
@@ -159,7 +152,6 @@ async function runLeaks(domain, opts) {
     buckets,
     cache,
   } = opts;
-  const { Mention, Event } = models;
   const terms = [...new Set([splitDomain(domain.name).label, ...(domain.terms || [])])];
   const candidates = [];
   for (const source of leakSources) {
@@ -167,42 +159,7 @@ async function runLeaks(domain, opts) {
       ...(await source.find({ domain, terms, since, models, fetchImpl, buckets, cache }))
     );
   }
-  const previous = await Mention.find({ domainId: domain._id }).lean();
-  const { upserts, events } = diffMentions(previous, candidates, now);
-  if (upserts.length) {
-    await Mention.bulkWrite(
-      upserts.map((m) => {
-        const { _id, userId, domainId, createdAt, updatedAt, __v, ...fields } = m;
-        return {
-          updateOne: {
-            filter: { domainId: domain._id, sourceRef: m.sourceRef },
-            update: { $set: fields, $setOnInsert: { userId: domain.userId, domainId: domain._id } },
-            upsert: true,
-          },
-        };
-      }),
-      { ordered: false }
-    );
-  }
-  if (events.length) {
-    const rows = await Mention.find(
-      { domainId: domain._id, sourceRef: { $in: events.map((e) => e.sourceRef) } },
-      { sourceRef: 1 }
-    ).lean();
-    const idByRef = new Map(rows.map((r) => [r.sourceRef, r._id]));
-    await Event.insertMany(
-      events.map((e) => ({
-        userId: domain.userId,
-        domainId: domain._id,
-        mentionId: idByRef.get(e.sourceRef),
-        kind: e.kind,
-        severity: e.severity,
-        at: now,
-        payload: baseline ? { ...e.payload, baseline: true } : e.payload,
-      }))
-    );
-  }
-  return { mentions: upserts.length, events: events.length };
+  return writeMentions(domain, candidates, { models, now, baseline });
 }
 
 module.exports = {
