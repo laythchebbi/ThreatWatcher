@@ -34,6 +34,7 @@ services:
       - traefik.http.routers.tw.entrypoints=https
       - traefik.http.routers.tw.tls=true
       - traefik.http.routers.tw.tls.certresolver=letsencrypt
+      - traefik.http.routers.tw.tls.domains[0].main=${TW_HOST}
       - traefik.http.routers.tw.middlewares=tw-gate
       - traefik.http.middlewares.tw-gate.basicauth.users=${TW_BASIC_AUTH}
       - traefik.http.services.tw.loadbalancer.server.port=3000
