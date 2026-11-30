@@ -27,3 +27,6 @@ coverage/
 .superpowers/
 # impeccable design-skill snapshots (local tool output)
 .impeccable/
+
+# Server-side deploy settings (secrets)
+deploy/app.env
