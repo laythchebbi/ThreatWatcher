@@ -20,9 +20,13 @@ const tenant = require("./services/tenant");
 const { runTenantChecks } = require("./services/tenant/run");
 const { createTenantScheduler } = require("./services/tenant/scheduler");
 const { createIntelJob } = require("./services/intel/job");
+const models = require("./models");
+const { ensureBuiltinSources, createSourceScheduler } = require("./services/darkweb/job");
 
 async function start() {
   await db.connect();
+  // One-off data setup runs here, before any scheduler starts.
+  await ensureBuiltinSources({ models, enabled: env.RANSOMLOOK_ENABLED });
   await mlBridge.start();
 
   const scheduler = createScheduler({
@@ -34,6 +38,9 @@ async function start() {
     },
   });
   scheduler.start();
+  // Dark web sources: RansomLook, Telegram, web and onion readers, matched right after each read.
+  const sources = createSourceScheduler({ deps: { models } });
+  sources.start();
   const supplierAlerts = createSupplierAlertJob();
   supplierAlerts.start();
   const people = createPeopleScheduler({
@@ -75,6 +82,7 @@ async function start() {
     logger.info({ signal }, "shutting down");
     server.close(async () => {
       await scheduler.stop().catch(() => {});
+      await sources.stop().catch(() => {});
       await supplierAlerts.stop().catch(() => {});
       await people.stop().catch(() => {});
       await codeWatch.stop().catch(() => {});
