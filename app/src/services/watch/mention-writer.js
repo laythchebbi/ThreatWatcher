@@ -1,4 +1,5 @@
-const { compare, hashExcerpt } = require("./severity");
+const { Types } = require("mongoose");
+const { LEVELS, hashExcerpt } = require("./severity");
 
 /**
  * @typedef {{ source: string, sourceRef: string, excerpt: string, matchedTerms: string[], severity: string, link?: string }} MentionCandidate
@@ -17,13 +18,58 @@ function leakEventPayload(c) {
 const isDuplicateKey = (err) => Boolean(err) && /** @type {any} */ (err).code === 11000;
 
 /**
+ * Update pipeline for one candidate. The severity is the higher of the stored one
+ * and the candidate's, computed by the server inside the same conditional write,
+ * so a concurrent or earlier write is never lowered. Every caller-derived string
+ * goes through `$literal` (an excerpt starting with "$" would otherwise be read as
+ * a field path), and ids and dates are typed here because Mongoose does not cast
+ * pipeline updates. `domainId` and `sourceRef` on insert come from the filter's
+ * equality fields.
+ * @param {any} domain
+ * @param {MentionCandidate} c
+ * @param {string} excerptHash
+ * @param {Date} now
+ */
+function mentionPipeline(domain, c, excerptHash, now) {
+  const levels = { $literal: LEVELS };
+  const candidateSeverity = { $literal: c.severity };
+  /** @type {Record<string, any>} */
+  const set = {
+    userId: { $ifNull: ["$userId", new Types.ObjectId(String(domain.userId))] },
+    firstSeenAt: { $ifNull: ["$firstSeenAt", now] },
+    createdAt: { $ifNull: ["$createdAt", now] },
+    source: { $literal: c.source },
+    state: { $literal: "open" },
+    lastSeenAt: now,
+    excerpt: { $literal: c.excerpt },
+    excerptHash: { $literal: excerptHash },
+    matchedTerms: { $literal: c.matchedTerms },
+    severity: {
+      $cond: [
+        {
+          $gt: [
+            { $indexOfArray: [levels, "$severity"] },
+            { $indexOfArray: [levels, candidateSeverity] },
+          ],
+        },
+        "$severity",
+        candidateSeverity,
+      ],
+    },
+  };
+  if (c.link) set.link = { $literal: c.link };
+  return [{ $set: set }];
+}
+
+/**
  * Persist mention candidates for one domain and raise a `leak_mention` event for
  * each one that is new or whose excerpt changed (spec 7.5). "New or changed" is
  * decided by one conditional upsert per candidate, filtered on a different
  * excerpt hash, so two writers racing on the same item raise one event: the
  * loser either matches nothing and hits the unique `{ domainId, sourceRef }`
  * index (E11000) or finds the hash already written. A changed excerpt re-opens
- * a dismissed mention; the stored severity is never lowered.
+ * a dismissed mention and takes the candidate's source; the stored severity is
+ * never lowered.
  * @param {any} domain
  * @param {MentionCandidate[]} candidates
  * @param {{ models: any, now?: Date, baseline?: boolean }} opts
@@ -32,42 +78,19 @@ const isDuplicateKey = (err) => Boolean(err) && /** @type {any} */ (err).code ==
 async function writeMentions(domain, candidates, { models, now = new Date(), baseline = false }) {
   const { Mention, Event } = models;
   if (!candidates.length) return { mentions: 0, events: 0 };
-  const stored = await Mention.find(
-    { domainId: domain._id, sourceRef: { $in: candidates.map((c) => c.sourceRef) } },
-    { sourceRef: 1, severity: 1 }
-  ).lean();
-  const storedByRef = new Map(stored.map((m) => [m.sourceRef, m]));
+  const at = new Date(now);
+  const domainId = new Types.ObjectId(String(domain._id));
 
   const events = [];
   let mentions = 0;
   let failure = null;
   for (const c of candidates) {
     const excerptHash = hashExcerpt(c.excerpt);
-    const prev = storedByRef.get(c.sourceRef);
-    const severity = prev && compare(prev.severity, c.severity) > 0 ? prev.severity : c.severity;
-    /** @type {Record<string, any>} */
-    const fields = {
-      state: "open",
-      lastSeenAt: now,
-      excerpt: c.excerpt,
-      excerptHash,
-      matchedTerms: c.matchedTerms,
-      severity,
-    };
-    if (c.link) fields.link = c.link;
     let res;
     try {
       res = await Mention.updateOne(
-        { domainId: domain._id, sourceRef: c.sourceRef, excerptHash: { $ne: excerptHash } },
-        {
-          $set: fields,
-          $setOnInsert: {
-            userId: domain.userId,
-            domainId: domain._id,
-            source: c.source,
-            firstSeenAt: now,
-          },
-        },
+        { domainId, sourceRef: c.sourceRef, excerptHash: { $ne: excerptHash } },
+        mentionPipeline(domain, c, excerptHash, at),
         { upsert: true }
       );
     } catch (err) {
@@ -78,13 +101,9 @@ async function writeMentions(domain, candidates, { models, now = new Date(), bas
       continue;
     }
     if (res.upsertedCount + res.modifiedCount === 0) continue;
-    let mentionId = res.upsertedId || prev?._id;
+    let mentionId = res.upsertedId;
     if (!mentionId) {
-      // Inserted by another writer after our read, then changed by this write.
-      const row = await Mention.findOne(
-        { domainId: domain._id, sourceRef: c.sourceRef },
-        { _id: 1 }
-      ).lean();
+      const row = await Mention.findOne({ domainId, sourceRef: c.sourceRef }, { _id: 1 }).lean();
       mentionId = row?._id;
     }
     mentions += 1;
@@ -95,7 +114,7 @@ async function writeMentions(domain, candidates, { models, now = new Date(), bas
       mentionId,
       kind: "leak_mention",
       severity: c.severity,
-      at: now,
+      at,
       payload: baseline ? { ...payload, baseline: true } : payload,
     });
   }

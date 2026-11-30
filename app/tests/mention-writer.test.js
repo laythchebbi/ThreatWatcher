@@ -130,3 +130,70 @@ test("two writers with the same new candidate give exactly one mention and one e
   assert.equal(await Mention.countDocuments({ domainId: domain._id }), 1);
   assert.equal(await Event.countDocuments({ domainId: domain._id }), 1);
 });
+
+test("two changes to one ref in one batch keep the higher severity", async (t) => {
+  const { Mention, Event, domain } = await seed(t);
+  const res = await writeMentions(
+    domain,
+    [cand("first", { severity: "critical" }), cand("second", { severity: "medium" })],
+    { models: { Mention, Event }, now }
+  );
+  assert.deepEqual(res, { mentions: 2, events: 2 });
+  const m = await Mention.findOne({ domainId: domain._id }).lean();
+  assert.equal(m.excerpt, "second");
+  assert.equal(m.severity, "critical");
+});
+
+test("a writer whose write lands after another's higher severity does not lower it", async (t) => {
+  const { Mention, Event, domain } = await seed(t);
+  await writeMentions(domain, [cand("e1")], { models: { Mention, Event }, now });
+  // Y is held right before its write; X writes critical meanwhile; then Y writes medium.
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((r) => (release = () => r(undefined)));
+  let reachedWrite = () => {};
+  const atWrite = new Promise((r) => (reachedWrite = () => r(undefined)));
+  const heldMention = Object.create(Mention);
+  heldMention.updateOne = async (...args) => {
+    reachedWrite();
+    await gate;
+    return Mention.updateOne(...args);
+  };
+  const y = writeMentions(domain, [cand("e3")], { models: { Mention: heldMention, Event }, now });
+  await atWrite;
+  await writeMentions(domain, [cand("e2", { severity: "critical" })], {
+    models: { Mention, Event },
+    now,
+  });
+  release();
+  assert.deepEqual(await y, { mentions: 1, events: 1 });
+  const m = await Mention.findOne({ domainId: domain._id }).lean();
+  assert.equal(m.excerpt, "e3");
+  assert.equal(m.severity, "critical", "never lowered by a concurrent writer");
+});
+
+test("an excerpt that looks like a field path is stored as text", async (t) => {
+  const { Mention, Event, domain } = await seed(t);
+  await writeMentions(domain, [cand("$excerpt", { matchedTerms: ["$state"], link: "$$ROOT" })], {
+    models: { Mention, Event },
+    now,
+  });
+  const m = await Mention.findOne({ domainId: domain._id }).lean();
+  assert.equal(m.excerpt, "$excerpt");
+  assert.deepEqual(m.matchedTerms, ["$state"]);
+  assert.equal(m.link, "$$ROOT");
+});
+
+test("a change takes the candidate's source over a legacy row", async (t) => {
+  const { Mention, Event, domain } = await seed(t);
+  const models = { Mention, Event };
+  await writeMentions(domain, [cand("old", { source: "darkweb", sourceRef: "onion:ab12" })], {
+    models,
+    now,
+  });
+  await writeMentions(domain, [cand("new", { source: "onion", sourceRef: "onion:ab12" })], {
+    models,
+    now,
+  });
+  assert.equal((await Mention.findOne({ domainId: domain._id }).lean()).source, "onion");
+});
