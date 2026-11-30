@@ -7,7 +7,8 @@ Usage, from a scratch directory:
   npm pack @fontsource/jetbrains-mono@5.3.0 @fontsource/ibm-plex-sans@5.3.0
   mkdir jbm plex && tar -xzf fontsource-jetbrains-mono-5.3.0.tgz -C jbm \
     && tar -xzf fontsource-ibm-plex-sans-5.3.0.tgz -C plex
-  python3 <repo>/app/scripts/build-briefing-fonts.py jbm/package plex/package <repo>/app/data/pdf-fonts
+  python3 <repo>/app/scripts/build-briefing-fonts.py \
+    jbm/package plex/package <repo>/app/data/pdf-fonts
 """
 
 import os
@@ -21,7 +22,10 @@ from fontTools.ttLib import TTFont
 FACES = {
     "jetbrains-mono-700.ttf": (
         "jbm",
-        [f"jetbrains-mono-{s}-700-normal.woff2" for s in ("latin", "latin-ext", "cyrillic", "greek")],
+        [
+            f"jetbrains-mono-{s}-700-normal.woff2"
+            for s in ("latin", "latin-ext", "cyrillic", "greek")
+        ],
     ),
     "ibm-plex-sans-400.ttf": (
         "plex",
