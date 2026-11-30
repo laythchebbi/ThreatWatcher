@@ -314,5 +314,6 @@ module.exports = {
   termRegex,
   makePinnedDispatcher,
   guardHost,
+  readCapped,
   USER_AGENT,
 };
