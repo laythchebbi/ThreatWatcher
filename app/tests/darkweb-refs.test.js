@@ -17,6 +17,7 @@ test("isOnionHost matches .onion hosts case-insensitively", () => {
   assert.equal(isOnionHost("example.com"), false);
   assert.equal(isOnionHost("onion.example.com"), false);
   assert.equal(isOnionHost(""), false);
+  assert.equal(isOnionHost("x.onion."), true);
 });
 
 test("redactOnion replaces v3 and v2 hosts and keeps scheme and path", () => {
@@ -94,4 +95,31 @@ test("mentionSourceFor maps kinds and defaults to darkweb", () => {
   assert.equal(mentionSourceFor({ sourceKind: "web" }), "web");
   assert.equal(mentionSourceFor({ sourceKind: "onion" }), "onion");
   assert.equal(mentionSourceFor({ pageUrl: "http://x.onion" }), "darkweb");
+});
+
+test("trailing-dot onion hosts are not a bypass", () => {
+  assert.equal(itemLink({ sourceKind: "web", pageUrl: "http://x.onion./a" }), null);
+  assert.ok(!itemRef({ sourceKind: "web", pageUrl: "http://x.onion./a" }).includes(".onion"));
+});
+
+test("itemLink drops credentials", () => {
+  assert.equal(
+    itemLink({ sourceKind: "web", pageUrl: "https://user:pw@example.com/a" }),
+    "https://example.com/a"
+  );
+});
+
+test("redactOnion only redacts hosts whose last label is onion", () => {
+  assert.equal(
+    redactOnion("see example.onion.com and my.onion.org."),
+    "see example.onion.com and my.onion.org."
+  );
+  assert.equal(redactOnion("it was at x.onion."), "it was at [onion address].");
+});
+
+test("itemRef never contains an onion address", () => {
+  for (const sourceKind of ["web", "telegram", "onion", undefined]) {
+    const ref = itemRef({ sourceKind, pageUrl: `http://forum.${V3}.onion/a` });
+    assert.match(ref, /^onion:[0-9a-f]{16}$/);
+  }
 });

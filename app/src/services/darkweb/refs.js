@@ -6,7 +6,7 @@ const { createHash } = require("node:crypto");
 
 const REDACTION = "[onion address]";
 // A run of host labels ending in .onion, subdomains included.
-const ONION_HOST = /(?<![a-z0-9-])(?:[a-z0-9-]+\.)+onion(?![a-z0-9-])/gi;
+const ONION_HOST = /(?<![a-z0-9-])(?:[a-z0-9-]+\.)+onion(?![a-z0-9-])(?!\.[a-z0-9-])/gi;
 
 /**
  * @typedef {object} DarkwebItem
@@ -25,7 +25,7 @@ function sha16(s) {
 
 /** @param {string} host */
 function isOnionHost(host) {
-  return /\.onion$/i.test(String(host || ""));
+  return /\.onion\.*$/i.test(String(host || ""));
 }
 
 /** @param {string | null | undefined} text */
@@ -36,14 +36,18 @@ function redactOnion(text) {
 
 /** @param {DarkwebItem} page */
 function itemRef(page) {
+  const hashed = `onion:${sha16(page.pageUrl || "")}`;
   switch (page.sourceKind) {
     case "telegram":
-    case "web":
-      return page.pageUrl || "";
+    case "web": {
+      const url = page.pageUrl || "";
+      // No ref may ever carry an onion address.
+      return clearnetUrl(url) === null && /\.onion(?![a-z0-9-])/i.test(url) ? hashed : url;
+    }
     case "ransomlook":
       return `ransomlook:${page.group || ""}:${sha16(page.title || "")}`;
     default:
-      return `onion:${sha16(page.pageUrl || "")}`;
+      return hashed;
   }
 }
 
@@ -55,7 +59,10 @@ function clearnetUrl(url) {
   try {
     const u = new URL(String(url));
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-    return isOnionHost(u.hostname) ? null : String(url);
+    if (isOnionHost(u.hostname)) return null;
+    u.username = "";
+    u.password = "";
+    return u.href;
   } catch {
     return null;
   }
