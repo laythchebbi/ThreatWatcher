@@ -37,6 +37,23 @@ const schema = z
           .map((x) => x.trim().toLowerCase())
           .filter(Boolean)
       ),
+    // Operators: comma-separated emails. A verified account on this list gets the /admin pages.
+    ADMIN_EMAILS: z
+      .string()
+      .optional()
+      .transform((v) =>
+        String(v || "")
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    // SOCKS5 proxy for .onion fetches (e.g. socks5h://127.0.0.1:9050). Unset = onion sources stay idle.
+    TOR_SOCKS_URL: z.string().optional(),
+    // RansomLook ransomware leak-site feed. On by default; "false" turns it off.
+    RANSOMLOOK_ENABLED: z
+      .string()
+      .transform((v) => !/^(false|0|no|off)$/i.test(v.trim()))
+      .default(true),
     // Express "trust proxy": false (direct), "loopback" (nginx on the same host), a hop count, or a CIDR.
     TRUST_PROXY: z
       .string()

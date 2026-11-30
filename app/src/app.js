@@ -10,6 +10,8 @@ const logger = require("./logger");
 const requestId = require("./middleware/request-id");
 const errors = require("./middleware/errors");
 const { readSession } = require("./middleware/session");
+const { isAdmin, requireAdmin } = require("./middleware/admin");
+const { requireAuth } = require("./middleware/session");
 const { originCheck } = require("./middleware/origin-check");
 const authRoutes = require("./routes/auth");
 const dashboardRoutes = require("./routes/dashboard");
@@ -77,6 +79,7 @@ function createApp() {
   app.use(mspMiddleware.mspContext);
   app.use((req, res, next) => {
     res.locals.user = req.user;
+    res.locals.isAdmin = isAdmin(req.user);
     next();
   });
   app.use(originCheck(env.BASE_URL));
@@ -107,6 +110,8 @@ function createApp() {
   app.use("/compliance", require("./routes/compliance"));
   app.use("/blocking", require("./routes/blocking"));
   app.use("/dns-filters", require("./routes/dnsfilters").router);
+  // Operator pages (Task 12 adds the routes); a non-admin sees the normal 404.
+  app.use("/admin", requireAuth, requireAdmin);
   app.use(require("./routes/reach"));
   app.use("/tenant", require("./routes/tenant"));
   app.use("/msp", require("./routes/msp"));
