@@ -7,9 +7,9 @@ own Compose project beside the Coolify apps; Coolify does not manage it.
 - `app`: the v2 app (`app/` workspace) with a Python venv holding dnstwist. Port 3000 is only
   reachable through Traefik.
 - `mongo`: MongoDB 8.0 on a private network, data in the `threat-watcher_mongo-data` volume.
-- Traefik puts HTTP basic auth (`tw-gate`) in front of the whole site, so only people with the
-  gate password reach the app's own sign-in. The gate also blocks the public parts (free scan,
-  "Is this really us?" page, clone beacon, DNS-filter feeds, MCP endpoint) until it is removed.
+- The app's own sign-in is the front door. `SIGNUP_ALLOWED` in `app.env` limits who can create
+  an account. (Until 2026-11-30 a Traefik basic-auth gate sat in front; it was removed when the
+  allowlist shipped.)
 
 ## Files on the server (`/opt/threat-watcher/deploy/`, not in git)
 
@@ -17,10 +17,7 @@ own Compose project beside the Coolify apps; Coolify does not manage it.
 
 ```
 TW_HOST=threatwatcher.laythchebbi.com
-TW_BASIC_AUTH='<user>:<apr1 hash from: openssl passwd -apr1>'
 ```
-
-Keep the single quotes: the hash contains `$`.
 
 `app.env`, the app's settings (same names as `app/.env.example`):
 
@@ -29,6 +26,10 @@ BASE_URL=https://threatwatcher.laythchebbi.com
 SESSION_PASSWORD=<openssl rand -base64 48>
 TRUST_PROXY=1
 ```
+
+`SIGNUP_ALLOWED` limits sign-up to listed emails and `@domains`. To create an account without
+email, run `sudo docker compose exec app node scripts/create-account.js <email>`: it prints a
+one-time link (one hour) where the owner sets the password.
 
 `TRUST_PROXY=1` trusts one hop (Traefik), so rate limits see the client IP. Add `SMTP_URL`,
 `MAIL_FROM` and API keys there when needed; without `SMTP_URL` mail is logged, not sent.

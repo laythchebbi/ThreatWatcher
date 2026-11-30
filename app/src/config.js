@@ -27,6 +27,16 @@ const schema = z
     // Sender for every email; required as soon as SMTP_URL turns real sending on.
     MAIL_FROM: z.string().optional(),
     CERTSPOTTER_API_KEY: z.string().optional(),
+    // Who may sign up: comma-separated emails and @domains. Empty or unset = anyone.
+    SIGNUP_ALLOWED: z
+      .string()
+      .optional()
+      .transform((v) =>
+        String(v || "")
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean)
+      ),
     // Express "trust proxy": false (direct), "loopback" (nginx on the same host), a hop count, or a CIDR.
     TRUST_PROXY: z
       .string()

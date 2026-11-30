@@ -1,7 +1,6 @@
 # Threat Watcher on a host where Coolify's Traefik owns ports 80 and 443 (network "coolify").
 # The app joins that network for routing; MongoDB stays on a private network with no port.
-# Needs deploy/.env (see README.md): TW_HOST, TW_BASIC_AUTH, and app/.env-style settings
-# in deploy/app.env.
+# Needs deploy/.env (see README.md): TW_HOST, and app/.env-style settings in deploy/app.env.
 name: threat-watcher
 
 services:
@@ -35,8 +34,6 @@ services:
       - traefik.http.routers.tw.tls=true
       - traefik.http.routers.tw.tls.certresolver=letsencrypt
       - traefik.http.routers.tw.tls.domains[0].main=${TW_HOST}
-      - traefik.http.routers.tw.middlewares=tw-gate
-      - traefik.http.middlewares.tw-gate.basicauth.users=${TW_BASIC_AUTH}
       - traefik.http.services.tw.loadbalancer.server.port=3000
 
 volumes:

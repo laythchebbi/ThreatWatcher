@@ -42,6 +42,39 @@ async function signup({ email, password }) {
   return user;
 }
 
+/**
+ * May this address sign up? An entry is an exact address or "@domain" (that domain only, not
+ * its subdomains). An empty list means open sign-up.
+ * @param {string} email
+ * @param {string[]} [list]
+ */
+function signupAllowed(email, list = env.SIGNUP_ALLOWED) {
+  if (!list || !list.length) return true;
+  const e = normaliseEmail(email);
+  const domain = e.slice(e.lastIndexOf("@"));
+  return list.includes(e) || list.includes(domain);
+}
+
+/**
+ * Operator-created account (scripts/create-account.js): verified at once, no usable password,
+ * and a one-time link (the reset flow) where the owner sets one. Works without SMTP.
+ * @returns {Promise<{ user: any, link: string }>}
+ */
+async function createAccount(email) {
+  const normalised = normaliseEmail(email);
+  if (await User.findOne({ email: normalised })) throw new Error(`${normalised} already exists`);
+  const { token, hash } = createToken();
+  const user = await User.create({
+    email: normalised,
+    // Random secret nobody knows: sign-in is impossible until the link sets a password.
+    passwordHash: await hashPassword(crypto.randomBytes(32).toString("base64url")),
+    emailVerifiedAt: new Date(),
+    resetTokenHash: hash,
+    resetTokenExpiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+  });
+  return { user, link: `${env.BASE_URL}/reset/${token}` };
+}
+
 /** Unknown email still pays one scrypt so timing does not reveal accounts. */
 async function login({ email, password }) {
   const user = await User.findOne({ email: normaliseEmail(email) });
@@ -107,6 +140,8 @@ async function completeReset({ token, password }) {
 }
 
 module.exports = {
+  signupAllowed,
+  createAccount,
   normaliseEmail,
   createToken,
   hashToken,
