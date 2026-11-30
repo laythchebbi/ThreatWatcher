@@ -233,3 +233,56 @@ test("case numbers follow creation order and survive deleting an earlier domain"
   const third = await Domain.findOne({ name: "third-brand.com" });
   assert.equal(third.target, 3, "new domains take max + 1, not a reused number");
 });
+
+test("the status endpoint briefs what the finished watch found since the page asked", async (t) => {
+  const { fetchWithCookies, Domain, Event, domain, user } = await setup(t);
+  // An hour ahead, clear of the events the shared setup creates.
+  const since = new Date(Date.now() + 3600_000);
+  const ev = (kind, severity, offset) => ({
+    userId: user._id,
+    domainId: domain._id,
+    kind,
+    severity,
+    at: new Date(since.getTime() + offset),
+    payload: { lookalike: `x${offset}.com` },
+  });
+  await Event.create([
+    ev("new_lookalike", "high", 1000),
+    ev("new_lookalike", "low", 2000),
+    ev("dns_live", "medium", 3000),
+    ev("new_lookalike", "critical", -10_000), // before the watch: not counted
+  ]);
+  await Domain.updateOne({ _id: domain._id }, { lastWatchedAt: new Date() });
+  const url = `/domains/${domain._id}/status?since=${encodeURIComponent(since.toISOString())}`;
+  const body = await (await fetchWithCookies(url, json)).json();
+  assert.deepEqual(body.found, { events: 3, newLookalikes: 2, urgent: 1 });
+
+  const plain = await (await fetchWithCookies(`/domains/${domain._id}/status`, json)).json();
+  assert.equal(plain.found, null, "no since, no briefing");
+  const bad = await (
+    await fetchWithCookies(`/domains/${domain._id}/status?since=nope`, json)
+  ).json();
+  assert.equal(bad.found, null);
+});
+
+test("empty New and Changed tabs say when the next watch looks again", async (t) => {
+  const { fetchWithCookies, Domain, user } = await setup(t);
+  const next = new Date("2031-01-02T03:04:00Z");
+  const fresh = await Domain.create({
+    userId: user._id,
+    name: "quiet-corp.com",
+    nextWatchAt: next,
+    lastWatchedAt: new Date(),
+    baselineDoneAt: new Date(),
+  });
+  const html = await (await fetchWithCookies(`/domains/${fresh._id}`)).text();
+  assert.match(
+    html,
+    /No lookalike first seen in the last 7 days\. Next watch 2031-01-02 03:04 UTC\./
+  );
+  assert.match(
+    html,
+    /No lookalike changed its DNS in the last 7 days\. Next watch 2031-01-02 03:04 UTC\./
+  );
+  assert.match(html, /Nothing ignored\./, "tabs a watch cannot fill keep their plain copy");
+});

@@ -300,12 +300,37 @@ router.post("/:id/mentions/:mid/:action(dismiss|reopen)", loadDomain, async (req
 });
 
 /** Polled by the domain page while a watch runs (public/js/app.js); no page reload. */
-router.get("/:id/status", loadDomain, (req, res) => {
-  res.json({
-    watching: watchState(req.domain),
-    lastWatchedAt: req.domain.lastWatchedAt || null,
-    nextWatchAt: req.domain.nextWatchAt || null,
-  });
+router.get("/:id/status", loadDomain, async (req, res, next) => {
+  try {
+    const watching = watchState(req.domain);
+    // With ?since (when the page started waiting), brief what the watch found meanwhile.
+    const since = req.query.since ? new Date(String(req.query.since)) : null;
+    let found = null;
+    if (since && !Number.isNaN(since.getTime()) && !watching) {
+      const events = await Event.find(
+        { domainId: req.domain._id, at: { $gte: since } },
+        { kind: 1, severity: 1, "payload.lookalike": 1 }
+      ).lean();
+      const urgent = new Set(
+        events
+          .filter((e) => e.severity === "critical" || e.severity === "high")
+          .map((e) => e.payload?.lookalike || String(e._id))
+      );
+      found = {
+        events: events.length,
+        newLookalikes: events.filter((e) => e.kind === "new_lookalike").length,
+        urgent: urgent.size,
+      };
+    }
+    res.json({
+      watching,
+      lastWatchedAt: req.domain.lastWatchedAt || null,
+      nextWatchAt: req.domain.nextWatchAt || null,
+      found,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post("/:id/scan", loadDomain, async (req, res, next) => {

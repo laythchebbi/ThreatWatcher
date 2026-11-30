@@ -55,6 +55,11 @@ router.get("/", requireAuth, async (req, res, next) => {
         domainName: domainNames.get(String(e.domainId)),
         isNew: Boolean(req.user.prevVisitAt && e.at > req.user.prevVisitAt),
       })),
+      // "Nothing new since your last visit": a quiet night should read as quiet, at a glance.
+      quietSince:
+        req.user.prevVisitAt && !events.some((e) => e.at > req.user.prevVisitAt)
+          ? req.user.prevVisitAt
+          : null,
     });
   } catch (err) {
     next(err);

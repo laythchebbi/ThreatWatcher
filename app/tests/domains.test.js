@@ -121,3 +121,54 @@ test("dashboard marks events newer than the previous visit, and only those", asy
   assert.match(row("TLS certificate issued"), /data-new/);
   assert.doesNotMatch(row("Now resolves in DNS"), /data-new/);
 });
+
+test("a quiet dashboard says nothing is new since the last visit, and only when it is so", async (t) => {
+  const { fetchWithCookies, User, Domain, Event, Sighting } = await signedIn(t);
+  const user = await User.findOne({ email: "d@example.com" });
+  const domain = await Domain.create({ userId: user._id, name: "acme-corp.com" });
+  const now = Date.now();
+  const ev = (ago) => ({
+    userId: user._id,
+    domainId: domain._id,
+    kind: "dns_live",
+    severity: "medium",
+    at: new Date(now - ago),
+    payload: { lookalike: "acme-c0rp.com" },
+  });
+  await Event.create(ev(2 * 3600_000));
+  const visit = new Date(now - 3600_000);
+  await User.updateOne(
+    { _id: user._id },
+    { prevVisitAt: visit, lastSeenAt: new Date(now - 5 * 60_000) }
+  );
+  const quiet = await (await fetchWithCookies("/")).text();
+  const when = visit.toISOString().slice(0, 16).replace("T", " ");
+  assert.match(
+    quiet,
+    new RegExp(`Nothing new since your last visit at <span class="tw-mono">${when} UTC</span>`)
+  );
+
+  // Still said when old high or critical lookalikes are open: nothing new is the news.
+  await Sighting.create({
+    userId: user._id,
+    domainId: domain._id,
+    lookalike: "acme-c0rp.com",
+    severity: "critical",
+    state: "open",
+  });
+  await User.updateOne(
+    { _id: user._id },
+    { prevVisitAt: visit, lastSeenAt: new Date(now - 5 * 60_000) }
+  );
+  const urgentButQuiet = await (await fetchWithCookies("/")).text();
+  assert.match(urgentButQuiet, /Nothing new since your last visit/);
+  assert.match(urgentButQuiet, /critical<\/strong>/);
+
+  await Event.create(ev(60_000));
+  await User.updateOne(
+    { _id: user._id },
+    { prevVisitAt: visit, lastSeenAt: new Date(now - 5 * 60_000) }
+  );
+  const busy = await (await fetchWithCookies("/")).text();
+  assert.doesNotMatch(busy, /Nothing new since your last visit/);
+});

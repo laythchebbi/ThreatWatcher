@@ -5,11 +5,12 @@
     <% if (stats.domains === 0) { %>
       Nothing is watched yet. <a href="/domains">Add a domain</a> and the first watch runs within a minute.
     <% } else if (worst) { %>
+      <% if (quietSince) { %>Nothing new since your last visit at <span class="tw-mono"><%= fmtTime(quietSince) %> UTC</span>. <% } %>
       <% var parts = []; if (counts.critical) parts.push(counts.critical + " critical"); if (counts.high) parts.push(counts.high + " high"); %>
       <strong><%= parts.join(" and ") %></strong> lookalike<%= (counts.critical || 0) + (counts.high || 0) === 1 ? " is" : "s are" %> open.
       Worst: <a class="tw-mono" href="/domains/<%= worst.domainId %>"><%= worst.lookalike %></a><% if (worstEvent) { %>, <%= eventLabel(worstEvent.kind).toLowerCase() %> at <span class="tw-mono"><%= fmtTime(worstEvent.at) %> UTC</span><% } %>.
     <% } else { %>
-      Nothing above medium is open across <%= stats.domains %> domain<%= stats.domains === 1 ? "" : "s" %>.<% if (lastWatchedAt) { %> Last watch <span class="tw-mono"><%= fmtTime(lastWatchedAt) %> UTC</span>.<% } %>
+      <% if (quietSince) { %>Nothing new since your last visit at <span class="tw-mono"><%= fmtTime(quietSince) %> UTC</span>. <% } %>      Nothing above medium is open across <%= stats.domains %> domain<%= stats.domains === 1 ? "" : "s" %>.<% if (lastWatchedAt) { %> Last watch <span class="tw-mono"><%= fmtTime(lastWatchedAt) %> UTC</span>.<% } %>
     <% } %>
     </p>
   </div>

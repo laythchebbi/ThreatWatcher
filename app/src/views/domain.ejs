@@ -23,7 +23,7 @@
     <% } %>
     <p class="tw-lede">
       <% if (watching) { %>
-        <span role="status" aria-live="polite" data-watch-status="/domains/<%= domain._id %>/status" data-last="<%= domain.lastWatchedAt ? domain.lastWatchedAt.toISOString() : "" %>"><% if (watching === "running") { %><strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This line updates when it ends.<% } else { %><strong>Watch queued.</strong> It starts within a minute. This line updates when it ends.<% } %></span>
+        <span role="status" aria-live="polite" data-watch-status="/domains/<%= domain._id %>/status" data-since="<%= (watching === "running" && domain.watchingSince ? domain.watchingSince : new Date()).toISOString() %>"><% if (watching === "running") { %><strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This line updates when it ends.<% } else { %><strong>Watch queued.</strong> It starts within a minute. This line updates when it ends.<% } %></span>
       <% } else if (!domain.lastWatchedAt) { %>
         The first watch has not run yet. It starts within a minute of adding the domain.
       <% } else if (urgent.length) { %>
@@ -117,7 +117,7 @@
               </td>
             </tr>
           <% }); %>
-          <% if (tabs[k].length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty"><%= EMPTY[k] %></td></tr><% } %>
+          <% if (tabs[k].length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty"><%= EMPTY[k] %><% if ((k === "new" || k === "changed") && domain.nextWatchAt && !watching) { %> Next watch <%= fmtTime(domain.nextWatchAt) %> UTC.<% } %></td></tr><% } %>
           </tbody>
         </table>
       </div>
