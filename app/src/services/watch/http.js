@@ -70,7 +70,7 @@ const { extractContacts } = require("../contacts/extract");
 
 const MAX_HREFS = 500;
 
-async function readCapped(res) {
+async function readCapped(res, cap = BODY_CAP) {
   const reader = res.body?.getReader?.();
   if (!reader) return { text: await res.text(), truncated: false };
   const chunks = [];
@@ -81,13 +81,13 @@ async function readCapped(res) {
     if (done) break;
     size += value.length;
     chunks.push(value);
-    if (size >= BODY_CAP) {
+    if (size >= cap) {
       truncated = true;
       await reader.cancel().catch(() => {});
       break;
     }
   }
-  return { text: Buffer.concat(chunks).subarray(0, BODY_CAP).toString("utf8"), truncated };
+  return { text: Buffer.concat(chunks).subarray(0, cap).toString("utf8"), truncated };
 }
 
 function analyse(html, { brandTerms, referenceText }) {
@@ -268,7 +268,7 @@ async function fetchPages(sightings, deps, opts = {}) {
  * One HTTPS GET with the same SSRF guard and pinned dispatcher as fetchPage,
  * for JSON APIs: no redirects (a 3xx comes back as is), capped body.
  * @param {string} url
- * @param {{ fetchImpl?: Function, resolver?: object, allowPrivate?: boolean, accept?: string, timeoutMs?: number }} [opts]
+ * @param {{ fetchImpl?: Function, resolver?: object, allowPrivate?: boolean, accept?: string, timeoutMs?: number, bodyCap?: number, userAgent?: string }} [opts]
  * @returns {Promise<{ status: number | null, text: string, error?: string }>}
  */
 async function fetchGuarded(url, opts = {}) {
@@ -278,6 +278,8 @@ async function fetchGuarded(url, opts = {}) {
     allowPrivate = false,
     accept = "application/json",
     timeoutMs = TIMEOUT_MS,
+    bodyCap = BODY_CAP,
+    userAgent = USER_AGENT,
   } = opts;
   let parsed;
   try {
@@ -291,12 +293,12 @@ async function fetchGuarded(url, opts = {}) {
   try {
     const res = await fetchImpl(parsed.toString(), {
       redirect: "manual",
-      headers: { "User-Agent": USER_AGENT, Accept: accept },
+      headers: { "User-Agent": userAgent, Accept: accept },
       signal: AbortSignal.timeout(timeoutMs),
       dispatcher: makePinnedDispatcher(vetted.address, vetted.family),
       pinnedIp: vetted.address,
     });
-    const { text } = await readCapped(res);
+    const { text } = await readCapped(res, bodyCap);
     return { status: res.status, text };
   } catch (err) {
     return { status: null, text: "", error: err.code || err.name || String(err.message) };

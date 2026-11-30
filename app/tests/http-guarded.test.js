@@ -74,3 +74,25 @@ test("fetchGuarded refuses non-https schemes", async () => {
   });
   assert.equal(res.error, "bad_scheme");
 });
+
+test("fetchGuarded honours bodyCap and userAgent, and keeps the defaults otherwise", async () => {
+  const seen = [];
+  const fetchImpl = async (_url, init) => {
+    seen.push(init.headers["User-Agent"]);
+    return new Response("x".repeat(1000), { status: 200 });
+  };
+  const capped = await fetchGuarded("https://login.example.test/a", {
+    fetchImpl,
+    resolver: publicResolver,
+    bodyCap: 100,
+    userAgent: "Custom/1",
+  });
+  assert.equal(capped.text.length, 100);
+  const plain = await fetchGuarded("https://login.example.test/a", {
+    fetchImpl,
+    resolver: publicResolver,
+  });
+  assert.equal(plain.text.length, 1000);
+  assert.equal(seen[0], "Custom/1");
+  assert.match(seen[1], /^ThreatWatcher\/2 \(\+https:/);
+});
