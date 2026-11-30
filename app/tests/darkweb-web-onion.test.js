@@ -220,3 +220,16 @@ test("onion.read refuses a non-onion host and fails on a seed redirect", async (
   );
   assert.equal(r2.error, "redirect_301");
 });
+
+test("web.read returns robots_disallowed for a disallowed seed page without fetching it", async () => {
+  const s = server({
+    "/private/seed": page("Seed", "t"),
+    "/robots.txt": "User-agent: *\nDisallow: /private\n",
+  });
+  const r = await webRead(
+    { url: "https://a.example/private/seed" },
+    { fetchImpl: s.fetchImpl, resolver, buckets, robotsCache: new Map() }
+  );
+  assert.deepEqual(r, { items: [], error: "robots_disallowed" });
+  assert.ok(!s.calls.some((c) => c.url.endsWith("/private/seed")));
+});

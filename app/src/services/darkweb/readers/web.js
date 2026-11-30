@@ -108,6 +108,10 @@ async function read(
     });
   };
 
+  const robotsOpts = { fetchImpl, resolver, now, cache: robotsCache };
+  if (!(await robotsAllows(seed.href, robotsOpts)))
+    return { items: [], error: "robots_disallowed" };
+
   const res = await get(seed.href);
   if (res.error) return { items: [], error: res.error };
   if (res.status === 429) return { items: [], error: "rate_limited", status: 429 };
@@ -118,7 +122,6 @@ async function read(
 
   const first = pageText(res.text, seed.href);
   const items = [toItem(seed.href, first)];
-  const robotsOpts = { fetchImpl, resolver, now, cache: robotsCache };
   const targets = followable(seed, first.links, LINK_CAP + 1).filter((u) => u !== seed.href);
   for (const url of targets.slice(0, LINK_CAP)) {
     if (!(await robotsAllows(url, robotsOpts))) continue;
