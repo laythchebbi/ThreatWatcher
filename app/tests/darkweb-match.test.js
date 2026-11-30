@@ -1,0 +1,117 @@
+require("./helpers/env");
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { withDb } = require("./helpers/db");
+const {
+  candidatesForItems,
+  matchItemsForAllDomains,
+  runLeaks,
+} = require("../src/services/watch/leaks");
+
+const now = new Date("2026-11-30T00:00:00Z");
+const domain = { name: "acme-corp.com", terms: ["acme bank"] };
+
+const ransom = (description) => ({
+  sourceKind: "ransomlook",
+  group: "lockbit",
+  title: "Victim post",
+  body: description,
+  pageUrl: "https://www.ransomlook.io/group/lockbit",
+});
+
+test("ransomlook items are critical on the domain or a customer term, else high", () => {
+  const [a] = candidatesForItems(domain, [ransom("data of acme-corp.com published")]);
+  const [b] = candidatesForItems(domain, [ransom("the acme-corp group was listed")]);
+  const [c] = candidatesForItems(domain, [ransom("acme bank customers exposed")]);
+  assert.equal(a.severity, "critical");
+  assert.equal(a.source, "ransomware");
+  assert.equal(b.severity, "high");
+  assert.equal(c.severity, "critical");
+  assert.equal(a.link, "https://www.ransomlook.io/group/lockbit");
+});
+
+test("a telegram item links to its post", () => {
+  const [c] = candidatesForItems(domain, [
+    {
+      sourceKind: "telegram",
+      pageUrl: "https://t.me/acmeleaks/42",
+      title: "",
+      body: "new acme-corp dump",
+    },
+  ]);
+  assert.equal(c.link, "https://t.me/acmeleaks/42");
+  assert.equal(c.source, "telegram");
+  assert.equal(c.sourceRef, "https://t.me/acmeleaks/42");
+});
+
+test("an onion item never exposes the address in excerpt, ref, link or event", async (t) => {
+  const { User, Domain, Mention, Event } = await withDb(t);
+  const user = await User.create({ email: "o@example.com", passwordHash: "x" });
+  const d = await Domain.create({
+    userId: user._id,
+    name: "acme-corp.com",
+    baselineDoneAt: now,
+  });
+  const item = {
+    sourceKind: "onion",
+    pageUrl: "http://abcdefghij234567.onion/post/1",
+    title: "dump",
+    body: "mirror at http://abcdefghij234567.onion/files has acme-corp.com logins",
+  };
+  const [c] = candidatesForItems(d, [item]);
+  assert.equal("link" in c, false);
+  assert.doesNotMatch(JSON.stringify(c), /\.onion/);
+  assert.match(c.excerpt, /\[onion address\]/);
+  await matchItemsForAllDomains([item], { models: { Domain, Mention, Event }, now });
+  const m = await Mention.findOne({ domainId: d._id }).lean();
+  assert.doesNotMatch(m.excerpt, /\.onion/);
+  assert.equal(m.source, "onion");
+  const ev = await Event.findOne({ domainId: d._id }).lean();
+  assert.doesNotMatch(ev.payload.excerpt, /\.onion/);
+});
+
+test("matchItemsForAllDomains skips suppliers and flags a pre-baseline domain", async (t) => {
+  const { User, Domain, Mention, Event } = await withDb(t);
+  const user = await User.create({ email: "m@example.com", passwordHash: "x" });
+  const own = await Domain.create({
+    userId: user._id,
+    name: "acme-corp.com",
+    baselineDoneAt: null,
+  });
+  const sup = await Domain.create({
+    userId: user._id,
+    name: "acme-corp.net",
+    kind: "supplier",
+    baselineDoneAt: now,
+  });
+  const r = await matchItemsForAllDomains(
+    [{ sourceKind: "web", pageUrl: "https://paste.example/1", title: "x", body: "acme-corp.com" }],
+    { models: { Domain, Mention, Event }, now }
+  );
+  assert.equal(r.mentions, 1);
+  assert.equal(await Mention.countDocuments({ domainId: sup._id }), 0);
+  const ev = await Event.findOne({ domainId: own._id }).lean();
+  assert.equal(ev.payload.baseline, true);
+});
+
+test("a domain added after the item was stored gets one baseline mention, then silence", async (t) => {
+  const { User, Domain, DarkwebPage, Mention, Event } = await withDb(t);
+  const models = { DarkwebPage, Mention, Event };
+  const user = await User.create({ email: "b@example.com", passwordHash: "x" });
+  await DarkwebPage.create({
+    sourceUrl: "https://t.me/s/acmeleaks",
+    pageUrl: "https://t.me/acmeleaks/42",
+    sourceKind: "telegram",
+    title: "post",
+    body: "acme-corp.com combolist",
+    crawledAt: now,
+  });
+  const domain = await Domain.create({ userId: user._id, name: "acme-corp.com" });
+  const first = await runLeaks(domain, { models, now, since: null, baseline: true });
+  assert.equal(first.mentions, 1);
+  assert.equal(first.events, 1);
+  const ev = await Event.findOne({ domainId: domain._id }).lean();
+  assert.equal(ev.payload.baseline, true);
+  const second = await runLeaks(domain, { models, now, since: null, baseline: true });
+  assert.equal(second.events, 0);
+});
