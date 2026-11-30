@@ -128,16 +128,21 @@ test("scan now takes over a lock abandoned for more than 20 minutes", async (t) 
   assert.ok(d.nextWatchAt <= new Date());
 });
 
-test("while a watch runs or is due, the page says so, locks the button and refreshes itself", async (t) => {
+test("while a watch runs or is due, the page says so in a live status line and never reloads itself", async (t) => {
   const { fetchWithCookies, Domain, domain } = await setup(t);
   const page = async () => (await fetchWithCookies(`/domains/${domain._id}`)).text();
+  const statusLine = new RegExp(
+    `role="status" aria-live="polite" data-watch-status="/domains/${domain._id}/status"`
+  );
 
   const idle = await page();
   assert.doesNotMatch(idle, /http-equiv="refresh"/);
+  assert.doesNotMatch(idle, statusLine, "nothing to poll when idle");
 
   await Domain.updateOne({ _id: domain._id }, { watchingSince: new Date() });
   const running = await page();
-  assert.match(running, /<meta http-equiv="refresh" content="10">/);
+  assert.doesNotMatch(running, /http-equiv="refresh"/, "a reload moves focus (WCAG 2.2.1)");
+  assert.match(running, statusLine);
   assert.match(running, /Watch running/);
   assert.match(running, /type="submit" disabled>Scan now/);
 
@@ -146,9 +151,39 @@ test("while a watch runs or is due, the page says so, locks the button and refre
     { watchingSince: null, nextWatchAt: new Date(Date.now() - 1000) }
   );
   const queued = await page();
-  assert.match(queued, /<meta http-equiv="refresh" content="10">/);
+  assert.match(queued, statusLine);
   assert.match(queued, /Watch queued/);
   assert.match(queued, /type="submit" disabled>Scan now/);
+});
+
+test("the status endpoint reports running, queued or done, and only to the owner", async (t) => {
+  const { fetchWithCookies, Domain, domain, User } = await setup(t);
+  const status = async () => {
+    const res = await fetchWithCookies(`/domains/${domain._id}/status`, json);
+    return { code: res.status, body: res.status === 200 ? await res.json() : null };
+  };
+
+  await Domain.updateOne({ _id: domain._id }, { watchingSince: new Date() });
+  assert.deepEqual((await status()).body.watching, "running");
+
+  await Domain.updateOne(
+    { _id: domain._id },
+    { watchingSince: null, nextWatchAt: new Date(Date.now() - 1000) }
+  );
+  assert.equal((await status()).body.watching, "queued");
+
+  const done = new Date();
+  await Domain.updateOne(
+    { _id: domain._id },
+    { nextWatchAt: new Date(Date.now() + 3600_000), lastWatchedAt: done }
+  );
+  const r = await status();
+  assert.equal(r.body.watching, null);
+  assert.equal(r.body.lastWatchedAt, done.toISOString());
+
+  const other = await User.create({ email: "x@example.com", passwordHash: "x" });
+  await Domain.updateOne({ _id: domain._id }, { userId: other._id });
+  assert.equal((await status()).code, 404);
 });
 
 test("page shows the timeline and groups sightings into tabs", async (t) => {

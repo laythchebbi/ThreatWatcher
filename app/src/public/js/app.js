@@ -29,4 +29,47 @@
   TW.sightingAction = function (domainId, sightingId, action) {
     return post("/domains/" + domainId + "/sightings/" + sightingId + "/" + action);
   };
+
+  // Watch status: poll while a watch runs or is queued, then say it ended and offer the
+  // results. Never reloads by itself (a reload moves focus and restarts screen readers).
+  const status = document.querySelector("[data-watch-status]");
+  if (status) {
+    const url = status.getAttribute("data-watch-status");
+    let failures = 0;
+    let timer = null;
+    const schedule = () => {
+      if (!document.hidden) timer = setTimeout(check, 10_000);
+    };
+    const finish = (at) => {
+      const when = at ? new Date(at).toISOString().slice(11, 16) + " UTC" : "just now";
+      status.textContent = "Watch finished at " + when + ". ";
+      const link = document.createElement("a");
+      link.href = window.location.pathname;
+      link.textContent = "Show results";
+      status.appendChild(link);
+      status.setAttribute("data-new", ""); // one cyan wash, like new rows
+      const scan = document.querySelector('form[action$="/scan"] button');
+      if (scan) scan.disabled = false;
+    };
+    const check = () => {
+      timer = null;
+      fetch(url, { credentials: "same-origin", headers: { accept: "application/json" } })
+        .then((r) => {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then((s) => {
+          failures = 0;
+          if (s.watching) schedule();
+          else finish(s.lastWatchedAt);
+        })
+        .catch(() => {
+          if (++failures < 5) schedule();
+        });
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !timer && status.querySelector("a") === null) check();
+    });
+    schedule();
+  }
 })();

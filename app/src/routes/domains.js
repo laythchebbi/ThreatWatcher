@@ -193,8 +193,6 @@ router.get("/:id", loadDomain, async (req, res, next) => {
     res.render("domain", {
       title: req.domain.name,
       watching,
-      // The page has no script; a meta refresh shows the result when the watch ends.
-      refreshSeconds: watching ? 10 : 0,
       active: isSupplier ? "suppliers" : "domains",
       crumbs: ["Watch", isSupplier ? "Suppliers" : "Domains", req.domain.name],
       domain: req.domain,
@@ -299,6 +297,15 @@ router.post("/:id/mentions/:mid/:action(dismiss|reopen)", loadDomain, async (req
   } catch (err) {
     return next(err);
   }
+});
+
+/** Polled by the domain page while a watch runs (public/js/app.js); no page reload. */
+router.get("/:id/status", loadDomain, (req, res) => {
+  res.json({
+    watching: watchState(req.domain),
+    lastWatchedAt: req.domain.lastWatchedAt || null,
+    nextWatchAt: req.domain.nextWatchAt || null,
+  });
 });
 
 router.post("/:id/scan", loadDomain, async (req, res, next) => {

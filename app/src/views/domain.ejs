@@ -22,10 +22,8 @@
     <h1 class="tw-mono"><%= domain.name %></h1>
     <% } %>
     <p class="tw-lede">
-      <% if (watching === "running") { %>
-        <strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This page refreshes every 10 seconds.
-      <% } else if (watching === "queued") { %>
-        <strong>Watch queued.</strong> It starts within a minute. This page refreshes every 10 seconds.
+      <% if (watching) { %>
+        <span role="status" aria-live="polite" data-watch-status="/domains/<%= domain._id %>/status" data-last="<%= domain.lastWatchedAt ? domain.lastWatchedAt.toISOString() : "" %>"><% if (watching === "running") { %><strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This line updates when it ends.<% } else { %><strong>Watch queued.</strong> It starts within a minute. This line updates when it ends.<% } %></span>
       <% } else if (!domain.lastWatchedAt) { %>
         The first watch has not run yet. It starts within a minute of adding the domain.
       <% } else if (urgent.length) { %>
@@ -52,7 +50,7 @@
       <% }); %>
     </div>
     <% tabOrder.forEach(function (k) { %>
-      <div data-tab="<%= k %>" class="tw-panel-body" role="tabpanel" id="panel-<%= k %>" aria-labelledby="tab-<%= k %>"<%- k === openTab ? "" : " hidden" %>>
+      <div data-tab="<%= k %>" class="tw-panel-body tw-stack-host" role="tabpanel" id="panel-<%= k %>" aria-labelledby="tab-<%= k %>"<%- k === openTab ? "" : " hidden" %>>
         <table class="tw-table tw-table-stack">
           <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">Evidence</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
           <tbody>
@@ -251,12 +249,20 @@
 <script>
 (function () {
   var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-tab-btn]"));
-  function select(b) {
+  function select(b, animate) {
     tabs.forEach(function (x) {
       var on = x === b;
+      var panel = document.getElementById(x.getAttribute("aria-controls"));
       x.setAttribute("aria-selected", on);
       x.tabIndex = on ? 0 : -1;
-      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+      panel.hidden = !on;
+      if (on && animate) {
+        panel.classList.remove("tw-panel-in");
+        void panel.offsetWidth; // restart the entrance when switching back quickly
+        panel.classList.add("tw-panel-in");
+        // The fade only decorates: if animations are paused, the class still goes.
+        setTimeout(function () { panel.classList.remove("tw-panel-in"); }, 300);
+      }
     });
   }
   // A link to #s-<sighting> (shared contacts) opens the tab that holds that row.
@@ -270,16 +276,26 @@
   window.addEventListener("hashchange", showHash);
   showHash();
   tabs.forEach(function (b, i) {
-    b.addEventListener("click", function () { select(b); });
+    b.addEventListener("click", function () { select(b, true); });
     b.addEventListener("keydown", function (e) {
       var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
       if (j === null) return;
       e.preventDefault();
       var t = tabs[(j + tabs.length) % tabs.length];
-      select(t);
+      select(t, true);
       t.focus();
     });
   });
+
+  // A triaged row slides out before the reload (instant with reduced motion).
+  function leave(row, done) {
+    var finished = false;
+    function go() { if (!finished) { finished = true; done(); } }
+    if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+    row.addEventListener("animationend", go, { once: true });
+    setTimeout(go, 400);
+    row.classList.add("tw-leaving");
+  }
 
   // Row actions: busy state while saving, a visible message when saving fails, reload on success.
   function run(btn, call) {
@@ -288,7 +304,7 @@
     if (old) old.remove();
     btn.setAttribute("aria-busy", "true");
     btn.disabled = true;
-    call().then(function () { location.reload(); }, function () {
+    call().then(function () { leave(btn.closest("tr, li"), function () { location.reload(); }); }, function () {
       btn.removeAttribute("aria-busy");
       btn.disabled = false;
       var msg = document.createElement("span");

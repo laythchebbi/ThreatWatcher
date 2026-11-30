@@ -470,7 +470,8 @@ h1.tw-mono {
   transition:
     background 120ms var(--tw-ease),
     border-color 120ms var(--tw-ease),
-    color 120ms var(--tw-ease);
+    color 120ms var(--tw-ease),
+    opacity 120ms var(--tw-ease);
 }
 .tw-btn:hover {
   background: var(--tw-bg-3);
@@ -485,6 +486,9 @@ h1.tw-mono {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
+}
+.tw-btn[aria-busy="true"] {
+  cursor: progress;
 }
 .tw-btn-primary {
   background: var(--tw-accent);
@@ -850,7 +854,9 @@ h1.tw-mono {
   text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 120ms var(--tw-ease);
+  transition:
+    color 120ms var(--tw-ease),
+    border-color 160ms var(--tw-ease);
 }
 .tw-tab:hover {
   color: var(--tw-fg-0);
@@ -908,9 +914,16 @@ h1.tw-mono {
 
 .tw-row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   justify-content: flex-end;
   align-items: center;
+}
+/* In a table, actions wrap onto a few short lines instead of widening the table. */
+.tw-table td .tw-row-actions {
+  min-width: 14rem;
+  max-width: 15rem;
+  margin-left: auto;
 }
 .tw-row-error {
   color: var(--tw-critical);
@@ -1112,8 +1125,45 @@ details.tw-panel[open] > summary::after {
   .tw-table-stack .tw-empty-row td {
     grid-column: 1 / -1;
   }
-  .tw-table-stack .tw-row-actions {
+  .tw-table-stack td .tw-row-actions {
     justify-content: flex-start;
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
+  }
+  .tw-table-stack tbody tr:hover {
+    background: none;
+  }
+}
+
+/* The lookalike panel stacks its rows by its own width, not the screen's: next to the right
+   rail on a 1280 or 1440 screen the four-column table would scroll sideways. */
+.tw-stack-host {
+  container: stack-host / inline-size;
+}
+@container stack-host (max-width: 860px) {
+  .tw-table-stack thead {
+    display: none;
+  }
+  .tw-table-stack tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 12px 16px;
+  }
+  .tw-table-stack tbody td {
+    display: block;
+    padding: 0 !important;
+  }
+  .tw-table-stack tbody td.span,
+  .tw-table-stack .tw-empty-row td {
+    grid-column: 1 / -1;
+  }
+  .tw-table-stack td .tw-row-actions {
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
   }
   .tw-table-stack tbody tr:hover {
     background: none;
@@ -1146,6 +1196,28 @@ details.tw-panel[open] > summary::after {
 [data-new] {
   animation: tw-arrive 600ms var(--tw-ease) 1;
 }
+/* State motion: each says what just changed, then stops. Nothing loops. */
+/* A triaged row leaves before the reload, so the eye follows where the click went. */
+@keyframes tw-leave {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.tw-leaving {
+  animation: tw-leave 160ms cubic-bezier(0.5, 0, 0.75, 0) forwards; /* ease-in-quart: exits */
+  pointer-events: none;
+}
+/* A tab the user switches to settles in; never on page load. */
+@keyframes tw-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.tw-panel-in {
+  animation: tw-panel-in 160ms var(--tw-ease);
+}
 .tw-chip-new {
   background: var(--tw-accent-soft);
   color: var(--tw-accent);
@@ -1154,8 +1226,13 @@ details.tw-panel[open] > summary::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-new] {
+  [data-new],
+  .tw-leaving,
+  .tw-panel-in {
     animation: none;
+  }
+  .tw-leaving {
+    opacity: 0;
   }
   *,
   *::before,
