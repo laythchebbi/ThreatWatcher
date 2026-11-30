@@ -117,6 +117,9 @@ test("a vendor that keeps refusing does not keep the credentials past 30 days", 
   await jobs.tick({ now: at(1), fetch: cf.fetch });
   assert.equal((await counts(ctx.user._id)).configs, 1, "still retrying");
 
-  await jobs.tick({ now: at(24 * 31), fetch: cf.fetch });
+  // deleteAccount stamps the real clock, so count the 30 days from the stored deletion time.
+  const { accountDeletedAt } = await DnsFilterConfig.findOne({ userId: ctx.user._id });
+  const later = new Date(accountDeletedAt.getTime() + 31 * 24 * 3600 * 1000);
+  await jobs.tick({ now: later, fetch: cf.fetch });
   assert.deepEqual(await counts(ctx.user._id), { configs: 0, entries: 0, audits: 0 });
 });
