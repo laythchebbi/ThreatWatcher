@@ -16,6 +16,7 @@ const ReachCheck = require("../models/reachCheck");
 const M365Connection = require("../models/m365Connection");
 const reachRunner = require("../services/reach/runner");
 const reachText = require("../services/reach/messages");
+const { CLAIM_EXPIRY_MS } = require("../services/watch/scheduler");
 
 const router = Router();
 router.use(requireAuth);
@@ -119,6 +120,17 @@ router.post("/:id/delete", loadDomain, async (req, res, next) => {
 });
 
 const WEEK_MS = 7 * 24 * 3600_000;
+
+/** A lock older than this was abandoned (crash mid-cycle); the scheduler re-takes it too. */
+const lockHeld = (domain, now) =>
+  Boolean(domain.watchingSince) && now - domain.watchingSince.getTime() < CLAIM_EXPIRY_MS;
+
+/** "running", "queued" (due, waiting for the next scheduler tick) or null. */
+function watchState(domain, now = Date.now()) {
+  if (lockHeld(domain, now)) return "running";
+  if (domain.nextWatchAt && domain.nextWatchAt.getTime() <= now) return "queued";
+  return null;
+}
 const TAB_ORDER = ["new", "changed", "watched", "inactive", "ignored"];
 
 /** New / Watched / Changed / Inactive / Ignored, per spec 7.6. */
@@ -177,8 +189,12 @@ router.get("/:id", loadDomain, async (req, res, next) => {
       },
       { tab: "watched", worst: -1 }
     ).tab;
+    const watching = watchState(req.domain);
     res.render("domain", {
       title: req.domain.name,
+      watching,
+      // The page has no script; a meta refresh shows the result when the watch ends.
+      refreshSeconds: watching ? 10 : 0,
       active: isSupplier ? "suppliers" : "domains",
       crumbs: ["Watch", isSupplier ? "Suppliers" : "Domains", req.domain.name],
       domain: req.domain,
@@ -287,9 +303,18 @@ router.post("/:id/mentions/:mid/:action(dismiss|reopen)", loadDomain, async (req
 
 router.post("/:id/scan", loadDomain, async (req, res, next) => {
   try {
+    // Only an idle domain (or an abandoned lock) is queued. Clearing a live lock let the
+    // scheduler start a second, overlapping watch that recorded every event twice.
+    const now = new Date();
     await Domain.updateOne(
-      { _id: req.domain._id },
-      { $set: { nextWatchAt: new Date(), watchingSince: null } }
+      {
+        _id: req.domain._id,
+        $or: [
+          { watchingSince: null },
+          { watchingSince: { $lt: new Date(now.getTime() - CLAIM_EXPIRY_MS) } },
+        ],
+      },
+      { $set: { nextWatchAt: now, watchingSince: null } }
     );
     return res.redirect(`/domains/${req.domain._id}`);
   } catch (err) {

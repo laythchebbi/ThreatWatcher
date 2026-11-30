@@ -94,15 +94,61 @@ test("a sighting under another domain is 404", async (t) => {
   );
 });
 
-test("scan now makes the domain claimable immediately", async (t) => {
+test("scan now makes an idle domain claimable immediately", async (t) => {
   const { post, Domain, domain } = await setup(t);
-  await Domain.updateOne({ _id: domain._id }, { watchingSince: new Date() });
   const res = await post(`/domains/${domain._id}/scan`, {});
   assert.equal(res.status, 302);
   assert.equal(res.headers.get("location"), `/domains/${domain._id}`);
   const d = await Domain.findById(domain._id);
   assert.ok(d.nextWatchAt <= new Date());
   assert.equal(d.watchingSince, null);
+});
+
+test("scan now leaves a running watch alone, so no second watch overlaps it", async (t) => {
+  const { post, Domain, domain } = await setup(t);
+  const since = new Date(Date.now() - 30_000);
+  await Domain.updateOne({ _id: domain._id }, { watchingSince: since });
+  const before = await Domain.findById(domain._id);
+  const res = await post(`/domains/${domain._id}/scan`, {});
+  assert.equal(res.status, 302);
+  const d = await Domain.findById(domain._id);
+  assert.equal(d.watchingSince.getTime(), since.getTime(), "lock kept");
+  assert.equal(d.nextWatchAt.getTime(), before.nextWatchAt.getTime(), "nothing queued behind it");
+});
+
+test("scan now takes over a lock abandoned for more than 20 minutes", async (t) => {
+  const { post, Domain, domain } = await setup(t);
+  await Domain.updateOne(
+    { _id: domain._id },
+    { watchingSince: new Date(Date.now() - 21 * 60_000) }
+  );
+  await post(`/domains/${domain._id}/scan`, {});
+  const d = await Domain.findById(domain._id);
+  assert.equal(d.watchingSince, null);
+  assert.ok(d.nextWatchAt <= new Date());
+});
+
+test("while a watch runs or is due, the page says so, locks the button and refreshes itself", async (t) => {
+  const { fetchWithCookies, Domain, domain } = await setup(t);
+  const page = async () => (await fetchWithCookies(`/domains/${domain._id}`)).text();
+
+  const idle = await page();
+  assert.doesNotMatch(idle, /http-equiv="refresh"/);
+
+  await Domain.updateOne({ _id: domain._id }, { watchingSince: new Date() });
+  const running = await page();
+  assert.match(running, /<meta http-equiv="refresh" content="10">/);
+  assert.match(running, /Watch running/);
+  assert.match(running, /type="submit" disabled>Scan now/);
+
+  await Domain.updateOne(
+    { _id: domain._id },
+    { watchingSince: null, nextWatchAt: new Date(Date.now() - 1000) }
+  );
+  const queued = await page();
+  assert.match(queued, /<meta http-equiv="refresh" content="10">/);
+  assert.match(queued, /Watch queued/);
+  assert.match(queued, /type="submit" disabled>Scan now/);
 });
 
 test("page shows the timeline and groups sightings into tabs", async (t) => {

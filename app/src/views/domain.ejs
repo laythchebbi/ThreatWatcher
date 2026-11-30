@@ -22,7 +22,11 @@
     <h1 class="tw-mono"><%= domain.name %></h1>
     <% } %>
     <p class="tw-lede">
-      <% if (!domain.lastWatchedAt) { %>
+      <% if (watching === "running") { %>
+        <strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This page refreshes every 10 seconds.
+      <% } else if (watching === "queued") { %>
+        <strong>Watch queued.</strong> It starts within a minute. This page refreshes every 10 seconds.
+      <% } else if (!domain.lastWatchedAt) { %>
         The first watch has not run yet. It starts within a minute of adding the domain.
       <% } else if (urgent.length) { %>
         <strong><%= urgent.length %> lookalike<%= urgent.length === 1 ? "" : "s" %> rated high or critical</strong> <%= urgent.length === 1 ? "is" : "are" %> open. Worst: <span class="tw-mono"><%= urgent[0].lookalike %></span> (<%= urgent[0].severity %>).
@@ -31,12 +35,12 @@
       <% } %>
     </p>
     <p class="tw-meta" style="margin:6px 0 0">
-      last watched <%= fmtTime(domain.lastWatchedAt) %> UTC · next <%= fmtTime(domain.nextWatchAt) %> UTC<% if (domain.watchingSince) { %> · <span style="color:var(--tw-info)">watching now</span><% } %>
+      last watched <%= fmtTime(domain.lastWatchedAt) %> UTC · next <%= fmtTime(domain.nextWatchAt) %> UTC<% if (watching === "running") { %> · <span style="color:var(--tw-info)">watching now</span><% } %>
     </p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a class="tw-btn tw-btn-ghost" href="/domains/<%= domain._id %>/advisor">Registration advisor</a>
-    <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- domain.watchingSince ? " disabled" : "" %>>Scan now</button></form>
+    <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- watching ? " disabled" : "" %>>Scan now</button></form>
   </div>
 </div>
 
