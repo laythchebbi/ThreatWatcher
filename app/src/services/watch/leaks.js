@@ -119,9 +119,11 @@ function candidatesForItems(domain, items, terms = watchTerms(domain)) {
   const customer = new Set(customerTerms.map((t) => String(t).toLowerCase()));
   const out = [];
   for (const item of items) {
-    const m = matchPage(item, terms, domain.name);
+    // Redact before slicing, so a window edge can never leave half an address.
+    const clean = { ...item, title: redactOnion(item.title), body: redactOnion(item.body) };
+    const m = matchPage(clean, terms, domain.name);
     if (!m) continue;
-    const excerpt = redactOnion(m.excerpt);
+    const excerpt = m.excerpt;
     let severity;
     if (item.sourceKind === "ransomlook") {
       const hit =

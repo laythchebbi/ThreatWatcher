@@ -2,6 +2,7 @@ require("./helpers/env");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { withDb } = require("./helpers/db");
+const { itemRef } = require("../src/services/darkweb/refs");
 const {
   candidatesForItems,
   matchItemsForAllDomains,
@@ -66,8 +67,22 @@ test("an onion item never exposes the address in excerpt, ref, link or event", a
   const m = await Mention.findOne({ domainId: d._id }).lean();
   assert.doesNotMatch(m.excerpt, /\.onion/);
   assert.equal(m.source, "onion");
+  assert.match(m.sourceRef, /^onion:[0-9a-f]{16}$/);
+  assert.equal(m.link, undefined);
   const ev = await Event.findOne({ domainId: d._id }).lean();
   assert.doesNotMatch(ev.payload.excerpt, /\.onion/);
+});
+
+test("an onion address straddling the excerpt window edge leaves no fragment", () => {
+  const label = "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx";
+  assert.equal(label.length, 56);
+  const body = `acme-corp.com ${"y".repeat(156)} http://${label}.onion/x ${"z".repeat(100)}`;
+  const [c] = candidatesForItems(domain, [
+    { sourceKind: "onion", pageUrl: "http://q.onion/1", title: "t", body },
+  ]);
+  assert.doesNotMatch(c.excerpt, /\.onion/);
+  assert.ok(!c.excerpt.includes(label));
+  assert.ok(!c.excerpt.includes(label.slice(0, 20)), c.excerpt);
 });
 
 test("matchItemsForAllDomains skips suppliers and flags a pre-baseline domain", async (t) => {
@@ -110,6 +125,13 @@ test("a domain added after the item was stored gets one baseline mention, then s
   const first = await runLeaks(domain, { models, now, since: null, baseline: true });
   assert.equal(first.mentions, 1);
   assert.equal(first.events, 1);
+  const stored = await Mention.findOne({ domainId: domain._id }).lean();
+  assert.equal(stored.source, "telegram");
+  assert.equal(
+    stored.sourceRef,
+    itemRef({ sourceKind: "telegram", pageUrl: "https://t.me/acmeleaks/42" })
+  );
+  assert.equal(stored.link, "https://t.me/acmeleaks/42");
   const ev = await Event.findOne({ domainId: domain._id }).lean();
   assert.equal(ev.payload.baseline, true);
   const second = await runLeaks(domain, { models, now, since: null, baseline: true });
