@@ -11,7 +11,7 @@
     <p class="tw-case tw-display">TAKEDOWN // <%= fileNo(c._id) %></p>
     <h1 class="tw-mono"><%= c.lookalike %></h1>
     <p class="tw-lede">
-      Imitates <span class="tw-mono"><%= c.protectedDomain %></span>. <span class="tw-chip<%= c.state === "open" ? " tw-chip-warn" : "" %>"><%= STATE[c.state] %></span>
+      Imitates <span class="tw-mono"><%= c.protectedDomain %></span>. <span class="tw-chip<%= c.state === "open" ? " tw-chip-pending" : c.state === "removed" ? " tw-chip-ok" : "" %>"><%= STATE[c.state] %></span>
       <% if (c.state === "open" && drafts.length) { %><strong><%= drafts.length %> report<%= drafts.length === 1 ? "" : "s" %> waiting for you.</strong> Nothing is sent until you confirm.<% } %>
     </p>
     <p class="tw-meta" style="margin:6px 0 0">
@@ -42,7 +42,7 @@
       <section class="tw-panel<%= r.status === "draft" ? " tw-frame" : "" %>" aria-labelledby="r-<%= r._id %>" data-report="<%= r._id %>" data-status="<%= r.status %>">
         <div class="tw-panel-head">
           <h2 id="r-<%= r._id %>"><%= ch.label %></h2>
-          <span class="tw-meta"><span class="tw-chip<%= r.status === "draft" ? " tw-chip-new" : r.status === "refused" ? " tw-chip-warn" : "" %>"><%= STATUS[r.status] %></span> <%= REASON[r.reason] || "" %></span>
+          <span class="tw-meta"><span class="tw-chip<%= { draft: " tw-chip-warn", sent: " tw-chip-pending", acknowledged: " tw-chip-pending", removed: " tw-chip-ok", refused: " tw-chip-bad" }[r.status] || "" %>"><%= STATUS[r.status] %></span> <%= REASON[r.reason] || "" %></span>
         </div>
         <div class="tw-panel-section">
           <p class="tw-meta" style="margin:0 0 8px">

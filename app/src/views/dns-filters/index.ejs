@@ -50,7 +50,7 @@
       <% entries.forEach(function (e) { %>
         <tr>
           <td class="tw-mono"><%= e.host %></td>
-          <td><span class="tw-chip<%= e.state === "active" ? " tw-chip-warn" : e.state === "pending" ? " tw-chip-info" : "" %>"><%= stateLabels[e.state] %></span><% if (e.endReason) { %><span class="tw-sub"><%= e.endReason.replace(/_/g, " ") %></span><% } %></td>
+          <td><span class="tw-chip<%= e.state === "active" ? " tw-chip-ok" : e.state === "pending" || e.state === "removing" ? " tw-chip-pending" : "" %>"><%= stateLabels[e.state] %></span><% if (e.endReason) { %><span class="tw-sub"><%= e.endReason.replace(/_/g, " ") %></span><% } %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= fmtTime(e.activatedAt || e.activatesAt) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
           <td class="tw-hide-sm"><% if (e.targets.length) { %><% e.targets.forEach(function (t) { %><span class="tw-sub"><%= t.kind %>: <%= targetLabels[t.state] %><%= t.error ? " (" + t.error + ")" : "" %></span><% }); %><% } else if (e.state === "pending") { %><span class="tw-fg-3">after the warning</span><% } else { %><span class="tw-fg-3">feeds only</span><% } %></td>
@@ -79,7 +79,7 @@
   <% providers.forEach(function (p) { %>
   <form method="post" action="/dns-filters/providers/<%= p.kind %>" class="tw-panel-section tw-form" aria-label="<%= p.label %>">
     <h3 style="margin:0"><%= p.label %>
-      <% if (p.disconnecting) { %><span class="tw-chip tw-chip-warn">Disconnecting</span><% } else if (p.connected) { %><span class="tw-chip tw-chip-info">Connected</span><% } else { %><span class="tw-chip">Not connected</span><% } %>
+      <% if (p.disconnecting) { %><span class="tw-chip tw-chip-pending">Disconnecting</span><% } else if (p.connected) { %><span class="tw-chip tw-chip-ok">Connected</span><% } else { %><span class="tw-chip">Not connected</span><% } %>
     </h3>
     <% if (p.kind === "cloudflare") { %>
       <p class="tw-help" style="margin:0">Create a Gateway list of type Domain for us, and one DNS policy that blocks it (selector Domain, operator in list). API token permission: Zero Trust Write.</p>

@@ -56,7 +56,7 @@
           <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= fmtTime(k.createdAt) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= k.lastUsedAt ? fmtTime(k.lastUsedAt) : "never" %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= k.expiresAt ? fmtDate(k.expiresAt) : "never" %></td>
-          <td><span class="tw-chip<%= k.status === "active" ? " tw-chip-info" : " tw-chip-warn" %>"><%= k.status %></span></td>
+          <td><span class="tw-chip<%= k.status === "active" ? " tw-chip-ok" : "" %>"><%= k.status %></span></td>
           <td class="end"><form method="post" action="/settings/api-tokens/<%= k.id %>/revoke" style="margin:0" onsubmit="return confirm('Revoke this token? Clients using it stop working at once.')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit" aria-label="Revoke <%= k.name %>">Revoke</button></form></td>
         </tr>
       <% }); %>

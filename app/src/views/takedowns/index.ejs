@@ -37,7 +37,7 @@
       <% list.forEach(function (c) { var drafts = c.reports.filter(function (r) { return r.status === "draft"; }).length; %>
         <tr data-case="<%= c._id %>">
           <td><a class="domain-name" href="/takedowns/<%= c._id %>"><%= c.lookalike %></a><span class="tw-sub">imitates <span class="tw-mono"><%= c.protectedDomain %></span></span></td>
-          <td class="span"><span class="tw-chip<%= c.state === "open" ? " tw-chip-warn" : "" %>"><%= STATE[c.state] %></span><% if (drafts) { %> <span class="tw-chip tw-chip-new"><%= drafts %> to send</span><% } %><% if (c.recurrences) { %> <span class="tw-chip">came back <%= c.recurrences %>×</span><% } %></td>
+          <td class="span"><span class="tw-chip<%= c.state === "open" ? " tw-chip-pending" : c.state === "removed" ? " tw-chip-ok" : "" %>"><%= STATE[c.state] %></span><% if (drafts) { %> <span class="tw-chip tw-chip-new"><%= drafts %> to send</span><% } %><% if (c.recurrences) { %> <span class="tw-chip">came back <%= c.recurrences %>×</span><% } %></td>
           <td class="span"><%= c.state === "open" ? (c.ladder[c.rung] ? channelLabel(c.ladder[c.rung]) : "all contacts tried") : "—" %></td>
           <td class="tw-mono span"><%= fmtHours(ttd(c)) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtDate(c.openedAt) %></td>

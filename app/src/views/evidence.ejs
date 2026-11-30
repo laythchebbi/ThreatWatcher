@@ -1,6 +1,6 @@
 <%
   var STATUS = { building: "Capturing", ready: "Sealed", failed: "Failed" };
-  var CHIP = { building: "tw-chip tw-chip-info", ready: "tw-chip", failed: "tw-chip tw-chip-warn" };
+  var CHIP = { building: "tw-chip tw-chip-pending", ready: "tw-chip tw-chip-ok", failed: "tw-chip tw-chip-bad" };
 %>
 <% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
 <div class="tw-page-head">

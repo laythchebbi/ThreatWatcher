@@ -54,7 +54,7 @@
       <% CHECKS.forEach(function (c) { var s = (link.checks && link.checks[c[0]]) || { status: "pending" }; %>
         <tr>
           <td><%= c[1] %></td>
-          <td><span class="tw-chip<%= s.status === "ok" ? "" : " tw-chip-warn" %>"><%= STATUS[s.status] || s.status %></span></td>
+          <td><span class="tw-chip<%= s.status === "ok" ? " tw-chip-ok" : s.status === "error" ? " tw-chip-bad" : s.status === "pending" ? "" : " tw-chip-warn" %>"><%= STATUS[s.status] || s.status %></span></td>
           <td class="tw-fg-2 tw-hide-sm"><%= s.message || "" %></td>
         </tr>
       <% }); %>
@@ -96,7 +96,7 @@
             <%= d.displayName %>
             <span class="tw-chips" style="margin-top:4px">
               <% if (!f.baseline) { %><span class="tw-chip tw-chip-new">new</span><% } %>
-              <span class="tw-chip<%= d.verified ? " tw-chip-info" : " tw-chip-warn" %>"><%= d.verified ? "verified publisher" : "unverified publisher" %></span>
+              <span class="tw-chip<%= d.verified ? " tw-chip-ok" : " tw-chip-warn" %>"><%= d.verified ? "verified publisher" : "unverified publisher" %></span>
               <% if (d.owner === "in_house") { %><span class="tw-chip">your tenant's app</span><% } %>
               <% if (d.adminConsent) { %><span class="tw-chip">admin consent</span><% } %>
               <% if (d.userConsents) { %><span class="tw-chip"><%= d.userConsents %> user consent<%= d.userConsents === 1 ? "" : "s" %></span><% } %>

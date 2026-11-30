@@ -26,7 +26,7 @@
       <% live.forEach(function (e) { %>
         <tr>
           <td><span class="tw-mono"><%= e.host %></span><span class="tw-sub">imitates <%= e.domainName || "a watched domain" %><% if (e.url) { %> · page <span class="tw-mono"><%= e.url %></span><% } %></span></td>
-          <td><span class="tw-chip<%= e.status === "pending" ? " tw-chip-warn" : " tw-chip-info" %>"><%= e.status %></span></td>
+          <td><span class="tw-chip<%= e.status === "pending" ? " tw-chip-pending" : e.status === "active" ? " tw-chip-ok" : "" %>"><%= e.status %></span></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.activatedAt || e.activateAt) %></td>
           <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
           <td class="tw-fg-2"><% if (e.defender && e.defender.live) { %>pushed<% } else if (e.defender && e.defender.error) { %><span class="tw-chip tw-chip-warn"><%= e.defender.error %></span><% } else { %>—<% } %></td>

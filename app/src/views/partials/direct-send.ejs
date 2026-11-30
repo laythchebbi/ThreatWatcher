@@ -2,7 +2,7 @@
 <% var ds = domain.directSend && domain.directSend.status ? domain.directSend : null; %>
 <% var fix = ds ? directSendFix(ds) : null; %>
 <% var DS_LABEL = { exposed: "Exposed", clear: "Clear", unknown: "Unknown" }; %>
-<% var DS_CHIP = { exposed: "tw-chip tw-chip-warn", clear: "tw-chip", unknown: "tw-chip tw-chip-info" }; %>
+<% var DS_CHIP = { exposed: "tw-chip tw-chip-warn", clear: "tw-chip tw-chip-ok", unknown: "tw-chip" }; %>
 <section class="tw-panel" aria-labelledby="direct-send-h">
   <div class="tw-panel-head"><h2 id="direct-send-h">Direct Send</h2><span class="tw-meta">checked <%= fmtDate(ds && ds.checkedAt) %></span></div>
   <div class="tw-panel-section">

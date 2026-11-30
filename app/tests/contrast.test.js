@@ -35,6 +35,8 @@ test("text colours reach 4.5:1 on the surfaces they sit on", () => {
     ["critical", "bg-1"],
     ["warn", "bg-1"],
     ["info", "bg-1"],
+    ["safe", "bg-1"],
+    ["safe", "bg-3"],
     ["accent-fg", "accent"],
   ];
   for (const [a, b] of TEXT)
@@ -51,4 +53,24 @@ test("borders and focus colours reach 3:1", () => {
 
 test("there is one dark theme only", () => {
   assert.doesNotMatch(css, /\[data-theme="light"\]/);
+});
+
+test("status chips: one vocabulary, and every chip class a page uses is defined", () => {
+  for (const name of ["ok", "pending", "warn", "bad", "info", "new"])
+    assert.match(css, new RegExp(`\\.tw-chip-${name}\\s*\\{`), `.tw-chip-${name} is defined`);
+  const views = path.join(__dirname, "../src/views");
+  const files = fs
+    .readdirSync(views, { recursive: true })
+    .filter((f) => String(f).endsWith(".ejs"));
+  const used = new Set();
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(views, String(f)), "utf8");
+    for (const m of text.matchAll(/tw-chip-([a-z]+)/g)) used.add(m[1]);
+  }
+  for (const name of used)
+    assert.match(
+      css,
+      new RegExp(`\\.tw-chip-${name}\\b`),
+      `.tw-chip-${name} is used in a view but not defined`
+    );
 });
