@@ -45,7 +45,9 @@ function detectKind(input) {
   // Never store a login pasted into the link.
   u.username = "";
   u.password = "";
-  if (isOnionHost(host)) return { kind: "onion", url: u.href };
+  if (/\.onion\.?$/.test(host)) return { kind: "onion", url: u.href };
+  // A Tor2web gateway host (<address>.onion.ly) would publish the address as a web link.
+  if (isOnionHost(host)) return { error: NEED_HTTPS };
   if (u.protocol !== "https:") return { error: NEED_HTTPS };
   return { kind: "web", url: u.href };
 }

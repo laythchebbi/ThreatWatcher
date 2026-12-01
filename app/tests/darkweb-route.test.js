@@ -129,6 +129,35 @@ test("the page never prints an onion address, and legacy rows say Onion source",
   assert.doesNotMatch(html, /href="http:\/\/abcdefghij/);
 });
 
+test("gateway, defanged and in-path onion addresses never reach the page", async (t) => {
+  const { fetchWithCookies, mention } = await setup(t);
+  const addr = "pz5dzw6xqhwxqtudnfavs5bshlgw7vl5o2lrwbsxtnt5lyfskafmwjqd";
+  await mention({
+    source: "web",
+    sourceRef: "https://gw.example/1",
+    link: `https://${addr}.onion.ly/leaks`,
+    excerpt: "gateway row",
+  });
+  await mention({
+    source: "web",
+    sourceRef: "https://dir.example/2",
+    link: `https://dir.example/site/${addr}.onion`,
+    excerpt: "path row",
+  });
+  await mention({
+    source: "telegram",
+    sourceRef: "https://t.me/acmeleaks/7",
+    link: "https://t.me/acmeleaks/7",
+    excerpt: `defanged row at ${addr}[.]onion now`,
+  });
+  const html = await (await fetchWithCookies("/dark-web")).text();
+  assert.match(html, /gateway row/);
+  assert.match(html, /path row/);
+  assert.match(html, /defanged row at \[onion address\] now/);
+  assert.ok(!html.includes(addr), "no address in excerpt or link");
+  assert.doesNotMatch(html, /onion\.ly/);
+});
+
 test("a Telegram row links the exact post", async (t) => {
   const { fetchWithCookies, mention } = await setup(t);
   await mention({

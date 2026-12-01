@@ -109,12 +109,70 @@ test("itemLink drops credentials", () => {
   );
 });
 
-test("redactOnion only redacts hosts whose last label is onion", () => {
+test("redactOnion leaves ordinary hosts that merely contain an onion label", () => {
   assert.equal(
     redactOnion("see example.onion.com and my.onion.org."),
     "see example.onion.com and my.onion.org."
   );
   assert.equal(redactOnion("it was at x.onion."), "it was at [onion address].");
+});
+
+// A real v3 address: 56 base32 characters, the last one always "d".
+const ADDR = "pz5dzw6xqhwxqtudnfavs5bshlgw7vl5o2lrwbsxtnt5lyfskafmwjqd";
+const V2 = "abcdefghij234567";
+
+test("redactOnion catches defanged onion addresses", () => {
+  for (const sep of ["[.]", "(.)", " ."]) {
+    assert.equal(redactOnion(`at ${ADDR}${sep}onion/x`), "at [onion address]/x", sep);
+    assert.equal(redactOnion(`at ${V2}${sep}onion today`), "at [onion address] today", sep);
+  }
+  assert.equal(redactOnion(`forum[.]${ADDR}[.]onion`), "[onion address]");
+});
+
+test("redactOnion catches Tor2web gateway hosts", () => {
+  assert.equal(redactOnion(`https://${ADDR}.onion.ly/leaks`), "https://[onion address]/leaks");
+  assert.equal(redactOnion(`see ${V2}.onion.ws, then`), "see [onion address], then");
+  assert.equal(redactOnion(`${ADDR}[.]onion[.]pet`), "[onion address]");
+});
+
+test("redactOnion catches a bare v3 address and leaves other long tokens", () => {
+  assert.equal(redactOnion(`mirror ${ADDR} is up`), "mirror [onion address] is up");
+  assert.equal(redactOnion(ADDR.toUpperCase()), "[onion address]");
+  const hex = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+  const words = "internationalization characterization";
+  assert.equal(redactOnion(hex), hex);
+  assert.equal(redactOnion(words), words);
+  // 56 base32 characters that cannot be a v3 address (it would end in "d").
+  assert.equal(redactOnion(V3), V3);
+});
+
+test("redactOnion stays fast on long label runs", () => {
+  const started = Date.now();
+  redactOnion("a.".repeat(500_000));
+  redactOnion("a[.]".repeat(250_000));
+  assert.ok(Date.now() - started < 2000, "linear scan");
+});
+
+test("isOnionHost also flags gateway hosts", () => {
+  assert.equal(isOnionHost(`${ADDR}.onion.ly`), true);
+  assert.equal(isOnionHost(`www.${V2}.onion.to`), true);
+  assert.equal(isOnionHost("example.onion.com"), false);
+  assert.equal(isOnionHost("onion.ly"), false);
+});
+
+test("a gateway or clearnet URL that carries an onion address gets no ref or link", () => {
+  const urls = [
+    `https://${ADDR}.onion.ly/x`,
+    `https://dir.example/site/${ADDR}.onion`,
+    `https://dir.example/go?to=${ADDR}[.]onion`,
+    `https://dir.example/raw/${ADDR}`,
+  ];
+  for (const sourceKind of ["web", "telegram"]) {
+    for (const pageUrl of urls) {
+      assert.match(itemRef({ sourceKind, pageUrl }), /^onion:[0-9a-f]{16}$/, pageUrl);
+      assert.equal(itemLink({ sourceKind, pageUrl }), null, pageUrl);
+    }
+  }
 });
 
 test("itemRef never contains an onion address", () => {

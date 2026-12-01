@@ -2,7 +2,7 @@ const { Router } = require("express");
 const { requireAuth } = require("../middleware/session");
 const { Mention, Domain, DarkwebSource } = require("../models");
 const { LEAK_SOURCES } = require("../lib/leak-sources");
-const { isOnionHost } = require("../services/darkweb/refs");
+const { isOnionHost, redactOnion } = require("../services/darkweb/refs");
 
 const router = Router();
 
@@ -11,14 +11,16 @@ function escapeRegex(s) {
 }
 
 /**
- * The link a customer may follow: https only, never an onion host. Checked at render
- * time even though stored links are safe by construction.
+ * The link a customer may follow: https only, never an onion host or a URL that
+ * carries an onion address. Checked at render time even though stored links are
+ * safe by construction.
  * @param {string | undefined} link
  */
 function safeLink(link) {
   try {
     const u = new URL(String(link));
-    return u.protocol === "https:" && !isOnionHost(u.hostname) ? u.href : null;
+    if (u.protocol !== "https:" || isOnionHost(u.hostname)) return null;
+    return redactOnion(u.href) === u.href ? u.href : null;
   } catch {
     return null;
   }
@@ -63,6 +65,7 @@ router.get("/", requireAuth, async (req, res, next) => {
       crumbs: ["Watch", "Dark web"],
       mentions: mentions.map((m) => ({
         ...m,
+        excerpt: redactOnion(m.excerpt),
         domainName: domainNames.get(String(m.domainId)),
         openUrl: m.source === "onion" || m.source === "darkweb" ? null : safeLink(m.link),
         isOnion: m.source === "onion" || m.source === "darkweb",

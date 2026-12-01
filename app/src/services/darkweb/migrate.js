@@ -1,12 +1,14 @@
 "use strict";
 // One-off, idempotent cleanup of onion addresses stored before sources were
 // generalised. Customer-visible fields must never hold one. Only rows that
-// contain ".onion" are read, one at a time through a cursor.
+// contain "onion" (plain, defanged or gateway forms) are read, one at a time
+// through a cursor.
 
 const { itemRef, isOnionHost, redactOnion } = require("./refs");
 const { compare, hashExcerpt } = require("../watch/severity");
 
-const ONION = /\.onion/i;
+// "onion" anywhere except in an earlier "[onion address]" redaction.
+const ONION = /(?<!\[)onion/i;
 const LEGACY_PREFIX = "darkweb:";
 
 /** @param {string} url */

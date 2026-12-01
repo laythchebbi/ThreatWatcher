@@ -98,6 +98,44 @@ test("migration rewrites every stored onion value and is idempotent", async (t) 
   assert.deepEqual(second, { mentions: 0, events: 0, personMatches: 0, actions: 0 });
 });
 
+test("migration also redacts defanged and gateway forms in stored text", async (t) => {
+  const models = await withDb(t);
+  const { Mention, Event } = models;
+  const addr = "pz5dzw6xqhwxqtudnfavs5bshlgw7vl5o2lrwbsxtnt5lyfskafmwjqd";
+  const text = `mirror at ${addr}[.]onion and https://${addr}.onion.ly/x`;
+  const userId = id();
+  const domainId = id();
+  const mention = await Mention.create({
+    userId,
+    domainId,
+    source: "darkweb",
+    sourceRef: "darkweb:p9",
+    excerpt: text,
+    excerptHash: hashExcerpt(text),
+  });
+  await Event.create({
+    userId,
+    domainId,
+    mentionId: mention._id,
+    kind: "leak_mention",
+    severity: "high",
+    payload: { source: "darkweb", sourceRef: "darkweb:p9", excerpt: text },
+  });
+  const r = await runOnionMigration({ models });
+  assert.equal(r.mentions, 1);
+  assert.equal(r.events, 1);
+  const m = await Mention.findById(mention._id).lean();
+  assert.equal(m.excerpt, "mirror at [onion address] and https://[onion address]/x");
+  assert.equal(m.excerptHash, hashExcerpt(m.excerpt));
+  assert.ok(!(await Event.findOne().lean()).payload.excerpt.includes(addr));
+  assert.deepEqual(await runOnionMigration({ models }), {
+    mentions: 0,
+    events: 0,
+    personMatches: 0,
+    actions: 0,
+  });
+});
+
 test("a rewritten ref that collides keeps the newer row and deletes the older", async (t) => {
   const models = await withDb(t);
   const { Mention } = models;

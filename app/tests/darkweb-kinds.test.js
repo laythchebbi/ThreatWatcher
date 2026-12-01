@@ -45,6 +45,12 @@ test("onion links keep their scheme, http included", () => {
   assert.deepEqual(https, { kind: "onion", url: `https://${V3}.onion/a` });
 });
 
+test("Tor2web gateway hosts are refused, not stored as web", () => {
+  for (const input of [`https://${V3}.onion.ly/leaks`, "https://abcdefghij234567.onion.ws/"]) {
+    assert.deepEqual(detectKind(input), { error: NEED_HTTPS }, input);
+  }
+});
+
 test("web links drop the hash", () => {
   assert.deepEqual(detectKind("https://forum.example.com/t/1#x"), {
     kind: "web",

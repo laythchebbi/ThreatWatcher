@@ -20,6 +20,8 @@ const helpers = require("../src/lib/view-helpers");
 const NOV = periodFromKey("2026-11", "UTC");
 const NOW = new Date("2026-12-01T08:00:00Z");
 const RAW_ONION = `${"a".repeat(56)}.onion`;
+// A v3 label that reaches stored rows through a gateway host, a defanged form or a URL path.
+const ADDR = "pz5dzw6xqhwxqtudnfavs5bshlgw7vl5o2lrwbsxtnt5lyfskafmwjqd";
 const LABELS = {
   en: ["Ransomware leak site", "Telegram", "Web", "Onion", "Dark web", "Have I Been Pwned"],
   fr: [
@@ -64,6 +66,9 @@ async function seed(t) {
   await add("https://paste.example.org/p/9", "web", "18");
   await add("onion:fedcba", "onion", "19");
   await add(`darkweb:http://${RAW_ONION}/x`, "darkweb", "20");
+  await add(`https://${ADDR}.onion.ly/x`, "web", "21");
+  await add(`https://dir.example/go?to=${ADDR}[.]onion`, "web", "22");
+  await add(`https://dir.example/site/${ADDR}.onion`, "web", "23");
   return { m, user };
 }
 
@@ -80,7 +85,7 @@ test("report PDF, CSV and data label every source and print no onion address", a
     assert.deepEqual(r.leaks.bySource, {
       ransomware: 1,
       telegram: 1,
-      web: 1,
+      web: 4,
       onion: 1,
       darkweb: 2,
       hibp: 1,
@@ -99,6 +104,10 @@ test("report PDF, CSV and data label every source and print no onion address", a
     assert.ok(flat.includes("t.me"));
     assert.doesNotMatch(text, /\.onion\b/, `${lang} pdf`);
     assert.doesNotMatch(csv, /\.onion\b/, `${lang} csv`);
+    assert.ok(
+      !flat.includes(ADDR) && !csv.includes(ADDR),
+      `${lang} no gateway or defanged address`
+    );
   }
 });
 
@@ -131,6 +140,7 @@ test("compliance exports label every source and print no onion address", async (
       assert.ok(all.includes(leakSourceLabel(s, lang)), `${lang} ${s}`);
     }
     assert.doesNotMatch(all, /\.onion\b/, `${lang} compliance`);
+    assert.ok(!all.includes(ADDR), `${lang} compliance has no gateway or defanged address`);
   }
 });
 
