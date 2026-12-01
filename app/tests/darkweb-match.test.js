@@ -45,6 +45,21 @@ test("a telegram item links to its post", () => {
   assert.equal(c.sourceRef, "https://t.me/acmeleaks/42");
 });
 
+test("a telegram excerpt holds the post text once", () => {
+  const body =
+    "Fresh combo list for acme-corp.com staff, 4k lines, posted by the usual seller today";
+  const [c] = candidatesForItems(domain, [
+    {
+      sourceKind: "telegram",
+      pageUrl: "https://t.me/acmeleaks/43",
+      // The reader derives the title from the first 80 characters of the post.
+      title: body.slice(0, 80),
+      body,
+    },
+  ]);
+  assert.equal(c.excerpt, body);
+});
+
 test("an onion item never exposes the address in excerpt, ref, link or event", async (t) => {
   const { User, Domain, Mention, Event } = await withDb(t);
   const user = await User.create({ email: "o@example.com", passwordHash: "x" });

@@ -219,6 +219,22 @@ test("a second run refreshes matches, adds new ones outside the baseline, reads 
   assert.equal(added.alertedAt, null);
 });
 
+test("a telegram leak excerpt holds the post text once", async (t) => {
+  const m = await setup(t, { scope: ["leak"] });
+  const body = "combo: Nadia Haddad-Lévesque (acme-corp.com) shared in this channel today";
+  await m.DarkwebPage.create({
+    sourceUrl: "https://t.me/s/acmeleaks",
+    pageUrl: "https://t.me/acmeleaks/9",
+    sourceKind: "telegram",
+    title: body.slice(0, 80),
+    body,
+    crawledAt: new Date(NOW.getTime() - HOUR),
+  });
+  await runPersonWatch(m.person, deps());
+  const row = await PersonMatch.findOne({ source: "leak" }).lean();
+  assert.equal(row.excerpt.split("Nadia Haddad-Lévesque").length - 1, 1, row.excerpt);
+});
+
 test("wildcard TLDs are not counted as registrations", async (t) => {
   const m = await setup(t, { scope: "registration" });
   await runPersonWatch(m.person, deps({ resolver: resolverFor([], { wildcardTld: "io" }) }));

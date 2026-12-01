@@ -172,7 +172,9 @@ async function runPersonWatch(person, deps = {}) {
       const pages = await DarkwebPage.find(query).sort({ crawledAt: -1 }).limit(MAX_PAGES).lean();
       for (const page of pages) {
         // Redact before matching and slicing, so no window edge can leave part of an address.
-        const text = redactOnion(`${page.title || ""}\n${page.body || ""}`);
+        // A Telegram title is the start of the post, so only the body is searched.
+        const title = page.sourceKind === "telegram" ? "" : page.title || "";
+        const text = redactOnion(`${title}\n${page.body || ""}`);
         const match = names.matchText(text, m, brand);
         if (!match) continue;
         keep("leak", itemRef(page), match, {
