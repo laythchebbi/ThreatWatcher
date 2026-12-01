@@ -40,7 +40,7 @@ test("an admin sees the built-in RansomLook row and the rules note", async (t) =
   assert.match(page, /RansomLook/);
   assert.match(page, /public pages only/i);
   assert.match(page, /never signs in/i);
-  assert.doesNotMatch(page, /[–—]\s*(?=[A-Za-z])(?!.*)/);
+  assert.doesNotMatch(page, /[–—]/, "no em or en dashes");
 });
 
 test("adding a telegram link creates a telegram source with its channel", async (t) => {
