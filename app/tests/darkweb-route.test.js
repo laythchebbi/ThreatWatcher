@@ -195,9 +195,13 @@ test("coverage line counts enabled sources by kind with no urls", async (t) => {
   await DarkwebSource.create({ url: "https://t.me/s/two", kind: "telegram" });
   await DarkwebSource.create({ url: "https://t.me/s/off", kind: "telegram", enabled: false });
   await DarkwebSource.create({ url: "https://paste.example/", kind: "web" });
+  // Legacy kinds have no reader, so they are never read and never counted.
+  await DarkwebSource.create({ url: "http://abcdefghij234567.onion/f", kind: "forum" });
+  await DarkwebSource.create({ url: "http://abcdefghij234567.onion/o", kind: "other" });
   const html = await (await fetchWithCookies("/dark-web")).text();
   assert.match(html, /Watching 4 sources/);
-  assert.match(html, /1 ransomware leak site/);
+  assert.match(html, /1 ransomware leak-site feed,/);
+  assert.doesNotMatch(html, /onion page/);
   assert.match(html, /2 Telegram channels/);
   assert.match(html, /1 web page/);
   assert.doesNotMatch(html, /t\.me\/s\/one|paste\.example/);

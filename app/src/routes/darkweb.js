@@ -26,14 +26,15 @@ function safeLink(link) {
   }
 }
 
-/** Sources kinds counted in the coverage line; legacy kinds count as onion pages. */
+/**
+ * Source kinds counted in the coverage line: only kinds that have a reader. Legacy
+ * `forum` and `other` rows are never read, so they are not counted.
+ */
 const COVERAGE_KIND = {
   ransomlook: "ransomware",
   telegram: "telegram",
   web: "web",
   onion: "onion",
-  forum: "onion",
-  other: "onion",
 };
 
 /** The customer's own open leak mentions, filtered by source and a literal search. */
@@ -53,12 +54,15 @@ router.get("/", requireAuth, async (req, res, next) => {
     const [mentions, domains, sources] = await Promise.all([
       Mention.find(filter).sort({ firstSeenAt: -1 }).limit(100).lean(),
       Domain.find({ userId }, { name: 1 }).lean(),
-      DarkwebSource.find({ enabled: true }, { kind: 1 }).lean(),
+      DarkwebSource.find(
+        { enabled: true, kind: { $in: Object.keys(COVERAGE_KIND) } },
+        { kind: 1 }
+      ).lean(),
     ]);
     const domainNames = new Map(domains.map((d) => [String(d._id), d.name]));
     /** @type {Record<string, number>} */
     const coverage = { ransomware: 0, telegram: 0, web: 0, onion: 0 };
-    for (const s of sources) coverage[COVERAGE_KIND[s.kind] || "onion"] += 1;
+    for (const s of sources) coverage[COVERAGE_KIND[s.kind]] += 1;
     res.render("dark-web", {
       title: "Dark web",
       active: "darkweb",
