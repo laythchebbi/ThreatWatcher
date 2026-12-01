@@ -65,3 +65,14 @@ test("a ransomware mention with a link saves", async (t) => {
   });
   assert.equal(m.link, "https://www.ransomlook.io/group/g");
 });
+
+test("user:password@ is stripped from web and onion links before they are stored", () => {
+  assert.deepEqual(detectKind("https://bob:secret@example.com/a?b=1"), {
+    kind: "web",
+    url: "https://example.com/a?b=1",
+  });
+  const onion = `http://admin:pw@${V3.slice(0, 56)}.onion/x`;
+  const got = detectKind(onion);
+  assert.equal(got.kind, "onion");
+  assert.equal(got.url, `http://${V3.slice(0, 56)}.onion/x`);
+});

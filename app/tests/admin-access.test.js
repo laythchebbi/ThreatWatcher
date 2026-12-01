@@ -18,14 +18,14 @@ beforeEach(() => {
 
 test("ADMIN_EMAILS is lower-cased and the new flags have their defaults", () => {
   assert.deepEqual(env.ADMIN_EMAILS, ["boss@example.com"]);
-  assert.equal(env.RANSOMLOOK_ENABLED, true);
-  assert.equal(env.TOR_SOCKS_URL, undefined);
   const base = {
     MONGODB_URI: "mongodb://x/y",
     BASE_URL: "http://localhost:3000",
     SESSION_PASSWORD: "x".repeat(32),
   };
   assert.deepEqual(schema.parse(base).ADMIN_EMAILS, []);
+  assert.equal(schema.parse(base).RANSOMLOOK_ENABLED, true);
+  assert.equal(schema.parse(base).TOR_SOCKS_URL, undefined);
   assert.equal(schema.parse({ ...base, RANSOMLOOK_ENABLED: "false" }).RANSOMLOOK_ENABLED, false);
 });
 
@@ -69,4 +69,10 @@ test("a non-admin's sidebar has no admin link", async (t) => {
   const user = await signIn(t, "w@example.com", true);
   const html = await (await user.fetchWithCookies("/dark-web")).text();
   assert.doesNotMatch(html, /href="\/admin\/sources"/);
+});
+
+test("a signed-in admin passes requireAdmin", async (t) => {
+  const admin = await signIn(t, "boss@example.com", true);
+  const res = await admin.fetchWithCookies("/admin/sources", { headers: { accept: "text/html" } });
+  assert.equal(res.status, 200);
 });

@@ -1,0 +1,37 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Search</h1>
+    <p class="tw-lede">Every stored item, with its raw text and page link. Operator only: this page shows onion addresses.</p>
+  </div>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel" aria-labelledby="s-h">
+  <div class="tw-panel-head"><h2 id="s-h">Search items</h2><span class="tw-meta">title and text, newest 50</span></div>
+  <form class="tw-panel-section tw-inline-form" method="get" action="/admin/search" role="search">
+    <label for="adm-q" class="tw-sr-only">Text to find</label>
+    <input class="tw-input tw-mono" id="adm-q" name="q" value="<%= q %>" placeholder="Text to find" maxlength="201" autocomplete="off" style="max-width:none">
+    <button class="tw-btn tw-btn-primary" type="submit">Search</button>
+  </form>
+</section>
+
+<% if (searched) { %>
+<section class="tw-panel tw-frame" aria-labelledby="r-h">
+  <div class="tw-panel-head"><h2 id="r-h">Results</h2><span class="tw-meta"><%= items.length %> shown</span></div>
+  <ul class="tw-list">
+    <% items.forEach(function (it) { %>
+      <li>
+        <span class="line">
+          <span class="domain-name"><%= it.title || "(no title)" %></span>
+          <span class="tw-chip"><%= it.kindLabel %></span>
+          <span class="tw-meta"><%= fmtDate(it.crawledAt) %></span>
+        </span>
+        <span class="excerpt"><%= it.excerpt %></span>
+        <span class="tw-meta tw-mono"><%= it.pageUrl %></span>
+      </li>
+    <% }); %>
+    <% if (items.length === 0) { %><li class="tw-empty">No stored item matches.</li><% } %>
+  </ul>
+</section>
+<% } %>

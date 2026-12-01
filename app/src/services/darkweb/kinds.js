@@ -42,6 +42,9 @@ function detectKind(input) {
   }
 
   u.hash = "";
+  // Never store a login pasted into the link.
+  u.username = "";
+  u.password = "";
   if (isOnionHost(host)) return { kind: "onion", url: u.href };
   if (u.protocol !== "https:") return { error: NEED_HTTPS };
   return { kind: "web", url: u.href };
