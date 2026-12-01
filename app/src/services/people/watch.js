@@ -51,7 +51,8 @@ function severityFor(source, match, text) {
 
 function excerptAround(text, start, end) {
   const from = Math.max(0, start - EXCERPT_RADIUS);
-  return redactOnion(text.slice(from, end + EXCERPT_RADIUS))
+  return text
+    .slice(from, end + EXCERPT_RADIUS)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, EXCERPT_MAX);
@@ -170,7 +171,8 @@ async function runPersonWatch(person, deps = {}) {
       if (since) query.crawledAt = { $gt: since };
       const pages = await DarkwebPage.find(query).sort({ crawledAt: -1 }).limit(MAX_PAGES).lean();
       for (const page of pages) {
-        const text = `${page.title || ""}\n${page.body || ""}`;
+        // Redact before matching and slicing, so no window edge can leave part of an address.
+        const text = redactOnion(`${page.title || ""}\n${page.body || ""}`);
         const match = names.matchText(text, m, brand);
         if (!match) continue;
         keep("leak", itemRef(page), match, {

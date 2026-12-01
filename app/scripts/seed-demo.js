@@ -434,11 +434,12 @@ async function seedDomain(user, spec) {
       },
       { upsert: true, new: true }
     );
-    const excerpt = redactOnion(m.excerpt);
     const m = matchPage(page, terms, domain.name);
     if (!m) throw new Error(`seed page ${p.pageUrl} does not match ${domain.name}`);
+    const excerpt = redactOnion(m.excerpt);
     const severity = mentionSeverity({
       ...m,
+      excerpt,
       domainName: domain.name,
       customerTerms: domain.terms,
     });

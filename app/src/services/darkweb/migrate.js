@@ -4,7 +4,7 @@
 // contain ".onion" are read, one at a time through a cursor.
 
 const { itemRef, isOnionHost, redactOnion } = require("./refs");
-const { hashExcerpt } = require("../watch/severity");
+const { compare, hashExcerpt } = require("../watch/severity");
 
 const ONION = /\.onion/i;
 const LEGACY_PREFIX = "darkweb:";
@@ -31,29 +31,50 @@ function rewriteRef(ref) {
 const legacyRef = /^darkweb:.*\.onion/i;
 
 /**
+ * Fields to carry onto the surviving row of two that now share a unique key:
+ * a dismissal survives, the higher severity wins, the earlier first sighting wins.
+ * @param {any} keep the surviving row
+ * @param {any} drop the row being deleted
+ */
+function mergedFields(keep, drop) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  const dismissed = keep.state === "dismissed" ? keep : drop.state === "dismissed" ? drop : null;
+  if (dismissed) {
+    out.state = "dismissed";
+    if (dismissed.dismissedAtSeverity) out.dismissedAtSeverity = dismissed.dismissedAtSeverity;
+  }
+  if (compare(drop.severity, keep.severity) > 0) out.severity = drop.severity;
+  if (new Date(drop.firstSeenAt) < new Date(keep.firstSeenAt)) out.firstSeenAt = drop.firstSeenAt;
+  return out;
+}
+
+/**
  * Move `row` to `newRef`; when the unique key already holds a row, keep the one
- * seen last and delete the other.
+ * seen last, fold the other's state into it and delete the other.
  * @param {any} Model
  * @param {any} row
  * @param {string} field
  * @param {Record<string, any>} scope the other fields of the unique key
  * @param {string} newRef
  * @param {Record<string, any>} extra other fields to set on the surviving row
+ * @param {(fromId: any, toId: any) => Promise<void>} [onCollapse] repoint references to the deleted row
  */
-async function moveRef(Model, row, field, scope, newRef, extra) {
+async function moveRef(Model, row, field, scope, newRef, extra, onCollapse) {
   const clash = await Model.findOne({ ...scope, [field]: newRef, _id: { $ne: row._id } }).lean();
-  if (clash) {
-    const rowIsNewer =
-      new Date(row.lastSeenAt).getTime() > new Date(clash.lastSeenAt).getTime() ||
-      (new Date(row.lastSeenAt).getTime() === new Date(clash.lastSeenAt).getTime() &&
-        String(row._id) > String(clash._id));
-    if (!rowIsNewer) {
-      await Model.deleteOne({ _id: row._id });
-      return;
-    }
-    await Model.deleteOne({ _id: clash._id });
+  if (!clash) {
+    await Model.updateOne({ _id: row._id }, { $set: { [field]: newRef, ...extra } });
+    return;
   }
-  await Model.updateOne({ _id: row._id }, { $set: { [field]: newRef, ...extra } });
+  const t = (/** @type {any} */ r) => new Date(r.lastSeenAt).getTime();
+  const rowIsNewer =
+    t(row) > t(clash) || (t(row) === t(clash) && String(row._id) > String(clash._id));
+  const [keep, drop] = rowIsNewer ? [row, clash] : [clash, row];
+  // The row's own rewrite (redacted excerpt) only applies when it survives.
+  const set = { ...mergedFields(keep, drop), ...(rowIsNewer ? { [field]: newRef, ...extra } : {}) };
+  await Model.deleteOne({ _id: drop._id });
+  if (Object.keys(set).length) await Model.updateOne({ _id: keep._id }, { $set: set });
+  if (onCollapse) await onCollapse(drop._id, keep._id);
 }
 
 /**
@@ -76,7 +97,21 @@ async function runOnionMigration({ models }) {
     const extra = excerpt === row.excerpt ? {} : { excerpt, excerptHash: hashExcerpt(excerpt) };
     const plain = row.toObject();
     if (refChanged) {
-      await moveRef(Mention, plain, "sourceRef", { domainId: plain.domainId }, String(ref), extra);
+      await moveRef(
+        Mention,
+        plain,
+        "sourceRef",
+        { domainId: plain.domainId },
+        String(ref),
+        extra,
+        async (fromId, toId) => {
+          await Event.updateMany({ mentionId: fromId }, { $set: { mentionId: toId } });
+          await ActionLog.updateMany(
+            { subject: "mention", subjectId: fromId },
+            { $set: { subjectId: toId } }
+          );
+        }
+      );
     } else {
       await Mention.updateOne({ _id: row._id }, { $set: extra });
     }
