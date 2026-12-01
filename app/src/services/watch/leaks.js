@@ -36,6 +36,18 @@ function matchPage(page, terms, domainName) {
   return { excerpt, matchedTerms };
 }
 
+/**
+ * Hash of a web or onion page excerpt that ignores what such pages change on every
+ * read (view counters, "3 hours ago"): lower-cased, each digit run as "0", spaces
+ * collapsed. Only the hash is normalised; the stored excerpt stays as read.
+ * @param {string} excerpt
+ */
+function pageExcerptHash(excerpt) {
+  return hashExcerpt(
+    String(excerpt).toLowerCase().replace(/\d+/g, "0").replace(/\s+/g, " ").trim()
+  );
+}
+
 /** The domain itself, optionally as an @domain address, not inside a longer name. */
 function domainRegex(domainName) {
   return new RegExp(`(^|[^a-z0-9-])@?${escapeRegex(domainName.toLowerCase())}(?![a-z0-9-])`, "i");
@@ -70,7 +82,7 @@ function diffMentions(previous, candidates, now) {
   const upserts = [];
   const events = [];
   for (const c of candidates) {
-    const excerptHash = hashExcerpt(c.excerpt);
+    const excerptHash = c.excerptHash || hashExcerpt(c.excerpt);
     const prev = prevByRef.get(c.sourceRef);
     if (prev && prev.excerptHash === excerptHash) continue;
     const next = prev
@@ -150,6 +162,10 @@ function candidatesForItems(domain, items, terms = watchTerms(domain)) {
     };
     const link = itemLink(item);
     if (link) candidate.link = link;
+    // Web and onion pages are dynamic; their counters must not re-raise a mention.
+    if (item.sourceKind === "web" || item.sourceKind === "onion") {
+      candidate.excerptHash = pageExcerptHash(excerpt);
+    }
     out.push(candidate);
   }
   return out;

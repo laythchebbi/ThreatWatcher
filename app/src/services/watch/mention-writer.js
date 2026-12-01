@@ -2,7 +2,8 @@ const { Types } = require("mongoose");
 const { LEVELS, hashExcerpt } = require("./severity");
 
 /**
- * @typedef {{ source: string, sourceRef: string, excerpt: string, matchedTerms: string[], severity: string, link?: string }} MentionCandidate
+ * @typedef {{ source: string, sourceRef: string, excerpt: string, matchedTerms: string[], severity: string, link?: string, excerptHash?: string }} MentionCandidate
+ *   `excerptHash`, when set, replaces the exact hash of `excerpt` (web and onion pages).
  */
 
 /** Payload of a `leak_mention` event (without the baseline flag). */
@@ -85,7 +86,7 @@ async function writeMentions(domain, candidates, { models, now = new Date(), bas
   let mentions = 0;
   let failure = null;
   for (const c of candidates) {
-    const excerptHash = hashExcerpt(c.excerpt);
+    const excerptHash = c.excerptHash || hashExcerpt(c.excerpt);
     let res;
     try {
       res = await Mention.updateOne(

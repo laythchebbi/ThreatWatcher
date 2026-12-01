@@ -180,3 +180,44 @@ test("the watch cycle and the source job racing on one item raise one mention an
   assert.equal(await Mention.countDocuments({ domainId: domain._id }), 1);
   assert.equal(await Event.countDocuments({ domainId: domain._id, kind: "leak_mention" }), 1);
 });
+
+test("web and onion pages ignore counters and relative times; Telegram keeps exact text", async (t) => {
+  const { User, Domain, Mention, Event } = await withDb(t);
+  await Mention.syncIndexes();
+  const models = { Domain, Mention, Event };
+  const user = await User.create({ email: "n@example.com", passwordHash: "x" });
+  const d = await Domain.create({ userId: user._id, name: "acme-corp.com", baselineDoneAt: now });
+  const later = new Date(now.getTime() + 3600_000);
+  const text = (age, views) =>
+    `Posted ${age} hours ago, ${views} views: acme-corp.com staff logins`;
+  const kinds = [
+    { sourceKind: "web", pageUrl: "https://board.example/t/1" },
+    { sourceKind: "onion", pageUrl: "http://abcdefghij234567.onion/t/1" },
+  ];
+  for (const k of kinds) {
+    await matchItemsForAllDomains([{ ...k, title: "", body: text(3, "1,204") }], { models, now });
+    const m = await Mention.findOne({ domainId: d._id, source: k.sourceKind });
+    await Mention.updateOne({ _id: m._id }, { state: "dismissed" });
+    const r = await matchItemsForAllDomains([{ ...k, title: "", body: text(5, "1,377") }], {
+      models,
+      now: later,
+    });
+    assert.equal(r.events, 0, `${k.sourceKind}: no second event`);
+    const after = await Mention.findById(m._id).lean();
+    assert.equal(after.state, "dismissed", `${k.sourceKind}: stays dismissed`);
+    assert.match(after.excerpt, /3 hours ago/, `${k.sourceKind}: stored excerpt unchanged`);
+  }
+  const exact = [
+    { sourceKind: "telegram", pageUrl: "https://t.me/acmeleaks/5", title: "" },
+    { sourceKind: "ransomlook", group: "lockbit", title: "Acme Corp", pageUrl: "x" },
+  ];
+  for (const k of exact) {
+    await matchItemsForAllDomains([{ ...k, body: text(3, "1,204") }], { models, now });
+    const r = await matchItemsForAllDomains([{ ...k, body: text(5, "1,377") }], {
+      models,
+      now: later,
+    });
+    assert.equal(r.events, 1, `${k.sourceKind}: exact hashing`);
+  }
+  assert.equal(await Event.countDocuments({ domainId: d._id }), 6);
+});
