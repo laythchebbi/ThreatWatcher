@@ -53,6 +53,8 @@ const RESPONSE_ERRORS = new Set([
   "private_target",
   "reader_failed",
   "no_reader",
+  "store_failed",
+  "match_failed",
 ]);
 
 /** @param {string} error */
@@ -111,15 +113,16 @@ function claimSource(now) {
 }
 
 /**
- * Store a read's items, keyed on `{ sourceUrl, pageUrl }`. Only new items and
- * items whose title or body changed are written; repeated page URLs keep the last.
- * @returns {Promise<{ stored: number, changed: any[] }>} items held after the read, and the new or changed ones
+ * Plan the writes for a read's items, keyed on `{ sourceUrl, pageUrl }`. Only new
+ * items and items whose title or body changed get a write; repeated page URLs keep the last.
+ * @returns {Promise<{ stored: number, changed: any[], ops: any[] }>} items held after the
+ *   read, the new or changed ones, and their upserts
  */
-async function storeItems(DarkwebPage, sourceUrl, items, now) {
+async function planItems(DarkwebPage, sourceUrl, items, now) {
   /** @type {Map<string, any>} */
   const byPage = new Map();
   for (const it of items) if (it && it.pageUrl) byPage.set(String(it.pageUrl), it);
-  if (!byPage.size) return { stored: 0, changed: [] };
+  if (!byPage.size) return { stored: 0, changed: [], ops: [] };
   const existing = await DarkwebPage.find(
     { sourceUrl, pageUrl: { $in: [...byPage.keys()] } },
     { pageUrl: 1, textHash: 1 }
@@ -154,8 +157,7 @@ async function storeItems(DarkwebPage, sourceUrl, items, now) {
       },
     });
   }
-  if (ops.length) await DarkwebPage.bulkWrite(ops, { ordered: false });
-  return { stored: byPage.size, changed };
+  return { stored: byPage.size, changed, ops };
 }
 
 /**
@@ -199,53 +201,86 @@ async function readSource(source, deps = {}) {
     }
   }
   const items = Array.isArray(result?.items) ? result.items : [];
-  const error = result?.error || null;
+  let error = result?.error || null;
 
   const gone = async () => !(await DarkwebSource.exists({ _id: source._id }));
-  // Deleted while the read was in flight: store nothing and update nothing.
-  if (await gone()) return { stored: 0, changed: 0, error };
+  let released = false;
+  try {
+    // Deleted while the read was in flight: store nothing and update nothing.
+    if (await gone()) return { stored: 0, changed: 0, error };
 
-  let changed = [];
-  let stored = 0;
-  if (!error) {
-    ({ stored, changed } = await storeItems(DarkwebPage, source.url, items, now));
+    let changed = [];
+    let stored = 0;
+    if (!error) {
+      let step = "store_failed";
+      /** @type {string[]} */
+      let written = [];
+      try {
+        const plan = await planItems(DarkwebPage, source.url, items, now);
+        ({ stored, changed } = plan);
+        written = changed.map((it) => String(it.pageUrl));
+        if (plan.ops.length) await DarkwebPage.bulkWrite(plan.ops, { ordered: false });
+        if (await gone()) {
+          await DarkwebPage.deleteMany({ sourceUrl: source.url });
+          return { stored: 0, changed: 0, error };
+        }
+        step = "match_failed";
+        if (changed.length) await matchItems(changed, { models, now });
+      } catch (err) {
+        logger.error({ err, source: String(source._id) }, `darkweb ${step}`);
+        error = step;
+        stored = 0;
+        changed = [];
+        // Whatever part of the write landed, the next read must see these items as
+        // changed again, or they would never be matched.
+        if (written.length) {
+          await DarkwebPage.updateMany(
+            { sourceUrl: source.url, pageUrl: { $in: written } },
+            { $unset: { textHash: 1 } }
+          ).catch((e) => logger.error({ err: e }, "darkweb textHash reset failed"));
+        }
+      }
+    }
+
+    const failures = Number(source.failures) || 0;
+    const interval = INTERVAL_MS[source.kind] || 60 * MIN;
+    /** @type {Record<string, any>} */
+    const set = { lastCrawledAt: now, readingSince: null };
+    let delay;
+    if (!error) {
+      Object.assign(set, { lastStatus: "ok", lastItems: stored, lastError: null, failures: 0 });
+      delay = interval;
+    } else if (error === "tor_not_configured") {
+      // Nothing the source did wrong: no back-off, the next read is at the normal interval.
+      Object.assign(set, { lastStatus: "error", lastError: error, lastErrorAt: now });
+      delay = interval;
+    } else {
+      const next = failures + 1;
+      Object.assign(set, {
+        lastStatus: statusFor(error),
+        lastError: error,
+        lastErrorAt: now,
+        failures: next,
+      });
+      delay = Math.min(interval * 2 ** next, MAX_BACKOFF_MS);
+    }
+    set.nextReadAt = new Date(now.getTime() + delay + Math.floor(delay * JITTER * random()));
+    await DarkwebSource.updateOne({ _id: source._id }, { $set: set });
+    released = true;
+
     if (await gone()) {
       await DarkwebPage.deleteMany({ sourceUrl: source.url });
       return { stored: 0, changed: 0, error };
     }
-    if (changed.length) await matchItems(changed, { models, now });
+    return { stored, changed: changed.length, error };
+  } finally {
+    // Never hold the claim for 20 minutes because of a failure above.
+    if (!released) {
+      await DarkwebSource.updateOne({ _id: source._id }, { $set: { readingSince: null } }).catch(
+        (err) => logger.error({ err }, "darkweb claim release failed")
+      );
+    }
   }
-
-  const failures = Number(source.failures) || 0;
-  const interval = INTERVAL_MS[source.kind] || 60 * MIN;
-  /** @type {Record<string, any>} */
-  const set = { lastCrawledAt: now, readingSince: null };
-  let delay;
-  if (!error) {
-    Object.assign(set, { lastStatus: "ok", lastItems: stored, lastError: null, failures: 0 });
-    delay = interval;
-  } else if (error === "tor_not_configured") {
-    // Nothing the source did wrong: no back-off, the next read is at the normal interval.
-    Object.assign(set, { lastStatus: "error", lastError: error, lastErrorAt: now });
-    delay = interval;
-  } else {
-    const next = failures + 1;
-    Object.assign(set, {
-      lastStatus: statusFor(error),
-      lastError: error,
-      lastErrorAt: now,
-      failures: next,
-    });
-    delay = Math.min(interval * 2 ** next, MAX_BACKOFF_MS);
-  }
-  set.nextReadAt = new Date(now.getTime() + delay + Math.floor(delay * JITTER * random()));
-  await DarkwebSource.updateOne({ _id: source._id }, { $set: set });
-
-  if (await gone()) {
-    await DarkwebPage.deleteMany({ sourceUrl: source.url });
-    return { stored: 0, changed: 0, error };
-  }
-  return { stored, changed: changed.length, error };
 }
 
 /**

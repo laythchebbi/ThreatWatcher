@@ -246,6 +246,56 @@ test("a reader that throws is recorded as an error and the claim is released", a
   assert.equal(s.readingSince, null);
 });
 
+test("a match failure releases the claim, backs off, and the next read matches the items", async (t) => {
+  const { models, domain, source } = await setup(t);
+  const web = stubReader({ items: [item(1)], error: null });
+  const failing = async () => {
+    throw new Error("matcher down");
+  };
+  const fresh = () => models.DarkwebSource.findById(source._id);
+
+  const r1 = await readSource(await fresh(), deps(models, web, { matchItems: failing }));
+  assert.equal(r1.error, "match_failed");
+  let s = await models.DarkwebSource.findById(source._id).lean();
+  assert.equal(s.readingSince, null);
+  assert.equal(s.lastError, "match_failed");
+  assert.equal(s.lastStatus, "error");
+  assert.equal(s.failures, 1);
+  assert.equal(s.nextReadAt.getTime(), NOW.getTime() + 2 * INTERVAL_MS.web);
+  assert.equal(await models.Mention.countDocuments(), 0);
+
+  const r2 = await readSource(await fresh(), deps(models, web));
+  assert.deepEqual(r2, { stored: 1, changed: 1, error: null });
+  const m = await models.Mention.findOne({ domainId: domain._id }).lean();
+  assert.equal(m?.sourceRef, `${WEB_URL}/1`);
+  s = await models.DarkwebSource.findById(source._id).lean();
+  assert.equal(s.failures, 0);
+});
+
+test("a partial bulkWrite leaves the written items to be matched on the next read", async (t) => {
+  const { models, domain, source } = await setup(t);
+  const web = stubReader({ items: [item(1), item(2)], error: null });
+  // Writes the first upsert for real, then fails, as an interrupted unordered bulkWrite can.
+  const flakyPage = Object.create(models.DarkwebPage);
+  flakyPage.bulkWrite = async (ops) => {
+    await models.DarkwebPage.bulkWrite(ops.slice(0, 1));
+    throw new Error("connection reset");
+  };
+  const flaky = { ...models, DarkwebPage: flakyPage };
+
+  const r1 = await readSource(source, deps(flaky, web));
+  assert.equal(r1.error, "store_failed");
+  const s = await models.DarkwebSource.findById(source._id).lean();
+  assert.equal(s.readingSince, null);
+  assert.equal(s.lastStatus, "error");
+  assert.equal(s.failures, 1);
+  assert.equal(await models.DarkwebPage.countDocuments({ sourceUrl: WEB_URL }), 1);
+
+  const r2 = await readSource(await models.DarkwebSource.findById(source._id), deps(models, web));
+  assert.deepEqual(r2, { stored: 2, changed: 2, error: null });
+  assert.equal(await models.Mention.countDocuments({ domainId: domain._id }), 2);
+});
+
 test("a source deleted while its read is in flight leaves no items behind", async (t) => {
   const { models, source } = await setup(t);
   const web = stubReader(async () => {
