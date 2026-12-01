@@ -1,4 +1,5 @@
 const { domainToUnicode } = require("node:url");
+const { leakSourceLabel } = require("./leak-sources");
 const { LEVELS } = require("../services/watch/severity");
 
 /** Plain-language names for event kinds; the codes stay in the data. */
@@ -60,6 +61,7 @@ const fileNo = (id) => `TW-${String(id).slice(-4).toUpperCase()}`;
 const zuluNow = (d = new Date()) => `${d.toISOString().slice(11, 16)}Z`;
 
 module.exports = {
+  leakSourceLabel,
   caseLabel,
   fileNo,
   zuluNow,

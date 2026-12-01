@@ -71,7 +71,14 @@ test("full edition lists the period's leak mentions, without excerpts", async (t
   const { user } = await seedReport(m);
   const r = await buildReport({ user, period: NOV, edition: "full", lang: "en", now: NOW });
   assert.equal(r.leaks.total, 2);
-  assert.deepEqual(r.leaks.bySource, { darkweb: 1, hibp: 1 });
+  assert.deepEqual(r.leaks.bySource, {
+    ransomware: 0,
+    telegram: 0,
+    web: 0,
+    onion: 0,
+    darkweb: 1,
+    hibp: 1,
+  });
   assert.deepEqual(r.leaks.rows[0], {
     domain: "acme-corp.com",
     source: "darkweb",

@@ -1,5 +1,6 @@
 // The report's two CSV files. RFC 4180 quoting, CRLF, UTF-8 with a BOM so spreadsheet apps
 // read accents. French uses ";" and the decimal comma, as Excel does in fr-CA.
+const { LEAK_SOURCES, leakSourceLabel } = require("../../lib/leak-sources");
 const { formatter } = require("./i18n");
 
 const BOM = "\ufeff";
@@ -127,8 +128,10 @@ function summaryCsv(report) {
     row("s5", all, f.state(s), A.stateToday[s] || 0, f.t("stateToday"));
 
   if (report.leaks) {
-    row("s6", all, f.t("srcDarkweb"), report.leaks.bySource.darkweb);
-    row("s6", all, f.t("srcHibp"), report.leaks.bySource.hibp);
+    for (const s of LEAK_SOURCES) {
+      const n = report.leaks.bySource[s] || 0;
+      if (n || s === "darkweb" || s === "hibp") row("s6", all, leakSourceLabel(s, f.lang), n);
+    }
   }
   return w.join(out);
 }

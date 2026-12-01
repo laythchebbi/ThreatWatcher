@@ -2,6 +2,7 @@
 // headings, IBM Plex Sans for sentences, JetBrains Mono for figures and domain names. Only
 // the vendored fonts are drawn with, so no standard (Helvetica, Times) font is ever embedded.
 const PDFDocument = require("pdfkit");
+const { LEAK_SOURCES, leakSourceLabel, leakRefLabel } = require("../../lib/leak-sources");
 const { formatter } = require("./i18n");
 const { loadFonts } = require("./fonts");
 
@@ -620,33 +621,27 @@ async function renderPdf(report) {
     } else {
       ensure(40);
       line(
-        `${f.t("srcDarkweb")} ${f.num(K.bySource.darkweb)}     ${f.t("srcHibp")} ${f.num(K.bySource.hibp)}`,
+        LEAK_SOURCES.filter((s) => K.bySource[s] || s === "darkweb" || s === "hibp")
+          .map((s) => `${leakSourceLabel(s, f.lang)} ${f.num(K.bySource[s] || 0)}`)
+          .join("     "),
         X,
         y,
         { font: "mono", size: 8, color: C.fg1 }
       );
       y += 14;
-      const ref = (r) => {
-        if (r.source === "hibp") return r.sourceRef.replace(/^hibp:/, "");
-        try {
-          return new URL(r.sourceRef).hostname;
-        } catch {
-          return r.sourceRef;
-        }
-      };
       table(
         [
-          { label: f.t("colSource"), width: 78 },
-          { label: f.t("colRef"), width: 120, mono: true },
-          { label: f.t("colDomain"), width: 100, mono: true },
-          { label: f.t("colTerms"), width: 100, mono: true },
+          { label: f.t("colSource"), width: 104 },
+          { label: f.t("colRef"), width: 140, mono: true },
+          { label: f.t("colDomain"), width: 84, mono: true },
+          { label: f.t("colTerms"), width: 76, mono: true },
           { label: f.t("colSeverity"), width: 64, dot: true, color: (r) => SEV_COLOR[r.severity] },
-          { label: f.t("colFirstSeen"), width: W - 78 - 120 - 100 - 100 - 64, mono: true },
+          { label: f.t("colFirstSeen"), width: W - 104 - 140 - 84 - 76 - 64, mono: true },
         ],
         K.rows.slice(0, MAX_LEAKS),
         (r) => [
-          r.source === "hibp" ? "HIBP" : f.t("srcDarkweb"),
-          ref(r),
+          r.source === "hibp" ? "HIBP" : leakSourceLabel(r.source, f.lang),
+          leakRefLabel(r.source, r.sourceRef),
           r.domain,
           r.matchedTerms.join(", "),
           f.severity(r.severity),

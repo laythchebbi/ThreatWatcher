@@ -2,6 +2,7 @@
 // object, so what the shareable edition leaves out here cannot reach either file.
 const { Domain, Sighting, Event, Mention, ActionLog } = require("../../models");
 const { postureTrend, snapshotPostures } = require("./posture-history");
+const { LEAK_SOURCES } = require("../../lib/leak-sources");
 const { takedownStats } = require("./takedowns");
 
 const SEV_ORDER = ["critical", "high", "medium", "low"];
@@ -202,10 +203,9 @@ async function buildReport({ user, period, edition, lang, now = new Date() }) {
       );
     report.leaks = {
       total: leakRows.length,
-      bySource: {
-        darkweb: leakRows.filter((x) => x.source === "darkweb").length,
-        hibp: leakRows.filter((x) => x.source === "hibp").length,
-      },
+      bySource: Object.fromEntries(
+        LEAK_SOURCES.map((s) => [s, leakRows.filter((x) => x.source === s).length])
+      ),
       rows: leakRows,
     };
   }
