@@ -115,14 +115,16 @@ function claimSource(now) {
 /**
  * Plan the writes for a read's items, keyed on `{ sourceUrl, pageUrl }`. Only new
  * items and items whose title or body changed get a write; repeated page URLs keep the last.
- * @returns {Promise<{ stored: number, changed: any[], ops: any[] }>} items held after the
- *   read, the new or changed ones, and their upserts
+ * The upserts clear `textHash`; `hashOps` set it, and run only once the items are matched,
+ * so a page whose match never finished still looks changed on the next read.
+ * @returns {Promise<{ stored: number, changed: any[], ops: any[], hashOps: any[] }>} items
+ *   held after the read, the new or changed ones, their upserts and their hash writes
  */
 async function planItems(DarkwebPage, sourceUrl, items, now) {
   /** @type {Map<string, any>} */
   const byPage = new Map();
   for (const it of items) if (it && it.pageUrl) byPage.set(String(it.pageUrl), it);
-  if (!byPage.size) return { stored: 0, changed: [], ops: [] };
+  if (!byPage.size) return { stored: 0, changed: [], ops: [], hashOps: [] };
   const existing = await DarkwebPage.find(
     { sourceUrl, pageUrl: { $in: [...byPage.keys()] } },
     { pageUrl: 1, textHash: 1 }
@@ -130,6 +132,7 @@ async function planItems(DarkwebPage, sourceUrl, items, now) {
   const known = new Map(existing.map((p) => [p.pageUrl, p.textHash]));
   const changed = [];
   const ops = [];
+  const hashOps = [];
   for (const [pageUrl, it] of byPage) {
     const title = String(it.title ?? "");
     const body = String(it.body ?? "");
@@ -144,7 +147,6 @@ async function planItems(DarkwebPage, sourceUrl, items, now) {
             title,
             body,
             bodyHash: sha256(body),
-            textHash,
             sourceKind: it.sourceKind,
             ref: it.ref,
             link: it.link ?? null,
@@ -152,12 +154,14 @@ async function planItems(DarkwebPage, sourceUrl, items, now) {
             crawledAt: now,
             ...(it.publishedAt ? { publishedAt: new Date(it.publishedAt) } : {}),
           },
+          $unset: { textHash: 1 },
         },
         upsert: true,
       },
     });
+    hashOps.push({ updateOne: { filter: { sourceUrl, pageUrl }, update: { $set: { textHash } } } });
   }
-  return { stored: byPage.size, changed, ops };
+  return { stored: byPage.size, changed, ops, hashOps };
 }
 
 /**
@@ -213,12 +217,9 @@ async function readSource(source, deps = {}) {
     let stored = 0;
     if (!error) {
       let step = "store_failed";
-      /** @type {string[]} */
-      let written = [];
       try {
         const plan = await planItems(DarkwebPage, source.url, items, now);
         ({ stored, changed } = plan);
-        written = changed.map((it) => String(it.pageUrl));
         if (plan.ops.length) await DarkwebPage.bulkWrite(plan.ops, { ordered: false });
         if (await gone()) {
           await DarkwebPage.deleteMany({ sourceUrl: source.url });
@@ -226,19 +227,16 @@ async function readSource(source, deps = {}) {
         }
         step = "match_failed";
         if (changed.length) await matchItems(changed, { models, now });
+        // Only now do the pages count as seen. If anything above failed (or the process
+        // died), they keep no hash and the next read matches them again, which is safe:
+        // an unchanged excerpt raises nothing.
+        step = "store_failed";
+        if (plan.hashOps.length) await DarkwebPage.bulkWrite(plan.hashOps, { ordered: false });
       } catch (err) {
         logger.error({ err, source: String(source._id) }, `darkweb ${step}`);
         error = step;
         stored = 0;
         changed = [];
-        // Whatever part of the write landed, the next read must see these items as
-        // changed again, or they would never be matched.
-        if (written.length) {
-          await DarkwebPage.updateMany(
-            { sourceUrl: source.url, pageUrl: { $in: written } },
-            { $unset: { textHash: 1 } }
-          ).catch((e) => logger.error({ err: e }, "darkweb textHash reset failed"));
-        }
       }
     }
 

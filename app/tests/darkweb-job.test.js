@@ -263,6 +263,10 @@ test("a match failure releases the claim, backs off, and the next read matches t
   assert.equal(s.failures, 1);
   assert.equal(s.nextReadAt.getTime(), NOW.getTime() + 2 * INTERVAL_MS.web);
   assert.equal(await models.Mention.countDocuments(), 0);
+  // The page is stored but carries no hash: the match never finished.
+  const page = await models.DarkwebPage.findOne({ sourceUrl: WEB_URL }).lean();
+  assert.equal(page.body, item(1).body);
+  assert.equal(page.textHash, undefined);
 
   const r2 = await readSource(await fresh(), deps(models, web));
   assert.deepEqual(r2, { stored: 1, changed: 1, error: null });
@@ -294,6 +298,42 @@ test("a partial bulkWrite leaves the written items to be matched on the next rea
   const r2 = await readSource(await models.DarkwebSource.findById(source._id), deps(models, web));
   assert.deepEqual(r2, { stored: 2, changed: 2, error: null });
   assert.equal(await models.Mention.countDocuments({ domainId: domain._id }), 2);
+});
+
+test("a failed hash write after the match leaves the item to be matched again, safely", async (t) => {
+  const { models, domain, source } = await setup(t);
+  const web = stubReader({ items: [item(1)], error: null });
+  // The page upsert works; the hash write that follows the match fails (outage).
+  let calls = 0;
+  const flakyPage = Object.create(models.DarkwebPage);
+  flakyPage.bulkWrite = async (ops, opts) => {
+    calls += 1;
+    if (calls > 1) throw new Error("connection reset");
+    return models.DarkwebPage.bulkWrite(ops, opts);
+  };
+  const flaky = { ...models, DarkwebPage: flakyPage };
+
+  const r1 = await readSource(source, deps(flaky, web));
+  assert.equal(r1.error, "store_failed");
+  assert.equal(calls, 2, "the hash write ran after the match");
+  const s = await models.DarkwebSource.findById(source._id).lean();
+  assert.equal(s.readingSince, null);
+  assert.equal(s.failures, 1);
+  assert.equal(await models.Mention.countDocuments({ domainId: domain._id }), 1);
+  const events = await models.Event.countDocuments({ domainId: domain._id });
+  assert.equal(events, 1);
+  const page = await models.DarkwebPage.findOne({ sourceUrl: WEB_URL }).lean();
+  assert.equal(page.textHash, undefined);
+
+  const r2 = await readSource(await models.DarkwebSource.findById(source._id), deps(models, web));
+  assert.deepEqual(r2, { stored: 1, changed: 1, error: null }, "still looks changed");
+  assert.equal(await models.Mention.countDocuments({ domainId: domain._id }), 1);
+  assert.equal(await models.Event.countDocuments({ domainId: domain._id }), events);
+  const hashed = await models.DarkwebPage.findOne({ sourceUrl: WEB_URL }).lean();
+  assert.match(hashed.textHash, /^[0-9a-f]{64}$/);
+
+  const r3 = await readSource(await models.DarkwebSource.findById(source._id), deps(models, web));
+  assert.equal(r3.changed, 0);
 });
 
 test("a source deleted while its read is in flight leaves no items behind", async (t) => {
