@@ -152,3 +152,31 @@ test("a domain added after the item was stored gets one baseline mention, then s
   const second = await runLeaks(domain, { models, now, since: null, baseline: true });
   assert.equal(second.events, 0);
 });
+
+test("the watch cycle and the source job racing on one item raise one mention and one event", async (t) => {
+  const { User, Domain, DarkwebPage, Mention, Event } = await withDb(t);
+  await Mention.syncIndexes();
+  const models = { Domain, DarkwebPage, Mention, Event };
+  const user = await User.create({ email: "r@example.com", passwordHash: "x" });
+  const domain = await Domain.create({
+    userId: user._id,
+    name: "acme-corp.com",
+    baselineDoneAt: now,
+  });
+  const item = {
+    sourceUrl: "https://leaks.example.net/board",
+    pageUrl: "https://leaks.example.net/board/7",
+    sourceKind: "web",
+    title: "Post 7",
+    body: "post 7 lists acme-corp.com staff logins",
+    crawledAt: now,
+  };
+  await DarkwebPage.create(item);
+  const [a, b] = await Promise.all([
+    runLeaks(domain.toObject(), { models, now, since: null }),
+    matchItemsForAllDomains([item], { models, now }),
+  ]);
+  assert.equal(a.mentions + b.mentions, 1);
+  assert.equal(await Mention.countDocuments({ domainId: domain._id }), 1);
+  assert.equal(await Event.countDocuments({ domainId: domain._id, kind: "leak_mention" }), 1);
+});
