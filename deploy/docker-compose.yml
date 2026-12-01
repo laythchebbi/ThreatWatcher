@@ -11,6 +11,19 @@ services:
       - mongo-data:/data/db
     networks: [internal]
 
+  # Client-only Tor for onion sources. No published port, not on the coolify network.
+  tor:
+    build:
+      context: tor
+    restart: unless-stopped
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9050'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   app:
     build:
       context: ..
@@ -20,7 +33,8 @@ services:
     env_file: app.env
     environment:
       MONGODB_URI: mongodb://mongo:27017/threat-watcher
-    depends_on: [mongo]
+      TOR_SOCKS_URL: socks5://tor:9050
+    depends_on: [mongo, tor]
     networks: [internal, coolify]
     labels:
       - traefik.enable=true

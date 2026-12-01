@@ -48,6 +48,10 @@ view and asset. Domains carry a stored case number (`Domain.target`, from the pe
 counter `User.targetSeq`); "new since your last visit" uses `User.prevVisitAt` from
 `lib/visit.js`.
 
+**Dark web sources (2026-11-30, branch `darkweb-monitoring`):** admin-managed leak sources
+(RansomLook, Telegram previews, onion pages through a client-only Tor container); spec
+`docs/superpowers/specs/2026-11-30-dark-web-monitoring-design.md`.
+
 ## Commands (run from repo root)
 
 ```bash
