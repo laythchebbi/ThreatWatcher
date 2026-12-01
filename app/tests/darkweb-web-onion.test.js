@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { env } = require("../src/config");
 const { pageText, followable, read: webRead } = require("../src/services/darkweb/readers/web");
-const { read: onionRead } = require("../src/services/darkweb/readers/onion");
+const { read: onionRead, torProxyUrl } = require("../src/services/darkweb/readers/onion");
 const { robotsAllows } = require("../src/services/darkweb/robots");
 
 const resolver = {
@@ -182,6 +182,27 @@ test("onion.read without Tor config answers tor_not_configured", async () => {
     assert.equal(s.calls.length, 0);
   } finally {
     if (saved !== undefined) env.TOR_SOCKS_URL = saved;
+  }
+});
+
+test("a socks5h:// Tor URL works: Tor resolves the name either way", async () => {
+  assert.equal(torProxyUrl("socks5h://127.0.0.1:9050"), "socks5://127.0.0.1:9050");
+  assert.equal(torProxyUrl("SOCKS5H://tor:9050"), "socks5://tor:9050");
+  assert.equal(torProxyUrl("socks5://tor:9050"), "socks5://tor:9050");
+  const saved = env.TOR_SOCKS_URL;
+  env.TOR_SOCKS_URL = "socks5h://127.0.0.1:9050";
+  try {
+    const s = server({ "/": page("Hidden", "leak acme") });
+    const r = await onionRead(
+      { url: "http://abcdefghij234567.onion/" },
+      { fetchImpl: s.fetchImpl, buckets }
+    );
+    assert.equal(r.error, null);
+    assert.equal(r.items.length, 1);
+    assert.ok(s.calls[0].init.dispatcher, "fetched through the proxy agent");
+  } finally {
+    if (saved === undefined) delete env.TOR_SOCKS_URL;
+    else env.TOR_SOCKS_URL = saved;
   }
 });
 

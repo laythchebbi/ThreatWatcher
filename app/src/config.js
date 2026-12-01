@@ -47,7 +47,7 @@ const schema = z
           .map((x) => x.trim().toLowerCase())
           .filter(Boolean)
       ),
-    // SOCKS5 proxy for .onion fetches (e.g. socks5h://127.0.0.1:9050). Unset = onion sources stay idle.
+    // SOCKS5 proxy for .onion fetches (e.g. socks5://127.0.0.1:9050). Unset = onion sources stay idle.
     TOR_SOCKS_URL: z.string().optional(),
     // RansomLook ransomware leak-site feed. On by default; "false" turns it off.
     RANSOMLOOK_ENABLED: z

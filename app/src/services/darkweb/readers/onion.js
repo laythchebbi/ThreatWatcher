@@ -18,11 +18,22 @@ const LINK_CAP = 10;
 /** @type {{ url: string, agent: object } | null} */
 let shared = null;
 
+/**
+ * undici only takes socks5:// or socks://. Its SOCKS agent always hands the host name
+ * to the proxy, so socks5h:// (proxy-side DNS, the usual Tor spelling) means the same.
+ * @param {string} url
+ */
+function torProxyUrl(url) {
+  return String(url).replace(/^socks5h:/i, "socks5:");
+}
+
 /** One proxy agent per configured URL. */
 function torDispatcher() {
   const url = env.TOR_SOCKS_URL;
   if (!url) return null;
-  if (!shared || shared.url !== url) shared = { url, agent: new Socks5ProxyAgent(url) };
+  if (!shared || shared.url !== url) {
+    shared = { url, agent: new Socks5ProxyAgent(torProxyUrl(url)) };
+  }
   return shared.agent;
 }
 
@@ -106,4 +117,4 @@ async function read(
   return { items, error: null };
 }
 
-module.exports = { read, USER_AGENT };
+module.exports = { read, torProxyUrl, USER_AGENT };
