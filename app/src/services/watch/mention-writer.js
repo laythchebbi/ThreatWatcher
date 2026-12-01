@@ -82,8 +82,8 @@ async function writeMentions(domain, candidates, { models, now = new Date(), bas
   const at = new Date(now);
   const domainId = new Types.ObjectId(String(domain._id));
 
-  const events = [];
   let mentions = 0;
+  let events = 0;
   let failure = null;
   for (const c of candidates) {
     const excerptHash = c.excerptHash || hashExcerpt(c.excerpt);
@@ -102,26 +102,32 @@ async function writeMentions(domain, candidates, { models, now = new Date(), bas
       continue;
     }
     if (res.upsertedCount + res.modifiedCount === 0) continue;
-    let mentionId = res.upsertedId;
-    if (!mentionId) {
-      const row = await Mention.findOne({ domainId, sourceRef: c.sourceRef }, { _id: 1 }).lean();
-      mentionId = row?._id;
-    }
     mentions += 1;
-    const payload = leakEventPayload(c);
-    events.push({
-      userId: domain.userId,
-      domainId: domain._id,
-      mentionId,
-      kind: "leak_mention",
-      severity: c.severity,
-      at,
-      payload: baseline ? { ...payload, baseline: true } : payload,
-    });
+    // The event goes in right after its own write: the hash is already stored, so an
+    // event held back for a later batch insert would be lost for good if that failed.
+    try {
+      let mentionId = res.upsertedId;
+      if (!mentionId) {
+        const row = await Mention.findOne({ domainId, sourceRef: c.sourceRef }, { _id: 1 }).lean();
+        mentionId = row?._id;
+      }
+      const payload = leakEventPayload(c);
+      await Event.create({
+        userId: domain.userId,
+        domainId: domain._id,
+        mentionId,
+        kind: "leak_mention",
+        severity: c.severity,
+        at,
+        payload: baseline ? { ...payload, baseline: true } : payload,
+      });
+      events += 1;
+    } catch (err) {
+      failure ||= err;
+    }
   }
-  if (events.length) await Event.insertMany(events);
   if (failure) throw failure;
-  return { mentions, events: events.length };
+  return { mentions, events };
 }
 
 module.exports = { writeMentions, leakEventPayload };

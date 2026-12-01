@@ -197,3 +197,31 @@ test("a change takes the candidate's source over a legacy row", async (t) => {
   });
   assert.equal((await Mention.findOne({ domainId: domain._id }).lean()).source, "onion");
 });
+
+test("an event that fails to store does not take the earlier events with it", async (t) => {
+  const { Mention, Event, domain } = await seed(t);
+  const refused = (docs) => [docs].flat().some((d) => d.payload.sourceRef === "ref-b");
+  const flaky = Object.create(Event);
+  flaky.insertMany = async (docs, ...rest) => {
+    if (refused(docs)) throw new Error("event store down");
+    return Event.insertMany(docs, ...rest);
+  };
+  flaky.create = async (docs, ...rest) => {
+    if (refused(docs)) throw new Error("event store down");
+    return Event.create(docs, ...rest);
+  };
+  await assert.rejects(
+    writeMentions(
+      domain,
+      [cand("a text", { sourceRef: "ref-a" }), cand("b text", { sourceRef: "ref-b" })],
+      { models: { Mention, Event: flaky }, now }
+    ),
+    /event store down/
+  );
+  const stored = await Event.find({ domainId: domain._id }).lean();
+  assert.deepEqual(
+    stored.map((e) => e.payload.sourceRef),
+    ["ref-a"],
+    "the first mention's alert is kept"
+  );
+});
