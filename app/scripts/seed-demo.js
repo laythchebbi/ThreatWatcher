@@ -14,6 +14,7 @@ const { hashPassword } = require("../src/services/password");
 const { eventSeverity } = require("../src/services/watch/severity");
 const { matchPage, mentionSeverity } = require("../src/services/watch/leaks");
 const { brandTermsFor } = require("../src/services/watch/cycle");
+const { itemRef, redactOnion, mentionSourceFor } = require("../src/services/darkweb/refs");
 
 const DEMO_EMAIL = "demo@threatwatcher.test";
 const DEMO_PASSWORD = "demo-password-123";
@@ -420,11 +421,20 @@ async function seedDomain(user, spec) {
 
   const terms = brandTermsFor(domain);
   for (const p of spec.pages) {
+    const kind = { sourceKind: "onion" };
     const page = await DarkwebPage.findOneAndUpdate(
       { sourceUrl: "http://leakforumexample.onion/", pageUrl: p.pageUrl },
-      { title: p.title, body: p.body, bodyHash: hash(p.body), crawledAt: p.crawledAt },
+      {
+        title: p.title,
+        body: p.body,
+        bodyHash: hash(p.body),
+        crawledAt: p.crawledAt,
+        ...kind,
+        ref: itemRef({ ...kind, pageUrl: p.pageUrl }),
+      },
       { upsert: true, new: true }
     );
+    const excerpt = redactOnion(m.excerpt);
     const m = matchPage(page, terms, domain.name);
     if (!m) throw new Error(`seed page ${p.pageUrl} does not match ${domain.name}`);
     const severity = mentionSeverity({
@@ -435,10 +445,10 @@ async function seedDomain(user, spec) {
     const mention = await Mention.create({
       userId: user._id,
       domainId: domain._id,
-      source: "darkweb",
-      sourceRef: `darkweb:${p.pageUrl}`,
-      excerpt: m.excerpt,
-      excerptHash: hash(m.excerpt),
+      source: mentionSourceFor(page),
+      sourceRef: itemRef(page),
+      excerpt,
+      excerptHash: hash(excerpt),
       matchedTerms: m.matchedTerms,
       severity,
       firstSeenAt: p.crawledAt,
@@ -454,10 +464,10 @@ async function seedDomain(user, spec) {
       severity,
       at: p.crawledAt,
       payload: {
-        source: "darkweb",
+        source: mention.source,
         sourceRef: mention.sourceRef,
         matchedTerms: m.matchedTerms,
-        excerpt: m.excerpt.slice(0, 240),
+        excerpt: excerpt.slice(0, 240),
       },
     });
   }

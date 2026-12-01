@@ -22,10 +22,13 @@ const { createTenantScheduler } = require("./services/tenant/scheduler");
 const { createIntelJob } = require("./services/intel/job");
 const models = require("./models");
 const { ensureBuiltinSources, createSourceScheduler } = require("./services/darkweb/job");
+const { runOnionMigration } = require("./services/darkweb/migrate");
 
 async function start() {
   await db.connect();
   // One-off data setup runs here, before any scheduler starts.
+  const migrated = await runOnionMigration({ models });
+  if (Object.values(migrated).some(Boolean)) logger.info(migrated, "onion references migrated");
   await ensureBuiltinSources({ models, enabled: env.RANSOMLOOK_ENABLED });
   await mlBridge.start();
 

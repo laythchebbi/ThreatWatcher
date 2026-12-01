@@ -8,6 +8,7 @@ const PersonMatch = require("../../models/personMatch");
 const { resolveCandidates, probeWildcardTlds, tldOf } = require("../watch/dns");
 const { fetchCertificates, MIN_LABEL } = require("../watch/certs");
 const names = require("./names");
+const { itemRef, redactOnion } = require("../darkweb/refs");
 const { expiresAt } = require("./index");
 
 const MAX_NEW_PER_RUN = 25;
@@ -50,8 +51,7 @@ function severityFor(source, match, text) {
 
 function excerptAround(text, start, end) {
   const from = Math.max(0, start - EXCERPT_RADIUS);
-  return text
-    .slice(from, end + EXCERPT_RADIUS)
+  return redactOnion(text.slice(from, end + EXCERPT_RADIUS))
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, EXCERPT_MAX);
@@ -173,7 +173,7 @@ async function runPersonWatch(person, deps = {}) {
         const text = `${page.title || ""}\n${page.body || ""}`;
         const match = names.matchText(text, m, brand);
         if (!match) continue;
-        keep("leak", `darkweb:${page.pageUrl}`, match, {
+        keep("leak", itemRef(page), match, {
           text,
           excerpt: excerptAround(text, match.start, match.end),
         });

@@ -12,7 +12,8 @@ const personMatchSchema = new Schema(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     personId: { type: Schema.Types.ObjectId, ref: "WatchedPerson", required: true },
     source: { type: String, enum: PERSON_SOURCES, required: true },
-    // Matched domain or certificate name, or "darkweb:<page url>" for a leak.
+    // Matched domain or certificate name, or the item reference for a leak
+    // (services/darkweb/refs.js: never an onion address).
     ref: { type: String, required: true, maxlength: 2048 },
     variant: { type: String, enum: ["full", "alias", "reversed", "initial"], required: true },
     brand: { type: Boolean, default: false },
