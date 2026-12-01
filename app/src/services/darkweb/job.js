@@ -67,22 +67,25 @@ function statusFor(error) {
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
 /**
- * Upsert the built-in RansomLook row. `enabled` only applies when the row is
- * created; after that the admin's toggle wins.
+ * Upsert the built-in RansomLook row. `enabled: false` turns the row off on every
+ * boot; `enabled: true` only applies when the row is created, so after that the
+ * admin's toggle wins.
  * @param {{ models?: any, enabled?: boolean }} [opts]
  */
 async function ensureBuiltinSources({
   models = defaultModels,
   enabled = env.RANSOMLOOK_ENABLED,
 } = {}) {
-  await models.DarkwebSource.updateOne(
-    { url: ransomlook.ENDPOINT },
-    {
-      $set: { kind: "ransomlook", builtin: true },
-      $setOnInsert: { title: "RansomLook", enabled: Boolean(enabled) },
-    },
-    { upsert: true }
-  );
+  const update = enabled
+    ? {
+        $set: { kind: "ransomlook", builtin: true },
+        $setOnInsert: { title: "RansomLook", enabled: true },
+      }
+    : {
+        $set: { kind: "ransomlook", builtin: true, enabled: false },
+        $setOnInsert: { title: "RansomLook" },
+      };
+  await models.DarkwebSource.updateOne({ url: ransomlook.ENDPOINT }, update, { upsert: true });
 }
 
 /**

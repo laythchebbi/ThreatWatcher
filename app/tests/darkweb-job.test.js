@@ -387,3 +387,15 @@ test("ensureBuiltinSources creates the row disabled when RANSOMLOOK_ENABLED is f
   assert.equal(row.enabled, false);
   assert.equal(row.builtin, true);
 });
+
+test("RANSOMLOOK_ENABLED=false turns an existing ransomlook row off on every boot", async (t) => {
+  const models = await withDb(t);
+  await ensureBuiltinSources({ models, enabled: true });
+  await ensureBuiltinSources({ models, enabled: false });
+  const rows = await models.DarkwebSource.find({ kind: "ransomlook" }).lean();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].enabled, false, "the environment switch wins when it says off");
+  // Back to true: the row stays as it is until an admin turns it on.
+  await ensureBuiltinSources({ models, enabled: true });
+  assert.equal((await models.DarkwebSource.findOne({ url: ENDPOINT }).lean()).enabled, false);
+});
