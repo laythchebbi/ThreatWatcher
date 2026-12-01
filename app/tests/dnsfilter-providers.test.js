@@ -270,8 +270,15 @@ test("a hung vendor is cut off by the timeout", async () => {
     new Promise((_resolve, reject) => {
       init.signal.addEventListener("abort", () => reject(init.signal.reason));
     });
-  await assert.rejects(
-    providers.API.nextdns.list(ND, { fetch, timeoutMs: 20 }),
-    (err) => err instanceof ProviderError && /timed out|abort/i.test(err.message)
-  );
+  // AbortSignal.timeout's timer is unref'd and this stub opens no socket, so nothing else
+  // keeps the event loop alive: on Node 22 the runner cancels the test before the abort.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    await assert.rejects(
+      providers.API.nextdns.list(ND, { fetch, timeoutMs: 20 }),
+      (err) => err instanceof ProviderError && /timed out|abort/i.test(err.message)
+    );
+  } finally {
+    clearInterval(keepAlive);
+  }
 });
