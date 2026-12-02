@@ -74,6 +74,7 @@ async function seed(t) {
 
 function pdfText(pdf) {
   const r = spawnSync("pdftotext", ["-layout", "-", "-"], { input: pdf, maxBuffer: 1 << 26 });
+  assert.ok(!r.error, "pdftotext not found: install poppler-utils (CI installs it)");
   assert.equal(r.status, 0, String(r.stderr));
   return r.stdout.toString("utf8");
 }

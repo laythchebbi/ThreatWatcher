@@ -18,6 +18,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # pdftotext and pdffonts (poppler) read the generated PDFs; leak-outputs.test.js needs
+      # them to prove no onion address is printed, and the other PDF tests skip without them.
+      - name: install poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       # Single root lockfile covers both workspaces (backend, frontend).
       - run: npm ci
       - run: npm run lint
