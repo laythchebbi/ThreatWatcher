@@ -1,0 +1,17 @@
+{
+  "description": "Stream declaration for the Threat Watcher events DCR. Paste under properties.streamDeclarations; create the table ThreatWatcherEvents_CL with the same columns. tests/intel-push.test.js fails if the rows the app sends drift from this list.",
+  "streamName": "Custom-ThreatWatcherEvents",
+  "tableName": "ThreatWatcherEvents_CL",
+  "columns": [
+    { "name": "TimeGenerated", "type": "datetime" },
+    { "name": "EventId", "type": "string" },
+    { "name": "Kind", "type": "string" },
+    { "name": "Severity", "type": "string" },
+    { "name": "ProtectedDomain", "type": "string" },
+    { "name": "CaseNumber", "type": "int" },
+    { "name": "Lookalike", "type": "string" },
+    { "name": "Details", "type": "dynamic" },
+    { "name": "Tlp", "type": "string" },
+    { "name": "Producer", "type": "string" }
+  ]
+}

@@ -9,16 +9,21 @@ router.get("/", requireAuth, async (req, res, next) => {
   try {
     const userId = req.user._id;
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const [domains, openBySev, openMentions, recentEvents, events, urgent] = await Promise.all([
-      Domain.find({ userId }).sort({ name: 1 }).lean(),
+    // Supplier domains (and their finance-only events) are not the customer's own.
+    const domains = await Domain.find({ userId, kind: { $ne: "supplier" } })
+      .sort({ name: 1 })
+      .lean();
+    const domainId = { $in: domains.map((d) => d._id) };
+    const audience = { $ne: "finance" };
+    const [openBySev, openMentions, recentEvents, events, urgent] = await Promise.all([
       Sighting.aggregate([
-        { $match: { userId, state: "open" } },
+        { $match: { userId, domainId, state: "open" } },
         { $group: { _id: "$severity", n: { $sum: 1 } } },
       ]),
       Mention.countDocuments({ userId, state: "open" }),
-      Event.countDocuments({ userId, at: { $gte: since } }),
-      Event.find({ userId }).sort({ at: -1 }).limit(100).lean(),
-      Sighting.find({ userId, state: "open", severity: { $in: ["critical", "high"] } })
+      Event.countDocuments({ userId, audience, at: { $gte: since } }),
+      Event.find({ userId, audience }).sort({ at: -1 }).limit(100).lean(),
+      Sighting.find({ userId, domainId, state: "open", severity: { $in: ["critical", "high"] } })
         .select("lookalike severity domainId lastSeenAt")
         .lean(),
     ]);
@@ -45,7 +50,16 @@ router.get("/", requireAuth, async (req, res, next) => {
         openMentions,
         recentEvents,
       },
-      events: events.map((e) => ({ ...e, domainName: domainNames.get(String(e.domainId)) })),
+      events: events.map((e) => ({
+        ...e,
+        domainName: domainNames.get(String(e.domainId)),
+        isNew: Boolean(req.user.prevVisitAt && e.at > req.user.prevVisitAt),
+      })),
+      // "Nothing new since your last visit": a quiet night should read as quiet, at a glance.
+      quietSince:
+        req.user.prevVisitAt && !events.some((e) => e.at > req.user.prevVisitAt)
+          ? req.user.prevVisitAt
+          : null,
     });
   } catch (err) {
     next(err);

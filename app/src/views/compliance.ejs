@@ -1,0 +1,44 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Audit export</h1>
+    <p class="tw-lede">Your records as evidence for four security frameworks, in English or French.</p>
+  </div>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<form method="get" action="/compliance/summary.pdf">
+  <section class="tw-panel tw-frame" aria-labelledby="period-h">
+    <div class="tw-panel-head"><h2 id="period-h">Period and language</h2><span class="tw-meta">days in UTC, both included</span></div>
+    <div class="tw-panel-section tw-form">
+      <label class="tw-field"><span>From</span><input class="tw-input tw-mono" type="date" name="from" value="<%= values.from %>" required></label>
+      <label class="tw-field"><span>To</span><input class="tw-input tw-mono" type="date" name="to" value="<%= values.to %>" required></label>
+      <label class="tw-field"><span>Language of the files</span>
+        <select class="tw-input" name="lang">
+          <option value="en"<%- values.lang === "en" ? " selected" : "" %>>English</option>
+          <option value="fr"<%- values.lang === "fr" ? " selected" : "" %>>Français</option>
+        </select>
+        <span class="tw-help">French CSV files use semicolons, as Excel expects in a French locale. Periods up to three years.</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="tw-panel tw-frame" aria-labelledby="files-h">
+    <div class="tw-panel-head"><h2 id="files-h">Files</h2><span class="tw-meta">supports evidence for; an assessor decides</span></div>
+    <p class="tw-panel-section" style="margin:0">Each file supports evidence for the requirement it names. None of them shows that a requirement is met: your assessor or auditor decides that, with the rest of your evidence. The summary lists, for each framework, what the records show and what they cannot show.</p>
+    <ul class="tw-list">
+      <li>
+        <div class="line"><strong>Summary of all four</strong><span class="tw-meta">PDF</span></div>
+        <div class="actions"><button class="tw-btn tw-btn-primary tw-btn-sm" type="submit" formaction="/compliance/summary.pdf">Download summary</button></div>
+      </li>
+      <% frameworks.forEach(function (f) { %>
+        <li>
+          <div class="line"><strong><%= f.en.name %></strong><span class="tw-meta">CSV</span></div>
+          <div class="excerpt"><%= f.en.shows %></div>
+          <div class="excerpt tw-help"><%= f.en.limits %></div>
+          <div class="actions"><button class="tw-btn tw-btn-ghost tw-btn-sm" type="submit" formaction="/compliance/<%= f.id %>.csv">Download CSV</button><span class="tw-meta">reference checked <%= f.checkedOn %></span></div>
+        </li>
+      <% }); %>
+    </ul>
+  </section>
+</form>

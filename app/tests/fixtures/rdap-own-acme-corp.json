@@ -1,0 +1,29 @@
+{
+  "objectClassName": "domain",
+  "ldhName": "ACME-CORP.COM",
+  "events": [
+    { "eventAction": "registration", "eventDate": "2009-03-02T10:00:00Z" },
+    { "eventAction": "expiration", "eventDate": "2026-12-10T10:00:00Z" },
+    { "eventAction": "last changed", "eventDate": "2025-12-01T08:00:00Z" }
+  ],
+  "entities": [
+    {
+      "objectClassName": "entity",
+      "handle": "146",
+      "roles": ["registrar"],
+      "vcardArray": [
+        "vcard",
+        [
+          ["version", {}, "text", "4.0"],
+          ["fn", {}, "text", "GoDaddy.com, LLC"]
+        ]
+      ]
+    }
+  ],
+  "nameservers": [
+    { "objectClassName": "nameserver", "ldhName": "NS2.ACME-DNS.NET" },
+    { "objectClassName": "nameserver", "ldhName": "NS1.ACME-DNS.NET" }
+  ],
+  "secureDNS": { "zoneSigned": true, "delegationSigned": true },
+  "status": ["client transfer prohibited", "client update prohibited"]
+}

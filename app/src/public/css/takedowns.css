@@ -1,0 +1,52 @@
+/* Takedown pages. Existing tokens only (styles.css holds the colours the contrast test reads). */
+.tw-td-ladder {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tw-td-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--tw-fg-1);
+}
+.tw-td-choice input {
+  margin-top: 3px;
+  accent-color: var(--tw-accent);
+}
+.tw-td-choice .tw-help {
+  display: block;
+  margin: 2px 0 0;
+}
+.tw-td-text {
+  height: auto;
+  min-height: 200px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+pre.tw-td-text {
+  min-height: 0;
+  margin: 8px 0 0;
+  color: var(--tw-fg-1);
+  font-family: var(--tw-font-mono);
+}
+.tw-td-confirm {
+  max-width: none;
+}
+.tw-td-status .tw-input {
+  flex: 1 1 200px;
+}
+.tw-td-ladder-list {
+  margin: 0;
+  padding: 12px 16px 12px 34px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}

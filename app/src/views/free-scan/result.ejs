@@ -1,0 +1,75 @@
+<% const pending = scan.status === "queued" || scan.status === "running"; %>
+<%- include("_top", { refresh: pending }) %>
+  <section class="fs-card tw-frame" aria-labelledby="scan-h">
+    <h1 id="scan-h" class="tw-mono"><%= scan.domain %></h1>
+    <% if (pending) { %>
+      <p class="tw-lede" role="status"><%= scan.status === "queued" ? "Queued." : "Scanning." %> This takes up to a minute and a half; the page refreshes by itself.</p>
+    <% } else if (scan.status === "failed") { %>
+      <div class="fs-msg error" role="alert"><%= scan.error === "timeout" ? "The scan ran out of time." : "The scan did not finish." %> You can run it again in a few minutes.</div>
+      <form class="fs-form" method="post" action="/scan">
+        <input type="hidden" name="domain" value="<%= scan.domain %>">
+        <button class="tw-btn tw-btn-primary" type="submit">Scan again</button>
+      </form>
+    <% } else { %>
+      <p class="tw-lede">Scanned <%= fmtDate(scan.finishedAt) %> UTC, <%= scan.counts.candidates %> candidate names checked.</p>
+      <div class="fs-tiles">
+        <div class="fs-tile"><div class="label">Lookalikes</div><div class="value" data-count="lookalikes"><%= scan.counts.lookalikes %></div><div class="hint">registered names close to yours</div></div>
+        <div class="fs-tile"><div class="label">Live clones</div><div class="value<%= scan.counts.liveClones ? " alarm" : "" %>" data-count="liveClones"><%= scan.counts.liveClones %></div><div class="hint">pages that copy your site or login</div></div>
+        <div class="fs-tile"><div class="label">Mail-ready</div><div class="value" data-count="mailReady"><%= scan.counts.mailReady %></div><div class="hint">lookalikes with MX or a sending SPF record</div></div>
+        <div class="fs-tile tw-grade" data-grade="<%= (scan.posture && scan.posture.grade) || "" %>"><div><div class="label">Posture grade</div><div class="value letter"><%= (scan.posture && scan.posture.grade) || "?" %></div><div class="hint">your SPF, DMARC and DKIM</div></div></div>
+      </div>
+      <% if (findings.length) { %><ul class="tw-findings"><% findings.forEach(function (f) { %><li><%= f %></li><% }); %></ul><% } %>
+    <% } %>
+  </section>
+
+  <% if (scan.status === "done") { %>
+  <section class="fs-card" id="verify" aria-labelledby="names-h">
+    <h2 id="names-h">Lookalike names</h2>
+    <% if (check) { %><div class="fs-msg <%= checkOk ? "info" : "error" %>" role="status"><%= check %></div><% } %>
+    <% if (verified) { %>
+      <% if (!scan.details.length) { %>
+        <p class="tw-lede">No registered lookalike was found.</p>
+      <% } else { %>
+      <div class="fs-table-wrap">
+        <table class="tw-table">
+          <thead><tr><th scope="col">Name</th><th scope="col">Address</th><th scope="col">Live</th><th scope="col">Clone</th><th scope="col">Mail</th><th scope="col">Page title</th></tr></thead>
+          <tbody>
+          <% scan.details.forEach(function (d) { %>
+            <tr><td class="tw-mono"><%= d.name %></td><td class="tw-mono"><%= (d.a || [])[0] || "" %></td><td><%= d.live ? "yes" : "no" %></td><td><%= d.clone ? "yes" : "no" %></td><td><%= d.mailReady ? "yes" : "no" %></td><td><%= d.title || "" %></td></tr>
+          <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+    <% } else if (record) { %>
+      <ol class="fs-steps">
+        <li>At your DNS host, add a TXT record on the domain itself (host <span class="tw-mono">@</span>) with this value:</li>
+      </ol>
+      <code class="fs-record"><%= record %></code>
+      <ol class="fs-steps" start="2">
+        <li>Wait a few minutes, then check. You can remove the record once the names show.</li>
+      </ol>
+      <form class="fs-form" method="post" action="/scan/<%= scan.domain %>/claim/check">
+        <button class="tw-btn tw-btn-primary" type="submit">Check the record</button>
+      </form>
+    <% } else { %>
+      <p class="tw-lede">The names, addresses and pages behind these counts show once you prove <span class="tw-mono"><%= scan.domain %></span> is yours with a DNS TXT record. Only this browser sees them, for 7 days.</p>
+      <form class="fs-form" method="post" action="/scan/<%= scan.domain %>/claim">
+        <button class="tw-btn tw-btn-primary" type="submit">Verify ownership</button>
+      </form>
+    <% } %>
+  </section>
+
+  <section class="fs-card" aria-labelledby="pdf-h">
+    <h2 id="pdf-h">PDF report</h2>
+    <p class="tw-lede">For a client or a prospect. Put your company name in and the report carries it instead of ours. Names are included only when this browser has verified the domain.</p>
+    <form class="fs-form" method="get" action="/scan/<%= scan.domain %>/report.pdf">
+      <label class="tw-sr-only" for="by">Your company name (optional)</label>
+      <input class="tw-input" id="by" name="by" type="text" maxlength="60" placeholder="Your company name (optional)">
+      <button class="tw-btn tw-btn-ghost" type="submit">Download PDF</button>
+    </form>
+  </section>
+  <% } %>
+
+  <p class="fs-foot"><a href="/scan">Scan another domain</a></p>
+<%- include("_bottom") %>

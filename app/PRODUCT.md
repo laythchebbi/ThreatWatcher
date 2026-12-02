@@ -24,20 +24,24 @@ staff or customers receive the phish, and trusts that every event is real and ne
 
 ## Brand Personality
 
-An intelligence briefing, not a movie. The owner's words: "something like the FBI or
-CIA". Read as: authoritative, procedural, exact. The interface speaks like a declassified
-report: plain declarative sentences, facts in a fixed order, timestamps in UTC, every
-claim traceable to its source (registrar, certificate log, DNS answer, leak page). Calm
-under pressure; severity is stated, not shouted. The emotional goal at 2 a.m. is
-"someone competent has already sorted this for me."
+A film ops room, credible not theatrical. The owner asked for the look of "the FBI or
+CIA in the movies": a dark operations room with a map grid, thin cyan lines, a Zulu
+clock, case numbers and a radar emblem. The voice stays that of a briefing: plain
+declarative sentences, facts in a fixed order, timestamps in UTC, every claim traceable
+to its source (registrar, certificate log, DNS answer, leak page). Calm under pressure;
+severity is stated, not shouted. The emotional goal at 2 a.m. is "someone competent has
+already sorted this for me." One dark theme only: an ops room is dark by design.
 
 ## Anti-references
 
 - Generic SaaS dashboard: hero metrics, gradient accents, rounded card grids, marketing
   tone inside the app.
-- Hacker movie terminal: green on black, matrix rain, skulls, glitch effects, fake
-  "ACCESS GRANTED" theatre. Also no kitsch spy props: no "TOP SECRET" rubber stamps,
-  no redaction bars used as decoration.
+- A game or a hacker movie: scanlines, flicker, fake typing, glitch text, a looping
+  radar animation, neon glow on everything, green on black, matrix rain, techno type
+  set in sentences.
+- A real agency: any seal, eagle, badge, "Department", "Bureau", "Agency", "Federal",
+  "TOP SECRET", "CLASSIFIED" or similar marking, or anything that suggests a government
+  connection. This is a legal line as well as a trust one.
 - Enterprise SIEM clutter (Splunk, QRadar): every widget at once, tiny type, no
   hierarchy, needs training to read.
 

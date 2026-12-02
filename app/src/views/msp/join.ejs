@@ -1,0 +1,18 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Join an MSP</h1>
+    <% if (org) { %><p class="tw-lede"><%= org.name %> invited you as <%= invite.role %>.</p><% } %>
+  </div>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (org) { %>
+<section class="tw-panel tw-frame" aria-labelledby="join-h">
+  <div class="tw-panel-head"><h2 id="join-h"><%= org.name %></h2><span class="tw-meta">role <%= invite.role %></span></div>
+  <form method="post" action="/msp/join/<%= token %>" class="tw-panel-section tw-form">
+    <p style="margin:0">You will see the clients this MSP shares with you. Your own watched domains stay yours, and the MSP cannot see them.</p>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Join <%= org.name %></button></div>
+  </form>
+</section>
+<% } %>

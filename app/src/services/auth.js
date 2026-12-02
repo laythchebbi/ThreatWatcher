@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { env } = require("../config");
 const User = require("../models/user");
 const mailer = require("../lib/mailer");
+const templates = require("../lib/mail-templates");
 const { hashPassword, verifyPassword, DUMMY_HASH } = require("./password");
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -32,8 +33,7 @@ async function signup({ email, password }) {
   if (existing) {
     await mailer.send({
       to: existing.email,
-      subject: "Someone tried to sign up with your Threat Watcher email",
-      text: `This address already has an account. If that was you, sign in at ${env.BASE_URL}/login or reset your password at ${env.BASE_URL}/forgot. Otherwise you can ignore this.`,
+      ...templates.accountExists({ baseUrl: env.BASE_URL }),
     });
     return null;
   }
@@ -42,10 +42,44 @@ async function signup({ email, password }) {
   return user;
 }
 
+/**
+ * May this address sign up? An entry is an exact address or "@domain" (that domain only, not
+ * its subdomains). An empty list means open sign-up.
+ * @param {string} email
+ * @param {string[]} [list]
+ */
+function signupAllowed(email, list = env.SIGNUP_ALLOWED) {
+  if (!list || !list.length) return true;
+  const e = normaliseEmail(email);
+  const domain = e.slice(e.lastIndexOf("@"));
+  return list.includes(e) || list.includes(domain);
+}
+
+/**
+ * Operator-created account (scripts/create-account.js): verified at once, no usable password,
+ * and a one-time link (the reset flow) where the owner sets one. Works without SMTP.
+ * @returns {Promise<{ user: any, link: string }>}
+ */
+async function createAccount(email) {
+  const normalised = normaliseEmail(email);
+  if (await User.findOne({ email: normalised })) throw new Error(`${normalised} already exists`);
+  const { token, hash } = createToken();
+  const user = await User.create({
+    email: normalised,
+    // Random secret nobody knows: sign-in is impossible until the link sets a password.
+    passwordHash: await hashPassword(crypto.randomBytes(32).toString("base64url")),
+    emailVerifiedAt: new Date(),
+    resetTokenHash: hash,
+    resetTokenExpiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+  });
+  return { user, link: `${env.BASE_URL}/reset/${token}` };
+}
+
 /** Unknown email still pays one scrypt so timing does not reveal accounts. */
 async function login({ email, password }) {
   const user = await User.findOne({ email: normaliseEmail(email) });
-  if (!user) {
+  // A client workspace of an MSP has no sign-in (spec 2026-11-29-msp-console-design.md §2).
+  if (!user || user.kind === "workspace") {
     await verifyPassword(password, await DUMMY_HASH);
     return null;
   }
@@ -59,8 +93,7 @@ async function startVerify(user) {
   await user.save();
   await mailer.send({
     to: user.email,
-    subject: "Verify your Threat Watcher email",
-    text: `Confirm this address to start watching domains:\n${env.BASE_URL}/verify/${token}\n\nThe link works for one hour.`,
+    ...templates.verifyEmail({ link: `${env.BASE_URL}/verify/${token}` }),
   });
 }
 
@@ -80,15 +113,14 @@ async function completeVerify(token) {
 /** Always resolves; mails only when the account exists. */
 async function startReset(email) {
   const user = await User.findOne({ email: normaliseEmail(email) });
-  if (!user) return;
+  if (!user || user.kind === "workspace") return;
   const { token, hash } = createToken();
   user.resetTokenHash = hash;
   user.resetTokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);
   await user.save();
   await mailer.send({
     to: user.email,
-    subject: "Reset your Threat Watcher password",
-    text: `Choose a new password here:\n${env.BASE_URL}/reset/${token}\n\nThe link works once, for one hour. Ignore this if you did not ask for it.`,
+    ...templates.resetPassword({ link: `${env.BASE_URL}/reset/${token}` }),
   });
 }
 
@@ -108,7 +140,11 @@ async function completeReset({ token, password }) {
 }
 
 module.exports = {
+  signupAllowed,
+  createAccount,
   normaliseEmail,
+  createToken,
+  hashToken,
   signup,
   login,
   startVerify,

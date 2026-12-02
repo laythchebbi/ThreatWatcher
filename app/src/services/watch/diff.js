@@ -2,12 +2,13 @@ const { scoreDomains, isPunycode, isSubstringMatch } = require("../similarity");
 const { classifyInfra } = require("./warninglists");
 const { eventSeverity, compare } = require("./severity");
 const { isDefensive, isStale } = require("./rdap");
+const { isReady } = require("./mail");
 
 const THRESHOLD = 0.7;
 const EMPTY_DNS = { resolves: false, a: [], mx: [], ns: [] };
 const FRESH_CERT_MS = 7 * 24 * 3600_000;
 // Events that are never tagged as baseline and never downgraded for parked names.
-const ALWAYS_LOUD = new Set(["cert_issued", "page_mimics_login"]);
+const ALWAYS_LOUD = new Set(["cert_issued", "page_mimics_login", "page_clickfix"]);
 const PARKED_LOW = new Set(["new_lookalike", "dns_live", "mx_live", "infra_changed"]);
 const ok2xx3xx = (status) => typeof status === "number" && status >= 200 && status < 400;
 
@@ -27,6 +28,8 @@ const same = (x = [], y = []) => [...x].sort().join(",") === [...y].sort().join(
  *   pages?: Map<string, object>,
  *   rdap?: Map<string, object>,
  *   ownRdap?: object | null,
+ *   mail?: Map<string, object>,
+ *   ownTenantId?: string | null,
  * }} input
  * @returns {{ upserts: object[], events: { lookalike: string, kind: string, severity: string, payload: object }[] }}
  */
@@ -42,6 +45,8 @@ function diffDomain({
   pages = new Map(),
   rdap = new Map(),
   ownRdap = null,
+  mail = new Map(),
+  ownTenantId = null,
 }) {
   const prevByName = new Map(previous.map((s) => [s.lookalike, s]));
   const names = [
@@ -81,8 +86,10 @@ function diffDomain({
           severity: "low",
         };
     const kinds = [];
-    /** @type {{ lookalike: string, baseline?: boolean, stale?: boolean, changed?: string[], before?: object, after?: object }} */
+    /** @type {{ lookalike: string, baseline?: boolean, stale?: boolean, changed?: string[], before?: object, after?: object, mail?: object }} */
     const payload = { lookalike: name };
+    /** @type {Record<string, object>} extra payload for one kind only */
+    const kindPayload = {};
 
     if (dns) {
       next.lastSeenAt = now;
@@ -155,6 +162,12 @@ function diffDomain({
       const mimics = pageFacts.hasPasswordForm && pageFacts.brandTermFound;
       const mimicked = prev?.http?.hasPasswordForm && prev?.http?.brandTermFound;
       if (mimics && !mimicked) kinds.push("page_mimics_login");
+      // ClickFix: fires when the page turns into a paste-and-run lure (feature 17).
+      if (pageFacts.clickfix?.found && !prev?.http?.clickfix?.found) {
+        kinds.push("page_clickfix");
+        const { signals, evidence } = pageFacts.clickfix;
+        kindPayload.page_clickfix = { clickfix: { signals, evidence } };
+      }
       if (pageFacts.cert) {
         next.cert = {
           ...(next.cert || {}),
@@ -174,11 +187,44 @@ function diffDomain({
       stale = !prev && isStale(rdapFacts, now);
     }
 
+    // Mail-ready signals: stored on every check; mail_ready once when the
+    // lookalike becomes able to send. A failed tenant lookup keeps the old tenant.
+    let campaignSize = 1;
+    const mailFacts = mail.get(name) || null;
+    if (mailFacts) {
+      const { campaignSize: size = 1, ...stored } = mailFacts;
+      campaignSize = size;
+      const prevM365 = prev?.mail?.m365;
+      if ((stored.m365?.error || stored.m365?.skipped) && prevM365?.tenantId) {
+        stored.m365 = {
+          ...stored.m365,
+          tenantId: prevM365.tenantId,
+          region: prevM365.region ?? null,
+        };
+        stored.providers = [...new Set([...(stored.providers || []), "microsoft"])];
+      }
+      stored.ready = isReady(stored);
+      // Only a tenant admin can verify a domain: one in the customer's own tenant is theirs.
+      if (ownTenantId && stored.m365?.tenantId === ownTenantId) {
+        stored.ownTenant = true;
+        if (!prev?.mail?.ownTenant) next.state = "ignored";
+      } else if (prev?.mail?.ownTenant && stored.m365?.tenantId === prev.mail.m365?.tenantId) {
+        stored.ownTenant = true;
+      }
+      next.mail = stored;
+      if (stored.ready && !prev?.mail?.ready) kinds.push("mail_ready");
+    }
+
     let produced = kinds.map((kind) => {
-      let severity = eventSeverity(kind, next);
+      let severity = eventSeverity(kind, next, { campaignSize });
       if (next.infra.parked && PARKED_LOW.has(kind)) severity = "low";
       if (stale && !ALWAYS_LOUD.has(kind)) severity = "low";
-      const p = { ...payload };
+      // An old name with working mail is usually an unrelated business.
+      if (kind === "mail_ready" && isStale(next.rdap, now)) severity = "low";
+      const p = { ...payload, ...kindPayload[kind] };
+      if (kind === "mail_ready") {
+        p.mail = { providers: next.mail.providers, tenantId: next.mail.m365?.tenantId ?? null };
+      }
       if (baseline && !ALWAYS_LOUD.has(kind)) p.baseline = true;
       if (stale && kind === "new_lookalike") p.stale = true;
       return { lookalike: name, kind, severity, payload: p };

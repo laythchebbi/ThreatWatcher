@@ -1,0 +1,31 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Change the email you sign in with, or your password.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="email-h">
+  <div class="tw-panel-head"><h2 id="email-h">Sign-in email</h2><span class="tw-meta">now <%= user.email %></span></div>
+  <form method="post" action="/settings/sign-in/email" class="tw-panel-section tw-form">
+    <% if (pendingEmail) { %><p class="tw-help" style="margin:0">Waiting for <span class="tw-mono"><%= pendingEmail %></span> to confirm.</p><% } %>
+    <label class="tw-field"><span>New email</span><input class="tw-input tw-mono" name="newEmail" type="email" autocomplete="email" maxlength="254" required></label>
+    <label class="tw-field"><span>Current password</span><input class="tw-input" name="password" type="password" autocomplete="current-password" required></label>
+    <p class="tw-help" style="margin:0">We send a link to the new address. Nothing changes until you open it, and your current address gets a notice.</p>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Send confirmation link</button></div>
+  </form>
+</section>
+
+<section class="tw-panel" aria-labelledby="password-h">
+  <div class="tw-panel-head"><h2 id="password-h">Password</h2><span class="tw-meta">10 to 128 characters</span></div>
+  <form method="post" action="/settings/sign-in/password" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Current password</span><input class="tw-input" name="current" type="password" autocomplete="current-password" required></label>
+    <label class="tw-field"><span>New password</span><input class="tw-input" name="next" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+    <p class="tw-help" style="margin:0">Every other signed-in device is signed out. This one stays in.</p>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Change password</button></div>
+  </form>
+</section>

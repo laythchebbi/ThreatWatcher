@@ -14,6 +14,7 @@ const { hashPassword } = require("../src/services/password");
 const { eventSeverity } = require("../src/services/watch/severity");
 const { matchPage, mentionSeverity } = require("../src/services/watch/leaks");
 const { brandTermsFor } = require("../src/services/watch/cycle");
+const { itemRef, redactOnion, mentionSourceFor } = require("../src/services/darkweb/refs");
 
 const DEMO_EMAIL = "demo@threatwatcher.test";
 const DEMO_PASSWORD = "demo-password-123";
@@ -75,6 +76,12 @@ const ACME = {
           hasPasswordForm: true,
           brandTermFound: true,
           similarity: 0.72,
+          // 555-01xx numbers are reserved for fiction; the IBAN is the registry's example.
+          contacts: [
+            { kind: "iban", value: "FR1420041010050500013M02606" },
+            { kind: "phone", value: "+18005550199" },
+            { kind: "telegram", value: "@acme_support_desk" },
+          ],
           fetchedAt: ago(5),
         },
       },
@@ -221,7 +228,7 @@ const ACME = {
     {
       pageUrl: "http://pasteexample.onion/p/7c1e",
       title: "dump part 3",
-      body: "...billing export from the AcmePay merchant portal, 2.3k rows, card BINs masked. Sample on request...",
+      body: "...billing export from the AcmePay merchant portal, 2.3k rows, card BINs masked. Sample on request, ask on Telegram @acme_support_desk...",
       crawledAt: ago(28),
     },
     {
@@ -264,6 +271,16 @@ const NORTHWIND = {
           ns: ["ns1.cloudns.net"],
         },
         rdap: { registeredAt: ago(10), registrar: "Hosting Concepts B.V.", fetchedAt: ago(4) },
+        http: {
+          status: 200,
+          title: "Northwind Bank | Card blocked",
+          finalHost: "northwind-bank-secure.com",
+          contacts: [
+            { kind: "iban", value: "FR1420041010050500013M02606" },
+            { kind: "whatsapp", value: "+18005550199" },
+          ],
+          fetchedAt: ago(4),
+        },
         cert: {
           firstIssuedAt: ago(8),
           issuer: "ZeroSSL ECC Domain Secure Site CA",
@@ -404,25 +421,35 @@ async function seedDomain(user, spec) {
 
   const terms = brandTermsFor(domain);
   for (const p of spec.pages) {
+    const kind = { sourceKind: "onion" };
     const page = await DarkwebPage.findOneAndUpdate(
       { sourceUrl: "http://leakforumexample.onion/", pageUrl: p.pageUrl },
-      { title: p.title, body: p.body, bodyHash: hash(p.body), crawledAt: p.crawledAt },
+      {
+        title: p.title,
+        body: p.body,
+        bodyHash: hash(p.body),
+        crawledAt: p.crawledAt,
+        ...kind,
+        ref: itemRef({ ...kind, pageUrl: p.pageUrl }),
+      },
       { upsert: true, new: true }
     );
     const m = matchPage(page, terms, domain.name);
     if (!m) throw new Error(`seed page ${p.pageUrl} does not match ${domain.name}`);
+    const excerpt = redactOnion(m.excerpt);
     const severity = mentionSeverity({
       ...m,
+      excerpt,
       domainName: domain.name,
       customerTerms: domain.terms,
     });
     const mention = await Mention.create({
       userId: user._id,
       domainId: domain._id,
-      source: "darkweb",
-      sourceRef: `darkweb:${p.pageUrl}`,
-      excerpt: m.excerpt,
-      excerptHash: hash(m.excerpt),
+      source: mentionSourceFor(page),
+      sourceRef: itemRef(page),
+      excerpt,
+      excerptHash: hash(excerpt),
       matchedTerms: m.matchedTerms,
       severity,
       firstSeenAt: p.crawledAt,
@@ -438,10 +465,10 @@ async function seedDomain(user, spec) {
       severity,
       at: p.crawledAt,
       payload: {
-        source: "darkweb",
+        source: mention.source,
         sourceRef: mention.sourceRef,
         matchedTerms: m.matchedTerms,
-        excerpt: m.excerpt.slice(0, 240),
+        excerpt: excerpt.slice(0, 240),
       },
     });
   }

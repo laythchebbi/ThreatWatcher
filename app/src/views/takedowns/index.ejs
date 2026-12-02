@@ -1,0 +1,50 @@
+<link rel="stylesheet" href="/static/css/takedowns.css">
+<%
+  var STATE = { open: "Open", removed: "Removed, watching", closed: "Closed" };
+  var fmtHours = function (h) { return h == null ? "—" : h < 48 ? (Math.round(h * 10) / 10) + " h" : (Math.round(h / 2.4) / 10) + " d"; };
+%>
+<div class="tw-page-head">
+  <div>
+    <h1>Takedowns</h1>
+    <p class="tw-lede">
+      <% if (!list.length) { %>
+        No cases yet. Open one from a lookalike on a domain page with <strong>Takedown</strong>.
+      <% } else if (metrics.awaiting) { %>
+        <strong><%= metrics.awaiting %> report<%= metrics.awaiting === 1 ? "" : "s" %> waiting for you to check and send.</strong> Nothing goes out until you confirm it.
+      <% } else { %>
+        Nothing waiting for you. Follow-ups are prepared when a contact does not answer in time.
+      <% } %>
+    </p>
+  </div>
+  <a class="tw-btn tw-btn-ghost tw-btn-sm" href="/takedowns/settings">Takedown settings</a>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+
+<ul class="tw-facts" aria-label="Takedown summary">
+  <li><b><%= metrics.open %></b> open</li>
+  <li><b><%= metrics.awaiting %></b> waiting to send</li>
+  <li><b><%= metrics.watching %></b> removed, under 90-day watch</li>
+  <li><b><%= fmtHours(metrics.medianHours) %></b> median time to takedown<%= metrics.removals ? " (" + metrics.removals + " removal" + (metrics.removals === 1 ? "" : "s") + ")" : "" %></li>
+  <li><b><%= metrics.reopened %></b> came back</li>
+</ul>
+
+<section class="tw-panel tw-frame" aria-label="Takedown cases">
+  <div class="tw-panel-body">
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">State</th><th scope="col">Current contact</th><th scope="col">Time to takedown</th><th scope="col">Opened (UTC)</th></tr></thead>
+      <tbody>
+      <% list.forEach(function (c) { var drafts = c.reports.filter(function (r) { return r.status === "draft"; }).length; %>
+        <tr data-case="<%= c._id %>">
+          <td><a class="domain-name" href="/takedowns/<%= c._id %>"><%= c.lookalike %></a><span class="tw-sub">imitates <span class="tw-mono"><%= c.protectedDomain %></span></span></td>
+          <td class="span"><span class="tw-chip<%= c.state === "open" ? " tw-chip-pending" : c.state === "removed" ? " tw-chip-ok" : "" %>"><%= STATE[c.state] %></span><% if (drafts) { %> <span class="tw-chip tw-chip-new"><%= drafts %> to send</span><% } %><% if (c.recurrences) { %> <span class="tw-chip">came back <%= c.recurrences %>×</span><% } %></td>
+          <td class="span"><%= c.state === "open" ? (c.ladder[c.rung] ? channelLabel(c.ladder[c.rung]) : "all contacts tried") : "—" %></td>
+          <td class="tw-mono span"><%= fmtHours(ttd(c)) %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtDate(c.openedAt) %></td>
+        </tr>
+      <% }); %>
+      <% if (!list.length) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty">No takedown cases.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

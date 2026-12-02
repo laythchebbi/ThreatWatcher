@@ -1,0 +1,64 @@
+<div class="tw-page-head">
+  <div>
+    <h1><%= org.name %></h1>
+    <p class="tw-lede">Your clients, their watched domains and what is open on each. Open a client to work inside it.</p>
+  </div>
+  <span class="tw-meta">role <%= role %> · <%= totals.clients %> clients · <%= totals.domains %> domains</span>
+</div>
+<%- include("_nav", { section: "clients" }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<% if (can("client.create")) { %>
+<form class="tw-scan-bar" method="post" action="/msp/clients">
+  <label for="client-name" class="tw-sr-only">Client name</label>
+  <input id="client-name" name="clientName" placeholder="Add a client, e.g. Acme Dental" maxlength="80" autocomplete="off" required>
+  <label for="client-ref" class="tw-sr-only">Reference in your PSA or billing (optional)</label>
+  <input id="client-ref" name="clientRef" placeholder="PSA or billing reference (optional)" maxlength="80" autocomplete="off">
+  <button class="tw-btn tw-btn-primary" type="submit">Add client</button>
+</form>
+<% } %>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-label="Clients">
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Client</th><th scope="col">Domains</th><th scope="col">Open</th><th scope="col">Critical or high</th><th scope="col" class="tw-hide-sm">Last watched (UTC)</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% clients.forEach(function (c) { %>
+        <tr>
+          <td><span class="domain-name"><%= c.name %></span><% if (c.ref) { %><span class="tw-sub tw-mono"><%= c.ref %></span><% } %></td>
+          <td class="tw-num"><%= c.domains %></td>
+          <td class="tw-num"><%= c.open %></td>
+          <td class="tw-num"><%= c.urgent %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= c.lastWatchedAt ? fmtTime(c.lastWatchedAt) : "not yet" %></td>
+          <td class="end">
+            <form method="post" action="/msp/clients/<%= c.id %>/open" style="display:inline;margin:0"><button class="tw-btn tw-btn-sm tw-btn-primary" type="submit" aria-label="Open <%= c.name %>">Open</button></form>
+            <% if (can("client.remove")) { %>
+            <details style="display:inline-block">
+              <summary class="tw-btn tw-btn-sm tw-btn-danger" aria-label="Remove <%= c.name %>">Remove</summary>
+              <form method="post" action="/msp/clients/<%= c.id %>/delete" class="tw-form" style="margin-top:8px">
+                <label class="tw-field"><span>Type <span class="tw-mono"><%= c.name %></span> to delete this client and all its data</span><input class="tw-input" name="typedName" autocomplete="off" required></label>
+                <button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Delete client</button>
+              </form>
+            </details>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (clients.length === 0) { %><tr class="tw-empty-row"><td colspan="6" class="tw-empty"><%= can("client.create") ? "No clients yet. Add one above, open it, then add its domains." : "No clients are shared with you yet." %></td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (can("billing.view")) { %>
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="billing-h">
+  <div class="tw-panel-head"><h2 id="billing-h">Billing counts</h2><span class="tw-meta">domains per client, no prices</span></div>
+  <form method="get" action="/msp/billing.csv" class="tw-panel-section tw-form">
+    <p style="margin:0">The CSV lists each client's watched domains now and the highest number watched on any day of the month (UTC).</p>
+    <label class="tw-field"><span>Month</span><input class="tw-input tw-mono" type="month" name="month" value="<%= month %>" required></label>
+    <div><button class="tw-btn" type="submit">Download CSV</button></div>
+  </form>
+</section>
+<% } %>

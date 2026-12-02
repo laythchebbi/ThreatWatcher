@@ -1,0 +1,159 @@
+<style>
+  .tw-blk-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 16px; }
+  .tw-blk-grid > .tw-panel { margin: 0; }
+  .tw-blk-key { display: block; font-family: var(--tw-font-mono); font-size: 12px; color: var(--tw-fg-1); background: var(--tw-bg-3); padding: 8px 10px; border-radius: var(--tw-radius); word-break: break-all; margin: 0; }
+  .tw-blk-check { display: flex; gap: 8px; align-items: center; }
+  .tw-blk-steps { margin: 0; padding-left: 20px; color: var(--tw-fg-1); line-height: 1.6; }
+</style>
+
+<div class="tw-page-head">
+  <div>
+    <h1>Blocking</h1>
+    <p class="tw-lede">Block lookalikes you have confirmed in your own Microsoft 365: Defender for Endpoint on devices, and the Tenant Allow/Block List for mail.</p>
+  </div>
+  <span class="tw-meta"><%= live.filter(function (e) { return e.status === "active"; }).length %> active · <%= live.filter(function (e) { return e.status === "pending"; }).length %> pending</span>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="live-h">
+  <div class="tw-panel-head"><h2 id="live-h">Blocks</h2><span class="tw-meta">times in UTC · every entry expires</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">Lookalike</th><th scope="col">Status</th><th scope="col">Active from</th><th scope="col">Expires</th><th scope="col">Defender</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% live.forEach(function (e) { %>
+        <tr>
+          <td><span class="tw-mono"><%= e.host %></span><span class="tw-sub">imitates <%= e.domainName || "a watched domain" %><% if (e.url) { %> · page <span class="tw-mono"><%= e.url %></span><% } %></span></td>
+          <td><span class="tw-chip<%= e.status === "pending" ? " tw-chip-pending" : e.status === "active" ? " tw-chip-ok" : "" %>"><%= e.status %></span></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.activatedAt || e.activateAt) %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.expiresAt) %></td>
+          <td class="tw-fg-2"><% if (e.defender && e.defender.live) { %>pushed<% } else if (e.defender && e.defender.error) { %><span class="tw-chip tw-chip-warn"><%= e.defender.error %></span><% } else { %>—<% } %></td>
+          <td class="end">
+            <div class="tw-row-actions">
+              <form method="post" action="/blocking/entries/<%= e._id %>/renew" class="tw-inline-form" style="margin:0">
+                <label class="tw-sr-only" for="renew-<%= e._id %>">New expiry for <%= e.host %></label>
+                <select class="tw-input" id="renew-<%= e._id %>" name="days"><% [7, 30, 60, 90].forEach(function (d) { %><option value="<%= d %>"<%- d === 30 ? " selected" : "" %>><%= d %> days</option><% }); %></select>
+                <button class="tw-btn tw-btn-sm" type="submit">Renew</button>
+              </form>
+              <% if (e.status === "pending") { %>
+                <form method="post" action="/blocking/entries/<%= e._id %>/cancel" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Cancel</button></form>
+              <% } else { %>
+                <form method="post" action="/blocking/entries/<%= e._id %>/remove" style="margin:0" onsubmit="return confirm('Lift the block on <%= e.host %>?')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Remove</button></form>
+              <% } %>
+            </div>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (live.length === 0) { %><tr class="tw-empty-row"><td colspan="6" class="tw-empty">Nothing blocked. Review a lookalike below to start.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="cand-h">
+  <div class="tw-panel-head"><h2 id="cand-h">Open lookalikes to review</h2><span class="tw-meta">worst first · confirmed only, never automatic</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">Last seen (UTC)</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% candidates.forEach(function (s) { %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
+          <td class="tw-mono"><%= s.lookalike %></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(s.lastSeenAt) %></td>
+          <td class="end"><a class="tw-btn tw-btn-sm" href="/blocking/confirm/<%= s._id %>">Review block</a></td>
+        </tr>
+      <% }); %>
+      <% if (candidates.length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty">No open lookalikes.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="tw-blk-grid">
+  <section class="tw-panel" aria-labelledby="mde-h">
+    <div class="tw-panel-head"><h2 id="mde-h">Defender for Endpoint</h2><span class="tw-meta"><%= cfg.defender && cfg.defender.tenantId ? (cfg.defender.enabled ? "pushing" : "connected, off") : "not connected" %></span></div>
+    <div class="tw-panel-section tw-form">
+      <% if (!mdeConfigured) { %>
+        <p class="tw-help" style="margin:0">The Threat Watcher app for Defender is not set up on this server yet, so nothing can be pushed.</p>
+      <% } else if (!(cfg.defender && cfg.defender.tenantId)) { %>
+        <p class="tw-help" style="margin:0">Step 1. A Global Administrator or Security Administrator of your Microsoft 365 tenant signs in once. That ties the tenant to this account; nobody can type in a tenant ID.</p>
+        <% if (user.emailVerifiedAt) { %><div><a class="tw-btn tw-btn-primary" href="/blocking/defender/connect">Sign in with a Microsoft 365 admin</a></div><% } else { %><p class="tw-help" style="margin:0">Verify your email first.</p><% } %>
+      <% } else { %>
+        <div class="tw-field"><span>Tenant</span><code class="tw-blk-key"><%= cfg.defender.tenantId %></code></div>
+        <ol class="tw-blk-steps">
+          <li>Step 2. A Global Administrator grants consent: <a href="<%= consentUrl %>" rel="noopener noreferrer">open the consent page</a>. It asks for "Read and write all indicators" (Ti.ReadWrite.All) on Defender for Endpoint.</li>
+          <li>In the Defender portal, turn on Settings &gt; Endpoints &gt; Advanced features &gt; Custom network indicators. Non-Microsoft browsers also need network protection in block mode.</li>
+          <li>Press Check connection, then switch pushing on.</li>
+        </ol>
+        <form method="post" action="/blocking/defender" class="tw-form">
+          <label class="tw-blk-check"><input type="checkbox" name="enabled"<%- cfg.defender.enabled ? " checked" : "" %>> <span>Push active blocks as Block indicators</span></label>
+          <div><button class="tw-btn tw-btn-primary" type="submit">Save</button></div>
+        </form>
+        <div class="tw-inline-form" style="margin:0">
+          <form method="post" action="/blocking/defender/test" style="margin:0"><button class="tw-btn tw-btn-sm" type="submit">Check connection</button></form>
+          <form method="post" action="/blocking/defender/disconnect" style="margin:0" onsubmit="return confirm('Disconnect this tenant? Indicators already pushed are deleted from it.')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Disconnect</button></form>
+        </div>
+      <% } %>
+      <p class="tw-help" style="margin:0"><% if (cfg.defender && cfg.defender.lastError) { %>Last error: <span class="tw-mono"><%= cfg.defender.lastError %></span>. <% } %><% if (cfg.defender && cfg.defender.checkedAt) { %>Last good check <%= fmtTime(cfg.defender.checkedAt) %> UTC. <% } %>Turning pushing off deletes the indicators already pushed. Microsoft says a new indicator can take up to 48 hours to apply, usually under two.</p>
+    </div>
+  </section>
+
+  <section class="tw-panel" aria-labelledby="tabl-h">
+    <div class="tw-panel-head"><h2 id="tabl-h">Tenant Allow/Block List</h2><span class="tw-meta"><%= cfg.feed && cfg.feed.lastPulledAt ? "last pull " + fmtTime(cfg.feed.lastPulledAt) : "never pulled" %></span></div>
+    <div class="tw-panel-section tw-form">
+      <p class="tw-help" style="margin:0">Microsoft has no API for this list, so a script runs in your tenant on a schedule. It pulls a signed list from here, checks the signature against the key below, and adds sender and URL blocks. It only removes entries it created.</p>
+      <% if (!jwk) { %>
+        <p class="tw-help" style="margin:0">The feed signing key is not set up on this server yet.</p>
+      <% } else { %>
+        <div class="tw-field"><span>Signing key ID</span><code class="tw-blk-key"><%= jwk.kid %></code></div>
+        <div class="tw-field"><span>Feed URL</span><code class="tw-blk-key"><%= feedUrl %></code></div>
+      <% } %>
+      <% if (feedToken) { %>
+        <div class="tw-banner tw-banner-info" role="status" style="margin:0">Copy this feed token into the script's config (FeedToken) now. It is shown once; rotating it stops the old one.</div>
+        <code class="tw-blk-key" data-feed-token><%= feedToken %></code>
+      <% } %>
+      <form method="post" action="/blocking/feed/token" style="margin:0"<%- cfg.feed && cfg.feed.tokenHash ? ' onsubmit="return confirm(\'The current feed token stops working. Continue?\')"' : "" %>><button class="tw-btn tw-btn-sm" type="submit"><%= cfg.feed && cfg.feed.tokenHash ? "Rotate feed token" : "Create feed token" %></button></form>
+      <p style="margin:0"><a href="/blocking/script">Download the script</a> · <a href="/blocking/script/config.json">Download its config</a></p>
+      <p class="tw-help" style="margin:0">Windows PowerShell 5.1 or PowerShell 7 with ExchangeOnlineManagement, certificate sign-in for an app with Exchange.ManageAsApp, and an Exchange role that can manage the list. The script's README has the steps.</p>
+    </div>
+  </section>
+
+  <section class="tw-panel" aria-labelledby="guard-h">
+    <div class="tw-panel-head"><h2 id="guard-h">Never block</h2><span class="tw-meta">watched domains are always protected</span></div>
+    <div class="tw-panel-section tw-form">
+      <form method="post" action="/blocking/partners" class="tw-form">
+        <label class="tw-field"><span>Partner and supplier domains, one per line</span><textarea class="tw-input tw-mono" name="partners" rows="4" spellcheck="false"><%= (cfg.partners || []).join("\n") %></textarea></label>
+        <div><button class="tw-btn tw-btn-primary" type="submit">Save partners</button></div>
+      </form>
+      <form method="post" action="/blocking/warn" class="tw-inline-form" style="margin:0">
+        <label for="warn-hours">Warning before a block starts</label>
+        <select class="tw-input" id="warn-hours" name="hours"><% [1, 12, 24, 48, 72].forEach(function (h) { %><option value="<%= h %>"<%- h === cfg.warnHours ? " selected" : "" %>><%= h %> hours</option><% }); %></select>
+        <button class="tw-btn tw-btn-sm" type="submit">Save</button>
+      </form>
+      <p class="tw-help" style="margin:0">Each night at 03:00 UTC expired blocks, blocks whose lookalike you dismissed, and blocks that now hit a protected domain are removed.</p>
+    </div>
+  </section>
+</div>
+
+<section class="tw-panel" aria-labelledby="audit-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="audit-h">Audit log</h2><span class="tw-meta">last 100 changes · UTC</span></div>
+  <div class="tw-panel-body">
+    <table class="tw-table tw-table-stack">
+      <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Lookalike</th></tr></thead>
+      <tbody>
+      <% auditRows.forEach(function (a) { %>
+        <tr>
+          <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(a.at) %></td>
+          <td class="tw-fg-2"><%= a.actor %></td>
+          <td class="tw-mono"><%= a.action %></td>
+          <td class="tw-mono tw-fg-2"><%= a.host || "" %></td>
+        </tr>
+      <% }); %>
+      <% if (auditRows.length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty">No changes yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

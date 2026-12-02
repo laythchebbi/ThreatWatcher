@@ -65,8 +65,12 @@ function makePinnedDispatcher(address, family) {
 }
 
 const { termRegex } = require("./leaks");
+const { detectClickfix } = require("./clickfix");
+const { extractContacts } = require("../contacts/extract");
 
-async function readCapped(res) {
+const MAX_HREFS = 500;
+
+async function readCapped(res, cap = BODY_CAP) {
   const reader = res.body?.getReader?.();
   if (!reader) return { text: await res.text(), truncated: false };
   const chunks = [];
@@ -77,16 +81,17 @@ async function readCapped(res) {
     if (done) break;
     size += value.length;
     chunks.push(value);
-    if (size >= BODY_CAP) {
+    if (size >= cap) {
       truncated = true;
       await reader.cancel().catch(() => {});
       break;
     }
   }
-  return { text: Buffer.concat(chunks).subarray(0, BODY_CAP).toString("utf8"), truncated };
+  return { text: Buffer.concat(chunks).subarray(0, cap).toString("utf8"), truncated };
 }
 
 function analyse(html, { brandTerms, referenceText }) {
+  const clickfix = detectClickfix(html); // before scripts are stripped below
   const $ = cheerio.load(html);
   $("script, style, noscript, template, svg, iframe, [hidden]").remove();
   $(
@@ -104,13 +109,18 @@ function analyse(html, { brandTerms, referenceText }) {
     })
     .get()
     .join(" ");
+  const hrefs = $("a[href]")
+    .map((_, a) => $(a).attr("href"))
+    .get()
+    .slice(0, MAX_HREFS);
+  const contacts = extractContacts({ text: `${title} ${visibleText}`, hrefs });
   const haystack = `${title} ${visibleText} ${linkHosts}`;
   const brandTermFound = brandTerms.some((t) => termRegex(t).test(haystack));
   const hasPasswordForm = $('input[type="password"]').length > 0;
   const similarity = referenceText
     ? Number(stringSimilarity.compareTwoStrings(visibleText, referenceText).toFixed(4))
     : null;
-  return { title, visibleText, brandTermFound, hasPasswordForm, similarity };
+  return { title, visibleText, brandTermFound, hasPasswordForm, similarity, clickfix, contacts };
 }
 
 /**
@@ -140,6 +150,7 @@ async function fetchPage(name, opts) {
     visibleText: "",
     similarity: null,
     truncated: false,
+    contacts: [],
     fetchedAt: now(),
   };
   const schemes = insecure ? ["http"] : ["https", "http"];
@@ -253,11 +264,56 @@ async function fetchPages(sightings, deps, opts = {}) {
   return new Map(results);
 }
 
+/**
+ * One HTTPS GET with the same SSRF guard and pinned dispatcher as fetchPage,
+ * for JSON APIs: no redirects (a 3xx comes back as is), capped body.
+ * @param {string} url
+ * @param {{ fetchImpl?: Function, resolver?: object, allowPrivate?: boolean, accept?: string, timeoutMs?: number, bodyCap?: number, userAgent?: string }} [opts]
+ * @returns {Promise<{ status: number | null, text: string, error?: string }>}
+ */
+async function fetchGuarded(url, opts = {}) {
+  const {
+    fetchImpl = undiciFetch,
+    resolver = dnsPromises,
+    allowPrivate = false,
+    accept = "application/json",
+    timeoutMs = TIMEOUT_MS,
+    bodyCap = BODY_CAP,
+    userAgent = USER_AGENT,
+  } = opts;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { status: null, text: "", error: "bad_url" };
+  }
+  if (parsed.protocol !== "https:") return { status: null, text: "", error: "bad_scheme" };
+  const vetted = await guardHost(parsed.hostname, { resolver, allowPrivate });
+  if (vetted.error) return { status: null, text: "", error: vetted.error };
+  try {
+    const res = await fetchImpl(parsed.toString(), {
+      redirect: "manual",
+      headers: { "User-Agent": userAgent, Accept: accept },
+      signal: AbortSignal.timeout(timeoutMs),
+      dispatcher: makePinnedDispatcher(vetted.address, vetted.family),
+      pinnedIp: vetted.address,
+    });
+    const { text } = await readCapped(res, bodyCap);
+    return { status: res.status, text };
+  } catch (err) {
+    return { status: null, text: "", error: err.code || err.name || String(err.message) };
+  }
+}
+
 module.exports = {
+  fetchGuarded,
   fetchPage,
   fetchPages,
   fetchCertificate,
   isPrivateIp,
   termRegex,
   makePinnedDispatcher,
+  guardHost,
+  readCapped,
+  USER_AGENT,
 };

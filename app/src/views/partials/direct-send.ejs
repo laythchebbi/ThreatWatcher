@@ -1,0 +1,42 @@
+<%# Direct Send exposure (feature #15). Locals: domain, directSendFix, fmtDate. %>
+<% var ds = domain.directSend && domain.directSend.status ? domain.directSend : null; %>
+<% var fix = ds ? directSendFix(ds) : null; %>
+<% var DS_LABEL = { exposed: "Exposed", clear: "Clear", unknown: "Unknown" }; %>
+<% var DS_CHIP = { exposed: "tw-chip tw-chip-warn", clear: "tw-chip tw-chip-ok", unknown: "tw-chip" }; %>
+<section class="tw-panel" aria-labelledby="direct-send-h">
+  <div class="tw-panel-head"><h2 id="direct-send-h">Direct Send</h2><span class="tw-meta">checked <%= fmtDate(ds && ds.checkedAt) %></span></div>
+  <div class="tw-panel-section">
+    <% if (ds) { %>
+      <p class="tw-ds-status" data-ds-status="<%= ds.status %>">
+        <span class="<%= DS_CHIP[ds.status] %>"><%= DS_LABEL[ds.status] %></span>
+        <span class="tw-fg-2">
+          <% if (ds.status === "exposed") { %>Anyone can send mail as this domain straight to your Microsoft 365 mailboxes, past the gateway in your MX.<% } else if (ds.status === "clear") { %>Not exposed to Direct Send spoofing on current evidence.<% } else { %>One lookup failed; the next check tries again.<% } %>
+        </span>
+      </p>
+      <% if (ds.reasons && ds.reasons.length) { %>
+        <ul class="tw-findings"><% ds.reasons.forEach(function (r) { %><li><%= r %></li><% }); %></ul>
+      <% } %>
+      <% fix.notes.forEach(function (n) { %><p class="tw-help"><%= n %></p><% }); %>
+    <% } else { %>
+      <p class="tw-fg-2" style="margin:0">Checked on the next watch cycle.</p>
+    <% } %>
+  </div>
+  <% if (fix && fix.steps.length) { %>
+    <div class="tw-panel-section">
+      <h3>Fix</h3>
+      <ol class="tw-steps">
+        <% fix.steps.forEach(function (s) { %>
+          <li><%= s.title %><% if (s.command) { %><pre class="tw-cmd"><code><%= s.command %></code></pre><% } %></li>
+        <% }); %>
+      </ol>
+      <h3 class="tw-ds-sub">Before you switch it on</h3>
+      <ul class="tw-findings"><% fix.caveats.forEach(function (c) { %><li><%= c %></li><% }); %></ul>
+    </div>
+  <% } %>
+  <% if (ds) { %>
+    <div class="tw-panel-section">
+      <h3>What this check cannot see</h3>
+      <ul class="tw-findings"><% fix.cannotSee.forEach(function (c) { %><li><%= c %></li><% }); %></ul>
+    </div>
+  <% } %>
+</section>

@@ -1,15 +1,16 @@
 <div class="tw-page-head">
   <div>
-    <h1>What changed</h1>
+    <h1>Threat board</h1>
     <p class="tw-lede">
     <% if (stats.domains === 0) { %>
       Nothing is watched yet. <a href="/domains">Add a domain</a> and the first watch runs within a minute.
     <% } else if (worst) { %>
+      <% if (quietSince) { %>Nothing new since your last visit at <span class="tw-mono"><%= fmtTime(quietSince) %> UTC</span>. <% } %>
       <% var parts = []; if (counts.critical) parts.push(counts.critical + " critical"); if (counts.high) parts.push(counts.high + " high"); %>
       <strong><%= parts.join(" and ") %></strong> lookalike<%= (counts.critical || 0) + (counts.high || 0) === 1 ? " is" : "s are" %> open.
       Worst: <a class="tw-mono" href="/domains/<%= worst.domainId %>"><%= worst.lookalike %></a><% if (worstEvent) { %>, <%= eventLabel(worstEvent.kind).toLowerCase() %> at <span class="tw-mono"><%= fmtTime(worstEvent.at) %> UTC</span><% } %>.
     <% } else { %>
-      Nothing above medium is open across <%= stats.domains %> domain<%= stats.domains === 1 ? "" : "s" %>.<% if (lastWatchedAt) { %> Last watch <span class="tw-mono"><%= fmtTime(lastWatchedAt) %> UTC</span>.<% } %>
+      <% if (quietSince) { %>Nothing new since your last visit at <span class="tw-mono"><%= fmtTime(quietSince) %> UTC</span>. <% } %>      Nothing above medium is open across <%= stats.domains %> domain<%= stats.domains === 1 ? "" : "s" %>.<% if (lastWatchedAt) { %> Last watch <span class="tw-mono"><%= fmtTime(lastWatchedAt) %> UTC</span>.<% } %>
     <% } %>
     </p>
   </div>
@@ -23,7 +24,7 @@
 </ul>
 
 <div class="tw-grid-main">
-  <section class="tw-panel" aria-labelledby="events-h">
+  <section class="tw-panel tw-frame" aria-labelledby="events-h">
     <div class="tw-panel-head"><h2 id="events-h">Events</h2><span class="tw-meta">newest first · times in UTC</span></div>
     <div class="tw-panel-body">
       <% if (events.length === 0) { %>
@@ -33,9 +34,9 @@
           <thead><tr><th scope="col">Severity</th><th scope="col">When</th><th scope="col">Domain</th><th scope="col">Event</th><th scope="col">Subject</th></tr></thead>
           <tbody>
           <% events.forEach(function (e) { %>
-            <tr>
+            <tr<%- e.isNew ? " data-new" : "" %>>
               <td><span class="tw-sev" data-sev="<%= e.severity %>"><%= sevLabel(e.severity) %></span></td>
-              <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.at) %></td>
+              <td class="tw-mono tw-fg-2 tw-nowrap"><%= fmtTime(e.at) %><% if (e.isNew) { %> <span class="tw-chip tw-chip-new">NEW</span><% } %></td>
               <td class="span"><a class="domain-name" href="/domains/<%= e.domainId %>"><%= e.domainName %></a></td>
               <td class="span"><%= eventLabel(e.kind) %></td>
               <td class="span"><%- include("partials/event-subject", { e: e }) %></td>

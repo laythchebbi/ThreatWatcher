@@ -1,12 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title><%= title %> · Threat Watcher</title>
+<title><%= title %> · <%= (typeof brand !== "undefined" && brand) ? brand.productName : "Threat Watcher" %></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem("tw-theme") || "dark"; } catch (e) {}</script>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/styles.css">
+<%- include("partials/head") %>
+<% if (typeof brand !== "undefined" && brand && brand.accent) { %><style>:root { --tw-accent: <%= brand.accent %>; --tw-accent-hover: <%= brand.accent %>; --tw-accent-soft: <%= brand.accentSoft %>; }</style><% } %>
 <%- typeof style !== "undefined" ? style : "" %>
 </head>
 <body>

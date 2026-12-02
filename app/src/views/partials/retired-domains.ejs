@@ -1,0 +1,34 @@
+<%
+  var STATE = { free: "free, watched", registered: "registered", unknown: "not checked yet" };
+  var retired = domain.retiredDomains || [];
+%>
+<div class="tw-panel-section" id="retired">
+  <h3 style="font-size:13px;margin-bottom:8px">Retired domains</h3>
+  <% if (locals.integrityNotice) { %><div class="tw-banner tw-banner-critical" role="alert" style="margin:0 0 10px"><%= integrityNotice %></div><% } %>
+  <% if (retired.length) { %>
+    <ul class="tw-evidence" style="flex-direction:column;gap:6px;margin-bottom:10px">
+      <% retired.forEach(function (r) { %>
+        <li class="wrap">
+          <span class="tw-mono"><%= r.name %></span>
+          <span class="tw-chip<%= r.state === "registered" ? " tw-chip-warn" : "" %>"><%= STATE[r.state] || r.state %></span>
+          <% if (r.state === "registered" && r.registrar) { %><span class="tw-fg-2"><%= r.registrar %><% if (r.registeredAt) { %> <%= fmtDate(r.registeredAt) %><% } %></span><% } %>
+          <span class="tw-meta">checked <%= fmtDate(r.checkedAt) %></span>
+          <form method="post" action="/domains/<%= domain._id %>/retired/delete" style="display:inline;margin:0">
+            <input type="hidden" name="name" value="<%= r.name %>"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Stop watching <%= r.name %>">Remove</button>
+          </form>
+        </li>
+      <% }); %>
+    </ul>
+  <% } %>
+  <form method="post" action="/domains/<%= domain._id %>/retired" class="tw-inline-form">
+    <label for="retired-input" class="tw-fg-2" style="font-size:12px">Add a retired domain</label>
+    <input class="tw-input tw-mono" id="retired-input" name="name" placeholder="e.g. old-brand.com" maxlength="253" required>
+    <button class="tw-btn tw-btn-sm tw-btn-primary" type="submit">Watch it</button>
+  </form>
+  <p class="tw-help">Domains you used to own. Each is checked daily, and an event is raised when someone registers one.</p>
+  <form method="post" action="/domains/<%= domain._id %>/integrity" class="tw-inline-form" style="margin-top:12px">
+    <label for="expiry-input" class="tw-fg-2" style="font-size:12px">Warn before <span class="tw-mono"><%= domain.name %></span> expires, in days</label>
+    <input class="tw-input tw-mono" id="expiry-input" name="expiryDays" type="number" min="1" max="365" value="<%= domain.integrityExpiryDays || 30 %>" required style="width:90px;flex:none">
+    <button class="tw-btn tw-btn-sm tw-btn-primary" type="submit">Save</button>
+  </form>
+</div>

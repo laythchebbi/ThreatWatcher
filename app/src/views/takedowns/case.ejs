@@ -1,0 +1,144 @@
+<link rel="stylesheet" href="/static/css/takedowns.css">
+<%
+  var STATE = { open: "Open", removed: "Removed, watching for 90 days", closed: "Closed" };
+  var STATUS = { draft: "Waiting for you", sent: "Sent", acknowledged: "Acknowledged", removed: "Removed", refused: "Refused", discarded: "Discarded" };
+  var REASON = { first: "first report", follow_up: "follow-up", refused: "after a refusal", escalation: "escalation", reopened: "site came back", manual: "added by hand" };
+  var reports = c.reports.slice().reverse();
+  var drafts = reports.filter(function (r) { return r.status === "draft"; });
+%>
+<div class="tw-page-head">
+  <div>
+    <p class="tw-case tw-display">TAKEDOWN // <%= fileNo(c._id) %></p>
+    <h1 class="tw-mono"><%= c.lookalike %></h1>
+    <p class="tw-lede">
+      Imitates <span class="tw-mono"><%= c.protectedDomain %></span>. <span class="tw-chip<%= c.state === "open" ? " tw-chip-pending" : c.state === "removed" ? " tw-chip-ok" : "" %>"><%= STATE[c.state] %></span>
+      <% if (c.state === "open" && drafts.length) { %><strong><%= drafts.length %> report<%= drafts.length === 1 ? "" : "s" %> waiting for you.</strong> Nothing is sent until you confirm.<% } %>
+    </p>
+    <p class="tw-meta" style="margin:6px 0 0">
+      opened <%= fmtTime(c.openedAt) %> UTC
+      <% if (c.firstReportAt) { %> · first report <%= fmtTime(c.firstReportAt) %> UTC<% } %>
+      <% if (ttd != null) { %> · time to takedown <b class="tw-mono"><%= ttd %> h</b><% } %>
+      <% if (c.state === "removed") { %> · watched until <%= fmtDate(c.recurrenceUntil) %><% } %>
+      <% if (c.recurrences) { %> · came back <%= c.recurrences %>×<% } %>
+      · follow-up after <%= c.followUpHours %> h
+    </p>
+  </div>
+  <div class="tw-row-actions">
+    <% if (c.state === "open") { %>
+      <form method="post" action="/takedowns/<%= c._id %>/removed" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit">Site is down</button></form>
+      <form method="post" action="/takedowns/<%= c._id %>/close" style="margin:0" onsubmit="return confirm('Close this case without a removal?')"><button class="tw-btn tw-btn-ghost" type="submit">Close case</button></form>
+    <% } else { %>
+      <form method="post" action="/takedowns/<%= c._id %>/reopen" style="margin:0"><button class="tw-btn tw-btn-ghost" type="submit">Site is back: reopen</button></form>
+    <% } %>
+  </div>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (siteLooksDown) { %><div class="tw-banner tw-banner-info" role="status">The last watch found that <span class="tw-mono"><%= c.lookalike %></span> no longer resolves. If the site is gone, press <strong>Site is down</strong> to record the takedown time.</div><% } %>
+
+<div class="tw-grid-main">
+  <div class="tw-stack">
+    <% reports.forEach(function (r) { var ch = channelOf(r.channel) || { label: r.channel }; var due = followUpDue(r); %>
+      <section class="tw-panel<%= r.status === "draft" ? " tw-frame" : "" %>" aria-labelledby="r-<%= r._id %>" data-report="<%= r._id %>" data-status="<%= r.status %>">
+        <div class="tw-panel-head">
+          <h2 id="r-<%= r._id %>"><%= ch.label %></h2>
+          <span class="tw-meta"><span class="tw-chip<%= { draft: " tw-chip-warn", sent: " tw-chip-pending", acknowledged: " tw-chip-pending", removed: " tw-chip-ok", refused: " tw-chip-bad" }[r.status] || "" %>"><%= STATUS[r.status] %></span> <%= REASON[r.reason] || "" %></span>
+        </div>
+        <div class="tw-panel-section">
+          <p class="tw-meta" style="margin:0 0 8px">
+            prepared <%= fmtTime(r.preparedAt) %> UTC
+            <% if (r.sentAt) { %> · <%= r.mode === "api" ? "submitted" : "sent by hand" %> <%= fmtTime(r.sentAt) %> UTC<% } %>
+            <% if (r.externalId) { %> · ref <span class="tw-mono"><%= r.externalId %></span><% } %>
+            <% if (r.acknowledgedAt) { %> · acknowledged <%= fmtTime(r.acknowledgedAt) %> UTC<% } %>
+            <% if (due && c.state === "open" && ["sent", "acknowledged"].indexOf(r.status) >= 0) { %> · next contact prepared after <%= fmtTime(due) %> UTC<% } %>
+          </p>
+          <% if (r.note) { %><p class="tw-help" style="margin:0 0 8px"><%= r.note %></p><% } %>
+          <% if (r.error) { %><div class="tw-banner tw-banner-critical" role="alert" style="margin:0 0 8px">Last submission failed: <%= r.error %></div><% } %>
+
+          <% if (r.status === "draft") { var api = apiReady(r.channel); %>
+            <p class="tw-help" style="margin:0 0 8px">
+              <% if (api) { %>Confirming submits this text to <%= ch.label %> through its API.<% } else { %>Send this text yourself<% if (r.to) { %> to <a class="tw-mono" href="mailto:<%= r.to %>?subject=<%= encodeURIComponent(r.subject || "") %>"><%= r.to %></a><% } %><% if (r.formUrl) { %><%= r.to ? " or" : "" %> through <a href="<%= r.formUrl %>" rel="noopener noreferrer" target="_blank"><%= r.formUrl.replace(/^https:\/\//, "") %></a><% } %>, then confirm here.<% } %>
+            </p>
+            <form method="post" action="/takedowns/<%= c._id %>/reports/<%= r._id %>/confirm" class="tw-form tw-td-confirm">
+              <label class="tw-field"><span>Subject</span><input class="tw-input" name="subject" maxlength="300" value="<%= r.subject || "" %>"></label>
+              <label class="tw-field"><span>Report text</span><textarea class="tw-input tw-mono tw-td-text" name="body" rows="14" maxlength="20000"><%= r.body %></textarea></label>
+              <label class="tw-td-choice"><input type="checkbox" name="confirm" value="yes" required><span>I checked this report and want it to go out<%= api ? "" : " (I sent it myself)" %>.</span></label>
+              <% if (api) { %><label class="tw-td-choice"><input type="checkbox" name="manual" value="yes"><span>I sent it myself instead; record it without the API.</span></label><% } %>
+              <div class="tw-row-actions" style="justify-content:flex-start">
+                <button class="tw-btn tw-btn-primary" type="submit"><%= api ? "Confirm and submit" : "Confirm sent" %></button>
+              </div>
+            </form>
+            <form method="post" action="/takedowns/<%= c._id %>/reports/<%= r._id %>/discarded" style="margin:8px 0 0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Discard draft</button></form>
+          <% } else { %>
+            <details><summary class="tw-meta">Report text</summary><pre class="tw-td-text"><%= r.body %></pre></details>
+          <% } %>
+
+          <% if (["sent", "acknowledged"].indexOf(r.status) >= 0) { %>
+            <form method="post" class="tw-inline-form tw-td-status" style="margin-top:10px" action="/takedowns/<%= c._id %>/reports/<%= r._id %>/removed">
+              <label class="tw-sr-only" for="note-<%= r._id %>">Note from the reply</label>
+              <input class="tw-input" id="note-<%= r._id %>" name="note" maxlength="500" placeholder="Note from the reply (optional)">
+              <% if (r.status === "sent") { %><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" formaction="/takedowns/<%= c._id %>/reports/<%= r._id %>/acknowledged">Acknowledged</button><% } %>
+              <button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Removed</button>
+              <button class="tw-btn tw-btn-sm tw-btn-danger" type="submit" formaction="/takedowns/<%= c._id %>/reports/<%= r._id %>/refused">Refused</button>
+            </form>
+            <% if (r.mode === "api" && r.externalId && ch.checkStatus) { %>
+              <form method="post" action="/takedowns/<%= c._id %>/reports/<%= r._id %>/check" style="margin:8px 0 0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Check status with <%= ch.label %></button></form>
+            <% } %>
+          <% } %>
+        </div>
+      </section>
+    <% }); %>
+  </div>
+
+  <div class="tw-stack">
+    <% if (c.state === "open") { %>
+      <section class="tw-panel" aria-labelledby="more-h">
+        <div class="tw-panel-head"><h2 id="more-h">More contacts</h2></div>
+        <div class="tw-panel-section">
+          <% if (spare.length) { %>
+            <form method="post" action="/takedowns/<%= c._id %>/prepare" class="tw-inline-form">
+              <label class="tw-sr-only" for="spare">Contact</label>
+              <select class="tw-input" id="spare" name="channel"><% spare.forEach(function (ch) { %><option value="<%= ch.id %>"><%= ch.label %></option><% }); %></select>
+              <button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Prepare report</button>
+            </form>
+          <% } else { %><p class="tw-help" style="margin:0">Every contact has a report in flight.</p><% } %>
+          <% if (canEscalate) { %>
+            <form method="post" action="/takedowns/<%= c._id %>/escalate" style="margin:10px 0 0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Prepare ICANN complaint</button></form>
+            <p class="tw-help">For a registrar that has not acted. ICANN takes it no earlier than a day after the registrar report.</p>
+          <% } %>
+        </div>
+      </section>
+    <% } %>
+
+    <section class="tw-panel" aria-labelledby="ladder-h">
+      <div class="tw-panel-head"><h2 id="ladder-h">Escalation order</h2></div>
+      <ol class="tw-td-ladder-list">
+        <% c.ladder.forEach(function (id, i) { var ch = channelOf(id) || { label: id }; %>
+          <li<%- c.state === "open" && i === c.rung ? ' aria-current="step"' : "" %>><%= ch.label %><% if (c.state === "open" && i === c.rung) { %> <span class="tw-chip tw-chip-info">current</span><% } %></li>
+        <% }); %>
+        <li class="tw-fg-2">ICANN Compliance, if the registrar does not act</li>
+      </ol>
+    </section>
+
+    <section class="tw-panel" aria-labelledby="ev-h">
+      <div class="tw-panel-head"><h2 id="ev-h">Evidence</h2><a class="tw-meta" href="/domains/<%= c.domainId %>">domain page</a></div>
+      <ul class="tw-evidence tw-panel-section">
+        <li><span class="k">url</span> <%= c.url %></li>
+        <% if (c.evidence.registrar) { %><li><span class="k">reg</span> <%= c.evidence.registrar %> <%= fmtDate(c.evidence.registeredAt) %></li><% } %>
+        <% if ((c.evidence.a || []).length) { %><li><span class="k">A</span> <%= c.evidence.a.join(", ") %></li><% } %>
+        <% if ((c.evidence.ns || []).length) { %><li class="wrap"><span class="k">NS</span> <%= c.evidence.ns.join(", ") %></li><% } %>
+        <% if (c.evidence.pageStatus) { %><li class="wrap"><span class="k">page</span> <%= c.evidence.pageStatus %><% if (c.evidence.hasPasswordForm) { %> <span class="alert">login form</span><% } %><% if (c.evidence.pageTitle) { %> “<%= c.evidence.pageTitle %>”<% } %></li><% } %>
+        <li><span class="k">first seen</span> <%= fmtDate(c.evidence.firstSeenAt) %></li>
+      </ul>
+    </section>
+
+    <section class="tw-panel" aria-labelledby="tl-h">
+      <div class="tw-panel-head"><h2 id="tl-h">Case timeline</h2><span class="tw-meta">times in UTC</span></div>
+      <ul class="tw-list">
+        <% c.timeline.slice().reverse().forEach(function (e) { %>
+          <li style="grid-template-columns:minmax(0,1fr)"><span class="line"><span><%= e.note || e.kind %></span></span><span class="line tw-meta"><span><%= fmtTime(e.at) %></span></span></li>
+        <% }); %>
+      </ul>
+    </section>
+  </div>
+</div>

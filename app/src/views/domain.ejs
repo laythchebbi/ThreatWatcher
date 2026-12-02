@@ -13,9 +13,18 @@
 %>
 <div class="tw-page-head">
   <div>
+    <% if (isSupplier) { %>
+    <p class="tw-case tw-display">SUPPLIER // <%= fileNo(domain._id) %> · <a href="/suppliers">all suppliers</a></p>
     <h1 class="tw-mono"><%= domain.name %></h1>
+    <% if (domain.supplierName) { %><p class="tw-meta" style="margin:0 0 6px"><%= domain.supplierName %> · alerts go to your finance contact</p><% } else { %><p class="tw-meta" style="margin:0 0 6px">Supplier · alerts go to your finance contact</p><% } %>
+    <% } else { %>
+    <p class="tw-case tw-display"><%= domain.target ? caseLabel(domain.target) + " // " : "" %><%= fileNo(domain._id) %></p>
+    <h1 class="tw-mono"><%= domain.name %></h1>
+    <% } %>
     <p class="tw-lede">
-      <% if (!domain.lastWatchedAt) { %>
+      <% if (watching) { %>
+        <span role="status" aria-live="polite" data-watch-status="/domains/<%= domain._id %>/status" data-since="<%= (watching === "running" && domain.watchingSince ? domain.watchingSince : new Date()).toISOString() %>"><% if (watching === "running") { %><strong>Watch running.</strong> A first watch of a large brand can take a few minutes. This line updates when it ends.<% } else { %><strong>Watch queued.</strong> It starts within a minute. This line updates when it ends.<% } %></span>
+      <% } else if (!domain.lastWatchedAt) { %>
         The first watch has not run yet. It starts within a minute of adding the domain.
       <% } else if (urgent.length) { %>
         <strong><%= urgent.length %> lookalike<%= urgent.length === 1 ? "" : "s" %> rated high or critical</strong> <%= urgent.length === 1 ? "is" : "are" %> open. Worst: <span class="tw-mono"><%= urgent[0].lookalike %></span> (<%= urgent[0].severity %>).
@@ -24,26 +33,29 @@
       <% } %>
     </p>
     <p class="tw-meta" style="margin:6px 0 0">
-      last watched <%= fmtTime(domain.lastWatchedAt) %> UTC · next <%= fmtTime(domain.nextWatchAt) %> UTC<% if (domain.watchingSince) { %> · <span style="color:var(--tw-info)">watching now</span><% } %>
+      last watched <%= fmtTime(domain.lastWatchedAt) %> UTC · next <%= fmtTime(domain.nextWatchAt) %> UTC<% if (watching === "running") { %> · <span style="color:var(--tw-info)">watching now</span><% } %>
     </p>
   </div>
-  <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- domain.watchingSince ? " disabled" : "" %>>Scan now</button></form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="tw-btn tw-btn-ghost" href="/domains/<%= domain._id %>/advisor">Registration advisor</a>
+    <form method="post" action="/domains/<%= domain._id %>/scan" style="margin:0"><button class="tw-btn tw-btn-primary" type="submit"<%- watching ? " disabled" : "" %>>Scan now</button></form>
+  </div>
 </div>
 
 <div class="tw-grid-main">
-  <section class="tw-panel" aria-label="Lookalike domains">
+  <section class="tw-panel tw-frame" aria-label="Lookalike domains">
     <div class="tw-tabs" role="tablist" aria-label="Lookalikes by status">
       <% tabOrder.forEach(function (k) { %>
         <button class="tw-tab" role="tab" type="button" id="tab-<%= k %>" aria-controls="panel-<%= k %>" aria-selected="<%= k === openTab %>" tabindex="<%= k === openTab ? 0 : -1 %>" data-tab-btn="<%= k %>"><%= TAB_NAMES[k] %><span class="count"><%= counts[k] %></span></button>
       <% }); %>
     </div>
     <% tabOrder.forEach(function (k) { %>
-      <div data-tab="<%= k %>" class="tw-panel-body" role="tabpanel" id="panel-<%= k %>" aria-labelledby="tab-<%= k %>"<%- k === openTab ? "" : " hidden" %>>
+      <div data-tab="<%= k %>" class="tw-panel-body tw-stack-host" role="tabpanel" id="panel-<%= k %>" aria-labelledby="tab-<%= k %>"<%- k === openTab ? "" : " hidden" %>>
         <table class="tw-table tw-table-stack">
           <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col">Evidence</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
           <tbody>
-          <% tabs[k].forEach(function (s) { var dns = s.dns || {}, http = s.http || {}, rdap = s.rdap || {}, cert = s.cert || {}; %>
-            <tr data-sighting="<%= s._id %>" data-name="<%= s.lookalike %>" data-sev="<%= s.severity %>">
+          <% tabs[k].forEach(function (s) { var dns = s.dns || {}, http = s.http || {}, rdap = s.rdap || {}, cert = s.cert || {}, mail = s.mail || {}, m365 = mail.m365 || {}, camp = m365.tenantId ? campaignOf[m365.tenantId] : null; %>
+            <tr id="s-<%= s._id %>" data-sighting="<%= s._id %>" data-name="<%= s.lookalike %>" data-sev="<%= s.severity %>">
               <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
               <td>
                 <span class="domain-name"><%= s.lookalike %></span>
@@ -52,9 +64,13 @@
                 <span class="tw-chips" style="margin-top:4px">
                   <% if (s.punycode) { %><span class="tw-chip tw-chip-warn">IDN</span><% } %>
                   <% if (s.substring) { %><span class="tw-chip tw-chip-info">contains brand</span><% } %>
+                  <% if (s.brandSubdomain && s.brandSubdomain.registered) { %><span class="tw-chip tw-chip-warn" title="The brand is a subdomain of a domain someone else registered">under <span class="tw-mono"><%= s.brandSubdomain.registered %></span></span><% } %>
                   <% if (s.infra && s.infra.parked) { %><span class="tw-chip">parked</span><% } %>
                   <% if (s.infra && s.infra.cdn) { %><span class="tw-chip">CDN</span><% } %>
                   <% if (rdap.defensive) { %><span class="tw-chip">likely yours</span><% } %>
+                  <% if (mail.ready) { %><span class="tw-chip tw-chip-warn">mail-ready</span><% } %>
+                  <% if (camp) { %><span class="tw-chip tw-chip-warn">campaign</span><% } %>
+                  <% if (mail.ownTenant) { %><span class="tw-chip">your tenant</span><% } %>
                   <% if (s.baseline) { %><span class="tw-chip">baseline</span><% } %>
                 </span>
               </td>
@@ -66,17 +82,33 @@
                   <% } else { %>
                     <li class="tw-fg-3">not resolving</li>
                   <% } %>
+                  <% if (mail.checkedAt) { %>
+                    <% if (mail.ready) { %><li class="wrap"><span class="k">mail</span> <span class="alert">ready to send</span><% if ((mail.providers || []).length) { %> <%= mail.providers.map(mailProviderLabel).join(", ") %><% } %></li><% } %>
+                    <% if (m365.tenantId) { %><li class="wrap"><span class="k">M365</span> tenant <span class="tw-mono" title="<%= m365.tenantId %>"><%= m365.tenantId.slice(0, 8) %></span><% if (camp) { %> <span class="alert">shared with <%= camp.size - 1 %> other<%= camp.size === 2 ? "" : "s" %></span><% } %></li><% } %>
+                    <% if (mail.dmarc && mail.dmarc.present) { %><li><span class="k">DMARC</span> p=<%= mail.dmarc.policy %></li><% } %>
+                    <% if (mail.dkim && (mail.dkim.selectors || []).length) { %><li><span class="k">DKIM</span> <%= mail.dkim.selectors.join(", ") %></li><% } %>
+                    <% if ((mail.verifications || []).length) { %><li class="wrap"><span class="k">verify</span> <%= mail.verifications.map(mailProviderLabel).join(", ") %></li><% } %>
+                    <% if (!mail.ready && mail.spf && mail.spf.nullPolicy) { %><li class="tw-fg-3">SPF says no mail</li><% } %>
+                  <% } %>
                   <% if (rdap.registrar) { %><li><span class="k">reg</span> <%= rdap.registrar %> <%= fmtDate(rdap.registeredAt) %></li><% } %>
                   <% if (cert.notBefore) { %><li><span class="k">cert</span> <%= cert.issuer || "" %> <%= fmtDate(cert.notBefore) %></li><% } %>
                   <% if (http.status) { %><li class="wrap"><span class="k">page</span> <%= http.status %><% if (http.hasPasswordForm) { %> <span class="alert">login form</span><% } %><% if (http.title) { %> “<%= http.title.slice(0, 48) %><%= http.title.length > 48 ? "…" : "" %>”<% } %></li><% } %>
+                  <% if (http.clickfix && http.clickfix.found) { %><li class="wrap"><span class="k">clickfix</span> <span class="alert">paste-and-run lure</span><% if ((http.clickfix.evidence || [])[0]) { %> <span class="tw-mono"><%= http.clickfix.evidence[0].slice(0, 80) %><%= http.clickfix.evidence[0].length > 80 ? "…" : "" %></span><% } %></li><% } %>
                   <% if (typeof s.similarity === "number") { %><li><span class="k">similarity</span> <%= s.similarity.toFixed(2) %></li><% } %>
+                  <%- include("partials/contacts-evidence", { list: contacts.bySighting[String(s._id)] }) %>
+                  <%- include("partials/reach", { check: reach.checks.get(String(s._id)) || null, reach: reach }) %>
                 </ul>
               </td>
               <td class="span">
                 <div class="tw-row-actions">
-                  <% if (s.state === "open") { %>
+                  <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/domains/<%= domain._id %>/sightings/<%= s._id %>/evidence" aria-label="Evidence for <%= s.lookalike %>">Evidence</a>
+                  <% if (s.state === "open") { var rc = reach.checks.get(String(s._id)); var checking = rc && (rc.status === "queued" || rc.status === "running") && !reach.isStale(rc); %>
+                    <% if (!reach.connected) { %><a class="tw-btn tw-btn-sm tw-btn-ghost" href="/settings/microsoft" title="Connect Microsoft 365 to check who received mail from <%= s.lookalike %>">Check mail</a>
+                    <% } else { %><form method="post" action="/domains/<%= domain._id %>/sightings/<%= s._id %>/reach" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit" aria-label="Check whether mail from <%= s.lookalike %> reached staff"<%- checking ? " disabled" : "" %>><%= rc && rc.status === "done" ? "Check again" : "Check mail" %></button></form><% } %>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="dismiss" aria-label="Dismiss <%= s.lookalike %>">Dismiss</button>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="ignore" aria-label="Ignore <%= s.lookalike %>">Ignore</button>
+                    <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/takedowns/new?sighting=<%= s._id %>" aria-label="Start a takedown for <%= s.lookalike %>">Takedown</a>
+                    <a class="tw-btn tw-btn-sm tw-btn-ghost" href="/domains/<%= domain._id %>/sightings/<%= s._id %>/dossier" aria-label="Recovery dossier for <%= s.lookalike %>">Dossier</a>
                   <% } else { %>
                     <span class="tw-chip"><%= s.state %></span>
                     <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-act="reopen" aria-label="Reopen <%= s.lookalike %>">Reopen</button>
@@ -85,7 +117,7 @@
               </td>
             </tr>
           <% }); %>
-          <% if (tabs[k].length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty"><%= EMPTY[k] %></td></tr><% } %>
+          <% if (tabs[k].length === 0) { %><tr class="tw-empty-row"><td colspan="4" class="tw-empty"><%= EMPTY[k] %><% if ((k === "new" || k === "changed") && domain.nextWatchAt && !watching) { %> Next watch <%= fmtTime(domain.nextWatchAt) %> UTC.<% } %></td></tr><% } %>
           </tbody>
         </table>
       </div>
@@ -93,6 +125,22 @@
   </section>
 
   <div class="tw-stack">
+    <% if (campaigns.length) { %>
+    <section class="tw-panel" aria-labelledby="campaigns-h">
+      <div class="tw-panel-head"><h2 id="campaigns-h">Mail campaigns</h2><span class="tw-meta">shared Microsoft 365 tenant</span></div>
+      <ul class="tw-list">
+        <% campaigns.forEach(function (c) { %>
+          <li data-campaign="<%= c.tenantId %>">
+            <span class="line"><span class="tw-sev" data-sev="<%= c.severity %>"><%= sevLabel(c.severity) %></span><span>tenant <span class="tw-mono" title="<%= c.tenantId %>"><%= c.tenantId.slice(0, 8) %></span></span><span class="tw-meta"><%= c.size %> lookalikes</span></span>
+            <span class="line tw-mono"><%= c.lookalikes.slice(0, 8).join(", ") %><%= c.size > 8 ? " +" + (c.size - 8) : "" %></span>
+          </li>
+        <% }); %>
+      </ul>
+      <div class="tw-panel-section"><p class="tw-help" style="margin:0">Each of these lookalikes is a verified domain of the same Microsoft 365 tenant, so one tenant admin added them all. Some may belong to your other watched domains.</p></div>
+    </section>
+    <% } %>
+
+    <% if (!isSupplier) { %>
     <section class="tw-panel" aria-labelledby="posture-h">
       <div class="tw-panel-head"><h2 id="posture-h">Email posture</h2><span class="tw-meta">checked <%= fmtDate(domain.posture && domain.posture.checkedAt) %></span></div>
       <div class="tw-panel-section">
@@ -114,19 +162,25 @@
       </div>
     </section>
 
+    <%- include("partials/direct-send", { domain: domain }) %>
+    <%- include("partials/contacts-shared", { shared: contacts.shared, domainName: domain.name }) %>
+    <%- include("partials/integrity-panel", { domain: domain }) %>
+    <% } %>
+
     <section class="tw-panel" aria-labelledby="timeline-h">
       <div class="tw-panel-head"><h2 id="timeline-h">Timeline</h2><span class="tw-meta">times in UTC</span></div>
       <ul class="tw-list">
-        <% events.forEach(function (e) { %>
-          <li>
+        <% events.forEach(function (e) { var fresh = user && user.prevVisitAt && e.at > user.prevVisitAt; %>
+          <li<%- fresh ? " data-new" : "" %>>
             <span class="line"><span class="tw-sev" data-sev="<%= e.severity %>"><%= sevLabel(e.severity) %></span><span><%= eventLabel(e.kind) %></span></span>
-            <span class="line tw-meta"><span><%= fmtTime(e.at) %></span><span><%- include("partials/event-subject", { e: e }) %></span></span>
+            <span class="line tw-meta"><span><%= fmtTime(e.at) %><% if (fresh) { %> <span class="tw-chip tw-chip-new">NEW</span><% } %></span><span><%- include("partials/event-subject", { e: e }) %></span></span>
           </li>
         <% }); %>
         <% if (events.length === 0) { %><li class="tw-empty">No events yet.</li><% } %>
       </ul>
     </section>
 
+    <% if (!isSupplier) { %>
     <section class="tw-panel" aria-labelledby="mentions-h">
       <div class="tw-panel-head"><h2 id="mentions-h">Leak mentions</h2><a class="tw-meta" href="/dark-web">all domains</a></div>
       <ul class="tw-list">
@@ -134,6 +188,7 @@
           <li data-mention="<%= m._id %>">
             <span class="line"><span class="tw-sev" data-sev="<%= m.severity %>"><%= sevLabel(m.severity) %></span><span class="tw-chip"><%= m.source %></span><span class="tw-meta"><%= fmtDate(m.firstSeenAt) %></span></span>
             <span class="excerpt"><%= m.excerpt %></span>
+            <%- include("partials/contacts-mention", { list: contacts.byMention[String(m._id)] }) %>
             <span class="actions">
               <% if (m.state === "open") { %>
                 <button class="tw-btn tw-btn-sm tw-btn-ghost" type="button" data-mact="dismiss" aria-label="Dismiss this <%= m.source %> mention">Dismiss</button>
@@ -146,10 +201,12 @@
         <% if (mentions.length === 0) { %><li class="tw-empty">No leak mentions.</li><% } %>
       </ul>
     </section>
+    <% } %>
   </div>
 </div>
 
-<details class="tw-panel" style="margin-top:16px"<%- domain.hibp && domain.hibp.error ? " open" : "" %>>
+<% if (!isSupplier) { %>
+<details class="tw-panel" style="margin-top:16px"<%- (domain.hibp && domain.hibp.error) || locals.integrityNotice ? " open" : "" %>>
   <summary><h2>Watch settings</h2></summary>
   <div class="tw-panel-section">
     <h3 style="font-size:13px;margin-bottom:8px">Brand terms for leak matching</h3>
@@ -167,6 +224,7 @@
     </form>
     <p class="tw-help">Your domain label is matched automatically. Add brand names people write without the domain, up to five.</p>
   </div>
+  <%- include("partials/retired-domains", { domain: domain }) %>
   <div class="tw-panel-section">
     <h3 style="font-size:13px;margin-bottom:8px">Have I Been Pwned breaches</h3>
     <% if (domain.hibp && domain.hibp.apiKey) { %>
@@ -186,29 +244,58 @@
     <p class="tw-help">Breach data by <a href="https://haveibeenpwned.com">Have I Been Pwned</a> (CC BY 4.0).</p>
   </div>
 </details>
+<% } %>
 
 <script>
 (function () {
   var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-tab-btn]"));
-  function select(b) {
+  function select(b, animate) {
     tabs.forEach(function (x) {
       var on = x === b;
+      var panel = document.getElementById(x.getAttribute("aria-controls"));
       x.setAttribute("aria-selected", on);
       x.tabIndex = on ? 0 : -1;
-      document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+      panel.hidden = !on;
+      if (on && animate) {
+        panel.classList.remove("tw-panel-in");
+        void panel.offsetWidth; // restart the entrance when switching back quickly
+        panel.classList.add("tw-panel-in");
+        // The fade only decorates: if animations are paused, the class still goes.
+        setTimeout(function () { panel.classList.remove("tw-panel-in"); }, 300);
+      }
     });
   }
+  // A link to #s-<sighting> (shared contacts) opens the tab that holds that row.
+  function showHash() {
+    var row = location.hash && document.getElementById(location.hash.slice(1));
+    var panel = row && row.closest("[data-tab]");
+    if (!panel) return;
+    select(document.querySelector('[data-tab-btn="' + panel.dataset.tab + '"]'));
+    row.scrollIntoView({ block: "center" });
+  }
+  window.addEventListener("hashchange", showHash);
+  showHash();
   tabs.forEach(function (b, i) {
-    b.addEventListener("click", function () { select(b); });
+    b.addEventListener("click", function () { select(b, true); });
     b.addEventListener("keydown", function (e) {
       var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
       if (j === null) return;
       e.preventDefault();
       var t = tabs[(j + tabs.length) % tabs.length];
-      select(t);
+      select(t, true);
       t.focus();
     });
   });
+
+  // A triaged row slides out before the reload (instant with reduced motion).
+  function leave(row, done) {
+    var finished = false;
+    function go() { if (!finished) { finished = true; done(); } }
+    if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+    row.addEventListener("animationend", go, { once: true });
+    setTimeout(go, 400);
+    row.classList.add("tw-leaving");
+  }
 
   // Row actions: busy state while saving, a visible message when saving fails, reload on success.
   function run(btn, call) {
@@ -217,7 +304,7 @@
     if (old) old.remove();
     btn.setAttribute("aria-busy", "true");
     btn.disabled = true;
-    call().then(function () { location.reload(); }, function () {
+    call().then(function () { leave(btn.closest("tr, li"), function () { location.reload(); }); }, function () {
       btn.removeAttribute("aria-busy");
       btn.disabled = false;
       var msg = document.createElement("span");

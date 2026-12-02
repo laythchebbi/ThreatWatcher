@@ -1,0 +1,26 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Your profile, sign-in, where alerts go, and your account.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="profile-h">
+  <div class="tw-panel-head"><h2 id="profile-h">Profile</h2><span class="tw-meta">shown only to you</span></div>
+  <form method="post" action="/settings/profile" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Name</span><input class="tw-input" name="name" maxlength="80" autocomplete="name" value="<%= values.name || "" %>"></label>
+    <label class="tw-field"><span>Company</span><input class="tw-input" name="company" maxlength="80" autocomplete="organization" value="<%= values.company || "" %>"></label>
+    <label class="tw-field"><span>Job title</span><input class="tw-input" name="jobTitle" maxlength="80" autocomplete="organization-title" value="<%= values.jobTitle || "" %>"></label>
+    <label class="tw-field"><span>Time zone</span>
+      <select class="tw-input" name="timezone">
+        <% timezones.forEach(function (tz) { %><option value="<%= tz %>"<%- tz === (values.timezone || "UTC") ? " selected" : "" %>><%= tz %></option><% }); %>
+      </select>
+      <span class="tw-help">Now <span class="tw-mono"><%= offset %></span>. Times in the app stay in UTC; this sets when your daily digest arrives (08:00 local).</span>
+    </label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save profile</button></div>
+  </form>
+</section>

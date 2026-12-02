@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title><%= title %> · Threat Watcher</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<% if (typeof refresh !== "undefined" && refresh) { %><meta http-equiv="refresh" content="5"><% } %>
+<%- include("../partials/head") %>
+<style>
+  .fs-wrap { width: 100%; max-width: 820px; margin: 0 auto; padding: 40px 16px 64px; }
+  .fs-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .fs-brand .sub { margin-top: 6px; font-size: 13px; color: var(--tw-fg-2); }
+  .fs-card { padding: 24px; background: var(--tw-bg-1); border: 1px solid var(--tw-line); border-radius: var(--tw-radius-lg); }
+  .fs-card + .fs-card { margin-top: 16px; }
+  .fs-card h1, .fs-card h2 { margin: 0 0 6px; font-family: var(--tw-font-display); font-weight: 600; letter-spacing: 0.04em; }
+  .fs-card h1 { font-size: 22px; }
+  .fs-card h2 { font-size: 15px; text-transform: uppercase; }
+  .fs-form { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .fs-form .tw-input { flex: 1 1 260px; }
+  .fs-msg { border-radius: var(--tw-radius); padding: 10px 12px; font-size: 13px; margin: 14px 0 0; border: 1px solid; color: var(--tw-fg-0); }
+  .fs-msg.error { background: var(--tw-critical-soft); border-color: var(--tw-critical); }
+  .fs-msg.info { background: var(--tw-info-soft); border-color: var(--tw-info); }
+  .fs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+  .fs-tile { padding: 14px; background: var(--tw-bg-2); border: 1px solid var(--tw-line); border-radius: var(--tw-radius); }
+  .fs-tile .label { font: 600 11px var(--tw-font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tw-fg-2); }
+  .fs-tile .value { margin-top: 8px; font: 700 32px/1 var(--tw-font-mono); color: var(--tw-fg-0); font-variant-numeric: tabular-nums; }
+  .fs-tile .value.alarm { color: var(--tw-critical); }
+  .fs-tile .hint { margin-top: 8px; font-size: 12px; color: var(--tw-fg-2); }
+  .fs-record { display: block; margin: 10px 0; padding: 10px 12px; background: var(--tw-bg-3); border: 1px solid var(--tw-line-strong); border-radius: var(--tw-radius); font: 13px var(--tw-font-mono); color: var(--tw-fg-0); overflow-wrap: anywhere; user-select: all; }
+  .fs-steps { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--tw-fg-1); }
+  .fs-steps li + li { margin-top: 4px; }
+  .fs-table-wrap { overflow-x: auto; margin-top: 12px; }
+  .fs-foot { margin-top: 24px; font-size: 12px; color: var(--tw-fg-3); }
+  @media (max-width: 640px) { .fs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main class="fs-wrap">
+  <div class="fs-brand">
+    <%- include("../partials/emblem", { size: 40 }) %>
+    <div><%- include("../partials/wordmark") %><div class="sub">Free lookalike domain scan</div></div>
+  </div>

@@ -1,0 +1,59 @@
+# Threat Watcher on a host where Coolify's Traefik owns ports 80 and 443 (network "coolify").
+# The app joins that network for routing; MongoDB stays on a private network with no port.
+# Needs deploy/.env (see README.md): TW_HOST, and app/.env-style settings in deploy/app.env.
+name: threat-watcher
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    networks: [internal]
+
+  # Client-only Tor for onion sources. No published port, not on the coolify network.
+  tor:
+    build:
+      context: tor
+    restart: unless-stopped
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9050'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: threat-watcher:latest
+    restart: unless-stopped
+    env_file: app.env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/threat-watcher
+      TOR_SOCKS_URL: socks5://tor:9050
+    depends_on: [mongo, tor]
+    networks: [internal, coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.tw-http.rule=Host(`${TW_HOST}`)
+      - traefik.http.routers.tw-http.entrypoints=http
+      - traefik.http.routers.tw-http.middlewares=tw-https
+      - traefik.http.middlewares.tw-https.redirectscheme.scheme=https
+      - traefik.http.routers.tw.rule=Host(`${TW_HOST}`)
+      - traefik.http.routers.tw.entrypoints=https
+      - traefik.http.routers.tw.tls=true
+      - traefik.http.routers.tw.tls.certresolver=letsencrypt
+      - traefik.http.routers.tw.tls.domains[0].main=${TW_HOST}
+      - traefik.http.services.tw.loadbalancer.server.port=3000
+
+volumes:
+  mongo-data:
+
+networks:
+  internal:
+  coolify:
+    external: true

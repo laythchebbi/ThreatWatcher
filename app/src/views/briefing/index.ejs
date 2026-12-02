@@ -1,0 +1,44 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Staff briefings</h1>
+    <p class="tw-lede">One printable page per lookalike, in English or French, to send to your staff: the fake address with what changed, how to spot it, and what to do.</p>
+  </div>
+  <span class="tw-meta"><%= rows.length %> <%= all ? "open" : "high or critical" %></span>
+</div>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="report-h">
+  <div class="tw-panel-head"><h2 id="report-h">Who staff report to</h2><span class="tw-meta">printed on every card</span></div>
+  <form method="post" action="/briefings/report-to" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Report to</span><input class="tw-input" name="reportTo" maxlength="120" autocomplete="off" placeholder="security@your-company.com or the help desk, ext. 2400" value="<%= reportTo %>">
+      <span class="tw-help">An address, a phone number or a team name. Left empty, cards say "your IT or security team".</span>
+    </label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Save contact</button></div>
+  </form>
+</section>
+
+<section class="tw-panel tw-frame" style="margin-top:16px" aria-labelledby="lures-h">
+  <div class="tw-panel-head">
+    <h2 id="lures-h"><%= all ? "Open lookalikes" : "Lures worth a card" %></h2>
+    <a class="tw-meta" href="<%= all ? "/briefings" : "/briefings?all=1" %>"><%= all ? "Show high and critical only" : "Show every open lookalike" %></a>
+  </div>
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Severity</th><th scope="col">Lookalike</th><th scope="col" class="tw-hide-sm">Imitates</th><th scope="col">Card</th><th scope="col">PDF</th></tr></thead>
+      <tbody>
+      <% rows.forEach(function (s) { %>
+        <tr>
+          <td><span class="tw-sev" data-sev="<%= s.severity %>"><%= sevLabel(s.severity) %></span></td>
+          <td><span class="tw-mono"><%= s.lookalike %></span><% if (unicodeOf(s.lookalike)) { %><span class="tw-sub"><%= unicodeOf(s.lookalike) %></span><% } %></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm"><%= s.domainName %></td>
+          <td class="tw-nowrap"><a href="/briefings/<%= s._id %>?lang=en" lang="en">English</a> · <a href="/briefings/<%= s._id %>?lang=fr" lang="fr">Français</a></td>
+          <td class="tw-nowrap"><a href="/briefings/<%= s._id %>/pdf?lang=en">EN</a> · <a href="/briefings/<%= s._id %>/pdf?lang=fr">FR</a> · <a href="/briefings/<%= s._id %>/pdf?lang=both">EN + FR</a></td>
+        </tr>
+      <% }); %>
+      <% if (rows.length === 0) { %><tr class="tw-empty-row"><td colspan="5" class="tw-empty"><%= all ? "No open lookalikes." : "No open lookalike is rated high or critical. Show every open one to make a card anyway." %></td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

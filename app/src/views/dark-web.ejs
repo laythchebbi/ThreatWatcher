@@ -1,17 +1,43 @@
+<%
+  var parts = [];
+  if (coverage.ransomware) parts.push(coverage.ransomware + " ransomware leak-site feed" + (coverage.ransomware === 1 ? "" : "s"));
+  if (coverage.telegram) parts.push(coverage.telegram + " Telegram channel" + (coverage.telegram === 1 ? "" : "s"));
+  if (coverage.web) parts.push(coverage.web + " web page" + (coverage.web === 1 ? "" : "s"));
+  if (coverage.onion) parts.push(coverage.onion + " onion page" + (coverage.onion === 1 ? "" : "s"));
+  var filtered = !!(q || source);
+%>
 <div class="tw-page-head">
   <div>
     <h1>Leak mentions</h1>
     <p class="tw-lede">
-      <% if (sourceCount === 0) { %>
+      <% if (sourceTotal === 0) { %>
         No dark-web sources are connected yet, so only Have I Been Pwned breaches can appear here. Add a breach key under Watch settings on a domain page.
       <% } else { %>
-        Pages crawled from <%= sourceCount %> source<%= sourceCount === 1 ? "" : "s" %>, matched against each domain and its brand terms. Last crawl <span class="tw-mono"><%= lastCrawledAt ? fmtTime(lastCrawledAt) + " UTC" : "not yet" %></span>.
+        Watching <%= sourceTotal %> source<%= sourceTotal === 1 ? "" : "s" %>: <%= parts.join(", ") %>. Each one is matched against your domains and their brand terms.
       <% } %>
     </p>
   </div>
 </div>
 
-<section class="tw-panel" aria-labelledby="open-h">
+<section class="tw-panel" aria-labelledby="search-h">
+  <div class="tw-panel-head"><h2 id="search-h">Search your matches</h2><span class="tw-meta">excerpts and matched terms</span></div>
+  <div class="tw-panel-section">
+    <form class="tw-inline-form" method="get" action="/dark-web" role="search">
+      <label for="dw-source" class="tw-sr-only">Source</label>
+      <select class="tw-input" id="dw-source" name="source" style="max-width:220px">
+        <option value="">All sources</option>
+        <% leakSources.forEach(function (s) { %>
+          <option value="<%= s %>"<%= s === source ? " selected" : "" %>><%= leakSourceLabel(s) %></option>
+        <% }); %>
+      </select>
+      <label for="dw-q" class="tw-sr-only">Keyword, email or brand</label>
+      <input class="tw-input tw-mono" id="dw-q" name="q" value="<%= q %>" placeholder="Keyword, email or brand" minlength="2" maxlength="200" autocomplete="off" style="max-width:none">
+      <button class="tw-btn tw-btn-primary" type="submit">Search</button>
+    </form>
+  </div>
+</section>
+
+<section class="tw-panel tw-frame" aria-labelledby="open-h">
   <div class="tw-panel-head"><h2 id="open-h">Open mentions</h2><span class="tw-meta">newest first</span></div>
   <ul class="tw-list">
     <% mentions.forEach(function (m) { %>
@@ -19,36 +45,22 @@
         <span class="line">
           <span class="tw-sev" data-sev="<%= m.severity %>"><%= sevLabel(m.severity) %></span>
           <a class="domain-name" href="/domains/<%= m.domainId %>"><%= m.domainName %></a>
-          <span class="tw-chip"><%= m.source %></span>
+          <span class="tw-chip"><%= leakSourceLabel(m.source) %></span>
           <span class="tw-meta"><%= fmtDate(m.firstSeenAt) %> · matched <%= (m.matchedTerms || []).join(", ") %></span>
         </span>
         <span class="excerpt"><%= m.excerpt %></span>
-        <span class="tw-meta" style="font-size:11px"><%= m.sourceRef %></span>
+        <% if (m.isOnion) { %>
+          <span class="tw-meta">Onion source</span>
+        <% } else if (m.openUrl) { %>
+          <span class="tw-meta"><a href="<%= m.openUrl %>" target="_blank" rel="noopener noreferrer">Open</a></span>
+        <% } %>
       </li>
     <% }); %>
-    <% if (mentions.length === 0) { %><li class="tw-empty">No open mentions. New matches appear here after each watch cycle.</li><% } %>
+    <% if (mentions.length === 0) { %>
+      <li class="tw-empty"><%= filtered ? "No open mentions match this search." : "No open mentions. New matches appear here after each source read or watch cycle." %></li>
+    <% } %>
   </ul>
-</section>
-
-<section class="tw-panel" aria-labelledby="search-h">
-  <div class="tw-panel-head"><h2 id="search-h">Search crawled pages</h2><span class="tw-meta">pages are kept 90 days</span></div>
-  <div class="tw-panel-section">
-    <form class="tw-inline-form" method="get" action="/dark-web" role="search">
-      <label for="dw-q" class="tw-sr-only">Keyword, email or brand</label>
-      <input class="tw-input tw-mono" id="dw-q" name="q" value="<%= q %>" placeholder="Keyword, email or brand" minlength="2" maxlength="200" autocomplete="off" style="max-width:none">
-      <button class="tw-btn tw-btn-primary" type="submit">Search</button>
-    </form>
-  </div>
-  <% if (results) { %>
-    <ul class="tw-list" style="border-top:1px solid var(--tw-line)">
-      <% results.forEach(function (p) { %>
-        <li>
-          <span class="line"><strong style="font-weight:500"><%= p.title || p.pageUrl %></strong><span class="tw-meta"><%= fmtDate(p.crawledAt) %></span></span>
-          <span class="excerpt"><%= p.excerpt %></span>
-          <span class="tw-meta" style="font-size:11px"><%= p.pageUrl %></span>
-        </li>
-      <% }); %>
-      <% if (results.length === 0) { %><li class="tw-empty">No crawled page matches <span class="tw-mono"><%= q %></span>.</li><% } %>
-    </ul>
+  <% if (showCredit) { %>
+    <div class="tw-panel-section"><span class="tw-meta"><a href="https://www.ransomlook.io/" target="_blank" rel="noopener noreferrer">Ransomware leak-site data from RansomLook (CC BY 4.0)</a></span></div>
   <% } %>
 </section>

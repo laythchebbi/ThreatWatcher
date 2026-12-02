@@ -1,121 +1,75 @@
-# Deploy
+# Deploying to the VPS
 
-Single-VM production deployment of Threat Watcher.
+One host where Coolify's Traefik already holds ports 80 and 443 (Docker network `coolify`,
+entrypoints `http` and `https`, certificate resolver `letsencrypt`). Threat Watcher runs as its
+own Compose project beside the Coolify apps; Coolify does not manage it.
 
-## Layout on host
+- `app`: the v2 app (`app/` workspace) with a Python venv holding dnstwist. Port 3000 is only
+  reachable through Traefik.
+- `tor`: a client-only Tor proxy (Debian's `tor` package) that the app's onion reader uses. See
+  "Tor and dark web sources" below.
+- `mongo`: MongoDB 8.0 on a private network, data in the `threat-watcher_mongo-data` volume.
+- The app's own sign-in is the front door. `SIGNUP_ALLOWED` in `app.env` limits who can create
+  an account. (Until 2026-11-30 a Traefik basic-auth gate sat in front; it was removed when the
+  allowlist shipped.)
+
+## Files on the server (`/opt/threat-watcher/deploy/`, not in git)
+
+`.env`, read by Compose for the labels:
 
 ```
-/opt/threat-watcher/         # this repo, owned by `threatwatcher` user
-/var/log/threat-watcher/     # logs (LOG_FILE in each .env points here)
-/etc/letsencrypt/...         # TLS certs (certbot)
+TW_HOST=threatwatcher.laythchebbi.com
 ```
 
-## One-time setup
+`app.env`, the app's settings (same names as `app/.env.example`):
+
+```
+BASE_URL=https://threatwatcher.laythchebbi.com
+SESSION_PASSWORD=<openssl rand -base64 48>
+TRUST_PROXY=1
+ADMIN_EMAILS=owner@example.com
+TOR_SOCKS_URL=socks5://tor:9050
+```
+
+`ADMIN_EMAILS` lists the accounts that can open `/admin/sources`. Compose already sets
+`TOR_SOCKS_URL` for the app, so it only needs to be in `app.env` to point somewhere else.
+
+`SIGNUP_ALLOWED` limits sign-up to listed emails and `@domains`. To create an account without
+email, run `sudo docker compose exec app node scripts/create-account.js <email>`: it prints a
+one-time link (one hour) where the owner sets the password.
+
+`TRUST_PROXY=1` trusts one hop (Traefik), so rate limits see the client IP. Add `SMTP_URL`,
+`MAIL_FROM` and API keys there when needed; without `SMTP_URL` mail is logged, not sent.
+
+## Deploy or update
+
+From the repository, on the branch to deploy:
 
 ```bash
-# System user (no shell)
-sudo useradd --system --shell /usr/sbin/nologin --home /opt/threat-watcher threatwatcher
-
-# Repo
-sudo git clone <repo> /opt/threat-watcher
-sudo chown -R threatwatcher: /opt/threat-watcher
-
-# Node 20 + Python 3.9 + Tor + MongoDB (Ubuntu 22.04 example)
-sudo apt install nodejs npm python3.9 python3-pip tor mongodb-org nginx
-
-# Install deps
-sudo -u threatwatcher npm --prefix /opt/threat-watcher/backend  ci --omit=dev
-sudo -u threatwatcher npm --prefix /opt/threat-watcher/frontend ci --omit=dev
-sudo -u threatwatcher python3.9 -m pip install -r /opt/threat-watcher/backend/ml/requirements.txt
-
-# Logs
-sudo mkdir -p /var/log/threat-watcher
-sudo chown threatwatcher: /var/log/threat-watcher
-
-# .env files (copy from .env.example, fill secrets)
-sudo -u threatwatcher cp /opt/threat-watcher/backend/.env.example  /opt/threat-watcher/backend/.env
-sudo -u threatwatcher cp /opt/threat-watcher/frontend/.env.example /opt/threat-watcher/frontend/.env
+git archive --format=tar.gz -o /tmp/tw.tar.gz HEAD
+scp /tmp/tw.tar.gz ubuntu@54.36.102.76:/tmp/
+ssh ubuntu@54.36.102.76 'sudo tar -xzf /tmp/tw.tar.gz -C /opt/threat-watcher && cd /opt/threat-watcher/deploy && sudo docker compose up -d --build'
 ```
 
-## Choose your process supervisor
+The archive never contains `deploy/.env` or `deploy/app.env` (they are not tracked), so an
+update keeps them. Logs: `sudo docker compose -f /opt/threat-watcher/deploy/docker-compose.yml logs -f app`.
 
-### Option A — systemd (recommended)
+## Tor and dark web sources
 
-```bash
-sudo cp deploy/systemd/*.service /etc/systemd/system/
-sudo cp deploy/systemd/*.timer   /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now threat-watcher-backend.service
-sudo systemctl enable --now threat-watcher-frontend.service
-sudo systemctl enable --now threat-watcher-crawl.timer
-```
+The `tor` service is a client-only Tor proxy built from `deploy/tor/Dockerfile` (Debian's `tor`
+package, running as `debian-tor`). It listens on SOCKS port 9050 on the `internal` network only.
+It publishes no port, is not on the `coolify` network, and `torrc` accepts connections only from
+private Docker address ranges. It is not a relay or an exit. The app reaches it through
+`TOR_SOCKS_URL` (`socks5://tor:9050`) to read `.onion` pages.
 
-Logs: `journalctl -u threat-watcher-backend -f`.
+Check it with `sudo docker compose logs tor` (look for `Bootstrapped 100%`) and with
+`sudo docker compose ps`, where the healthcheck shows `healthy` once the SOCKS port answers.
+Healthy means the port is open, not that the Tor circuit works; the logs show that.
 
-### Option B — PM2
+Onion and other sources are added on `/admin/sources` by an account listed in `ADMIN_EMAILS`.
+Nothing is seeded from files any more; the old Python crawler and its systemd timer are gone.
 
-```bash
-sudo -u threatwatcher npm i -g pm2
-sudo -u threatwatcher pm2 start /opt/threat-watcher/deploy/pm2.ecosystem.config.js --env production
-sudo -u threatwatcher pm2 save
-sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u threatwatcher --hp /opt/threat-watcher
-```
+Safety rules for sources: read public pages only. Never sign in, never post, and never download
+files. The reader follows these rules and sources that need them should not be added.
 
-## nginx + TLS
-
-```bash
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/threat-watcher.conf
-sudo ln -s /etc/nginx/sites-available/threat-watcher.conf /etc/nginx/sites-enabled/
-sudo certbot --nginx -d threatwatcher.example.com -d api.threatwatcher.example.com
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-The nginx config:
-
-- Terminates TLS, redirects 80 → 443, sets HSTS.
-- Reverse-proxies `:4000` → frontend, `:443` (`api.*`) → backend.
-- Gates `/metrics` so only the Prometheus host (set `geo $prom_allow`) can scrape it.
-- Edit the two `server_name` lines and the `geo $prom_allow` block before applying.
-
-## Tor
-
-Tor runs as a system service: `sudo systemctl enable --now tor`. The crawler script connects via `socks5h://127.0.0.1:9050`. Confirm `127.0.0.1:9050` is open and unbound from the public interface.
-
-## MongoDB
-
-Use Atlas (managed) or local. If local, enable auth (`security.authorization: enabled` in `/etc/mongod.conf`) and create a dedicated user for `threatwatcher`. Update `MONGODB_URI` in `backend/.env`.
-
-## WorkOS in production
-
-Before flipping DNS:
-
-1. In the WorkOS dashboard, add the production redirect URI: `https://threatwatcher.example.com/auth/callback`.
-2. Mint a production API key (not the test one) and put it in `backend/.env` and `frontend/.env`.
-3. Verify that **AuthKit → Sign-up** is disabled and **MFA → TOTP** is enabled.
-4. Set `SESSION_COOKIE_SECURE=true` in `frontend/.env` so the sealed cookie is only sent over TLS.
-5. Generate a fresh `SESSION_PASSWORD` (`openssl rand -base64 48`) for prod — never reuse the dev value.
-6. Send yourself an admin invitation from the WorkOS dashboard, accept it, then sign in once. The backend auto-promotes you to `role: "admin"` based on your WorkOS roleSlug.
-
-## Health checks
-
-```bash
-curl -s https://threatwatcher.example.com/health
-curl -s https://api.threatwatcher.example.com/health
-```
-
-Both should return `{"ok":true}`. Backend additionally returns mongo + ml readiness:
-
-```bash
-curl -s https://api.threatwatcher.example.com/health | jq
-```
-
-## Rollback
-
-```bash
-sudo systemctl stop threat-watcher-{backend,frontend}.service
-# revert deploy
-cd /opt/threat-watcher && git checkout <previous-tag>
-sudo -u threatwatcher npm --prefix backend  ci --omit=dev
-sudo -u threatwatcher npm --prefix frontend ci --omit=dev
-sudo systemctl start threat-watcher-{backend,frontend}.service
-```
+The ransomware victim feed comes from RansomLook (ransomlook.io), licensed under CC BY 4.0.

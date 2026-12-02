@@ -52,6 +52,15 @@ router.post("/signup", perIp(5, 60 * 60 * 1000), async (req, res, next) => {
       next: "",
     });
   }
+  if (!auth.signupAllowed(parsed.data.email)) {
+    return res.status(403).render("auth/signup", {
+      layout: false,
+      title: "Sign up",
+      error: "Sign-up is limited to invited addresses. Ask the administrator for access.",
+      message: null,
+      next: "",
+    });
+  }
   try {
     const user = await auth.signup(parsed.data);
     if (!user) return res.redirect("/domains"); // same shape as success; the owner got a mail

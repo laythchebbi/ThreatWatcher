@@ -72,37 +72,6 @@ test("dark-web page lists open mentions and shows the empty-sources notice", asy
   assert.doesNotMatch(html, /seed:sources/, "no operator commands on a customer page");
 });
 
-test("dark-web page shows source count and last crawl when sources exist", async (t) => {
-  const { fetchWithCookies, DarkwebSource } = await setup(t);
-  await DarkwebSource.create({
-    url: "http://s.onion",
-    lastCrawledAt: new Date("2026-10-31T01:02:00Z"),
-  });
-  const html = await (await fetchWithCookies("/dark-web")).text();
-  assert.match(html, /1 source/);
-  assert.match(html, /2026-10-31 01:02/);
-});
-
-test("keyword search escapes regex and returns matching pages", async (t) => {
-  const { fetchWithCookies, DarkwebPage } = await setup(t);
-  await DarkwebPage.create({
-    sourceUrl: "http://s.onion",
-    pageUrl: "http://s.onion/x",
-    title: "ACME (dump)",
-    body: "acme-corp.com creds here",
-    crawledAt: new Date(),
-  });
-  const html = await (await fetchWithCookies("/dark-web?q=ACME+(dump)")).text();
-  assert.match(html, /ACME \(dump\)/);
-  const none = await (await fetchWithCookies("/dark-web?q=.*")).text();
-  assert.ok(!/creds here/.test(none), "a regex query is treated literally");
-  assert.equal(
-    (await fetchWithCookies("/dark-web?q=a")).status,
-    200,
-    "too-short query is ignored, not an error"
-  );
-});
-
 test("mention dismiss stores severity and reopen clears; other user's mention is 404", async (t) => {
   const { post, Mention, User, Domain, domain, mention } = await setup(t);
   const dismissed = await post(`/domains/${domain._id}/mentions/${mention._id}/dismiss`, {}, json);

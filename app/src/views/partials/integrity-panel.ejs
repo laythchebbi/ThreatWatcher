@@ -1,0 +1,32 @@
+<%
+  var ig = domain.integrity || {};
+  var rd = ig.rdap || {};
+  var statuses = rd.statuses || [];
+  var daysLeft = rd.expiresAt ? Math.ceil((new Date(rd.expiresAt).getTime() - Date.now()) / 86400000) : null;
+  var transferLocked = statuses.some(function (s) { return s === "client transfer prohibited" || s === "server transfer prohibited"; });
+  var lameHosts = (ig.lame || []).map(function (l) { return l.host; });
+  var caa = ig.caa || {};
+%>
+<section class="tw-panel" id="integrity" aria-labelledby="integrity-h">
+  <div class="tw-panel-head"><h2 id="integrity-h">Integrity</h2><span class="tw-meta">checked <%= fmtDate(ig.checkedAt) %></span></div>
+  <div class="tw-panel-section">
+    <% if (!ig.checkedAt) { %>
+      <p class="tw-fg-2" style="margin:0">Checked on the next watch cycle: registration and expiry, transfer lock, name servers, DNSSEC, CAA, and the domains your mail and DNS depend on.</p>
+    <% } else { %>
+      <ul class="tw-evidence" style="flex-direction:column;gap:5px">
+        <li><span class="k" style="display:inline-block;min-width:80px">expires</span> <%= fmtDate(rd.expiresAt) %><% if (daysLeft !== null) { %> <span class="<%= daysLeft <= (domain.integrityExpiryDays || 30) ? "alert" : "tw-fg-2" %>">in <%= daysLeft %> day<%= daysLeft === 1 ? "" : "s" %></span><% } %></li>
+        <li><span class="k" style="display:inline-block;min-width:80px">registrar</span> <%= rd.registrar || "unknown" %></li>
+        <li><span class="k" style="display:inline-block;min-width:80px">lock</span> <% if (!statuses.length) { %>unknown<% } else if (transferLocked) { %>transfer locked<% } else { %><span class="alert">not locked</span><% } %></li>
+        <li><span class="k" style="display:inline-block;min-width:80px">DNSSEC</span> <% if (rd.dnssec === true) { %>on<% } else if (rd.dnssec === false) { %><span class="alert">off</span><% } else { %>unknown<% } %></li>
+        <% (ig.ns || []).forEach(function (n) { %>
+          <li><span class="k" style="display:inline-block;min-width:80px">NS</span> <%= n %><% if (lameHosts.indexOf(n) !== -1) { %> <span class="alert">lame</span><% } %></li>
+        <% }); %>
+        <li><span class="k" style="display:inline-block;min-width:80px">CAA</span> <% if (caa.at) { %><%= (caa.issue || []).filter(Boolean).join(", ") || "no CA may issue" %><% } else if (caa.at === null) { %>none, any CA may issue<% } else { %>unknown<% } %></li>
+        <li><span class="k" style="display:inline-block;min-width:80px">chain</span> <%= (ig.chain || []).length %> outside domain<%= (ig.chain || []).length === 1 ? "" : "s" %> in SPF, MX, NS and CNAME</li>
+      </ul>
+      <% if ((ig.findings || []).length) { %>
+        <ul class="tw-findings"><% ig.findings.forEach(function (f) { %><li><%= f %></li><% }); %></ul>
+      <% } %>
+    <% } %>
+  </div>
+</section>

@@ -1,0 +1,48 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="tw-lede">Let Threat Watcher ask your Microsoft 365 tenant whether mail from a lookalike reached your staff.</p>
+  </div>
+</div>
+<%- include("_nav", { section: section }) %>
+
+<% if (notice) { %><div class="tw-banner tw-banner-info" role="status"><%= notice %></div><% } %>
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+<% if (!error && conn && conn.lastError) { %><div class="tw-banner tw-banner-critical" role="alert"><%= errorText(conn.lastError) %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="m365-h">
+  <div class="tw-panel-head">
+    <h2 id="m365-h">Microsoft 365 connection</h2>
+    <span class="tw-meta"><% if (conn && conn.verifiedAt) { %>tested <%= fmtTime(conn.verifiedAt) %> UTC<% } else if (conn) { %>not tested yet<% } else { %>not connected<% } %></span>
+  </div>
+  <form method="post" action="/settings/microsoft" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Directory (tenant) ID</span><input class="tw-input tw-mono" name="tenantId" autocomplete="off" spellcheck="false" maxlength="36" required value="<%= values.tenantId || "" %>"></label>
+    <label class="tw-field"><span>Application (client) ID</span><input class="tw-input tw-mono" name="clientId" autocomplete="off" spellcheck="false" maxlength="36" required value="<%= values.clientId || "" %>"></label>
+    <label class="tw-field"><span>Client secret value</span><input class="tw-input tw-mono" name="clientSecret" type="password" autocomplete="off" spellcheck="false" maxlength="256"<%- conn ? "" : " required" %>>
+      <% if (conn && conn.secretHint) { %><span class="tw-help">Stored secret ends in <span class="tw-mono"><%= conn.secretHint %></span>. Leave blank to keep it.</span><% } %>
+    </label>
+    <label class="tw-field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="clicks"<%- values.clicks ? " checked" : "" %>><span>We have Defender for Office 365 Plan 2: also count clicks (last 30 days)</span></label>
+    <div class="tw-inline-form">
+      <button class="tw-btn tw-btn-primary" type="submit">Save connection</button>
+    </div>
+  </form>
+  <% if (conn) { %>
+    <div class="tw-panel-section tw-inline-form">
+      <form method="post" action="/settings/microsoft/test" style="margin:0"><button class="tw-btn tw-btn-sm" type="submit">Test connection</button></form>
+      <form method="post" action="/settings/microsoft/delete" style="margin:0"><button class="tw-btn tw-btn-sm tw-btn-ghost" type="submit">Disconnect</button></form>
+    </div>
+  <% } %>
+</section>
+
+<section class="tw-panel" aria-labelledby="m365-setup-h" style="margin-top:16px">
+  <div class="tw-panel-head"><h2 id="m365-setup-h">Set up in your tenant</h2><span class="tw-meta">read-only</span></div>
+  <div class="tw-panel-section">
+    <ol class="tw-findings">
+      <li>In the Microsoft Entra admin center, register an application (single tenant) and add a client secret.</li>
+      <li>Add the Microsoft Graph <strong>application</strong> permission <span class="tw-mono">ExchangeMessageTrace.Read.All</span>. For clicks, also add <span class="tw-mono">ThreatHunting.Read.All</span>. Grant admin consent.</li>
+      <li>Provision the service principal Microsoft requires for message trace, app ID <span class="tw-mono">8bd644d1-64a1-4d4b-ae52-2e0cbf64e373</span>, for example with <span class="tw-mono">New-MgServicePrincipal -AppId 8bd644d1-64a1-4d4b-ae52-2e0cbf64e373</span>. It can take several hours to work.</li>
+      <li>Paste the tenant ID, client ID and secret here, save, then test.</li>
+    </ol>
+    <p class="tw-help">Message trace covers the last 90 days. Clicks come from advanced hunting, which keeps 30 days. Threat Watcher stores counts and times only: no recipient address, user name, subject or message content. The secret is encrypted at rest and never shown again.</p>
+  </div>
+</section>

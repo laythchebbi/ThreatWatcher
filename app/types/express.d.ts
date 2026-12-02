@@ -22,6 +22,14 @@ declare global {
         name: string;
         [key: string]: unknown;
       };
+      /** API-token auth for /mcp (middleware/bearer-auth.js); the MCP SDK's AuthInfo shape. */
+      auth?: {
+        token: string;
+        clientId: string;
+        scopes: string[];
+        expiresAt?: number;
+        extra?: Record<string, unknown>;
+      };
       /** iron-session for this request (middleware/session.js). */
       session?: {
         userId?: string;

@@ -1,75 +1,106 @@
 /* Threat Watcher v2: the Console look. Plain CSS, no framework.
    Contrast targets WCAG 2.2 AA in both themes; ratios noted are against --tw-bg-1. */
 
+/* Self-hosted fonts (see /static/fonts/README.md). */
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/static/fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/static/fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/static/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/static/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/static/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+
 :root {
-  /* Surfaces: cool slate, dark by default */
-  --tw-bg-0: #0b0e14; /* page */
-  --tw-bg-1: #11151c; /* panels */
-  --tw-bg-2: #161b24; /* raised, sidebar hover */
-  --tw-bg-3: #1c2230; /* inputs, chips */
-  --tw-bg-4: #232a3a; /* strong borders */
-  --tw-line: #1d2330;
-  --tw-line-strong: #2a3142;
+  /* Ops Center: one dark theme. Ratios are WCAG contrast against --tw-bg-1 unless noted;
+     tests/contrast.test.js fails the build if a pair drops below AA. */
+  --tw-bg-0: #05080d; /* page, under the grid */
+  --tw-bg-1: #0a121b; /* panels */
+  --tw-bg-2: #0f1a26; /* raised, hover */
+  --tw-bg-3: #142233; /* inputs, chips, counts */
+  --tw-grid: #0b1621; /* map grid lines on the page only, 1.1:1 on bg-0 */
+  --tw-line: #12293a; /* hairlines inside panels */
+  --tw-line-strong: #4a6e84; /* control borders, 3.2:1 */
 
-  /* Text */
-  --tw-fg-0: #e6e9ef; /* 15:1 */
-  --tw-fg-1: #b4bac6;
-  --tw-fg-2: #8b92a1; /* labels, 5.9:1 */
-  --tw-fg-3: #7d8494; /* placeholders, empty states, 4.9:1 */
+  --tw-fg-0: #e3f2f8; /* 16.4:1 */
+  --tw-fg-1: #b5cfda; /* 11.6:1 */
+  --tw-fg-2: #8aa8b6; /* labels, 7.5:1 */
+  --tw-fg-3: #7592a0; /* placeholders, empty states, 5.7:1 */
 
-  /* Accent: cobalt, for actions, links, selection only */
-  --tw-accent: oklch(0.72 0.13 240); /* 7.5:1 */
-  --tw-accent-hover: oklch(0.78 0.12 240);
-  --tw-accent-fg: #0b0e14;
-  --tw-accent-soft: oklch(0.72 0.13 240 / 0.14);
+  /* Accent: cyan, for actions, links, focus and the active state only */
+  --tw-accent: #4fc3e8; /* 9.2:1, 9.8:1 on bg-0 */
+  --tw-accent-hover: #7fd5f0;
+  --tw-accent-fg: #04121a; /* on accent, 9.3:1 */
+  --tw-accent-soft: rgba(79, 195, 232, 0.14);
 
-  /* Severity and state. Always paired with a word, never color alone. */
-  --tw-critical: oklch(0.7 0.17 25); /* 6.4:1 */
-  --tw-critical-soft: oklch(0.7 0.17 25 / 0.14);
-  --tw-warn: oklch(0.8 0.14 75); /* high, 9.6:1 */
-  --tw-warn-soft: oklch(0.8 0.14 75 / 0.14);
-  --tw-info: oklch(0.76 0.09 220); /* medium, 8.8:1 */
-  --tw-info-soft: oklch(0.76 0.09 220 / 0.14);
-  --tw-safe: oklch(0.76 0.13 155);
+  /* Severity and state. Always paired with a word and a shape, never colour alone. */
+  --tw-critical: #ff6b5f; /* 6.7:1 */
+  --tw-critical-soft: rgba(255, 107, 95, 0.14);
+  --tw-warn: #ffb000; /* high, 10.3:1 */
+  --tw-warn-soft: rgba(255, 176, 0, 0.13);
+  --tw-info: #8fb8c8; /* medium, 8.8:1 */
+  --tw-info-soft: rgba(143, 184, 200, 0.13);
+  --tw-safe: #4fd18b; /* 9.7:1 */
+  --tw-safe-soft: rgba(79, 209, 139, 0.13);
+  --tw-accent-line: rgba(79, 195, 232, 0.5); /* outline of a pending chip */
 
+  --tw-font-display: "Chakra Petch", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --tw-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --tw-font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --tw-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --tw-radius: 6px;
-  --tw-radius-lg: 8px;
+  --tw-radius: 3px;
+  --tw-radius-lg: 4px;
   --tw-ease: cubic-bezier(0.25, 1, 0.5, 1); /* ease-out-quart */
 
   color-scheme: dark;
-}
-
-[data-theme="light"] {
-  --tw-bg-0: #f7f8fa;
-  --tw-bg-1: #ffffff;
-  --tw-bg-2: #f1f3f7;
-  --tw-bg-3: #e8ecf2;
-  --tw-bg-4: #d8dde6;
-  --tw-line: #e3e7ee;
-  --tw-line-strong: #cdd3de;
-
-  --tw-fg-0: #14181f;
-  --tw-fg-1: #3a414e;
-  --tw-fg-2: #59606d; /* 6.3:1 */
-  --tw-fg-3: #6b7280; /* 4.8:1 */
-
-  --tw-accent: oklch(0.5 0.14 240); /* 5.8:1 */
-  --tw-accent-hover: oklch(0.44 0.14 240);
-  --tw-accent-fg: #ffffff;
-  --tw-accent-soft: oklch(0.5 0.14 240 / 0.1);
-
-  --tw-critical: oklch(0.52 0.19 25); /* 6.1:1 */
-  --tw-critical-soft: oklch(0.52 0.19 25 / 0.08);
-  --tw-warn: oklch(0.52 0.12 70); /* 5.7:1 */
-  --tw-warn-soft: oklch(0.52 0.12 70 / 0.1);
-  --tw-info: oklch(0.52 0.1 220); /* 5.3:1 */
-  --tw-info-soft: oklch(0.52 0.1 220 / 0.08);
-  --tw-safe: oklch(0.52 0.13 155);
-
-  color-scheme: light;
 }
 
 * {
@@ -83,8 +114,15 @@ body {
   color: var(--tw-fg-0);
   font-family: var(--tw-font-sans);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+/* The map grid sits on the page only; panels are opaque, so text never meets it. */
+body {
+  background-image: linear-gradient(var(--tw-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tw-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
 }
 
 ::selection {
@@ -134,17 +172,60 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--tw-font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--tw-fg-0);
   text-wrap: balance;
 }
 h1 {
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 h2 {
   font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+h3 {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Short techno labels: case numbers, section labels. Never for sentences. */
+.tw-display {
+  font-family: var(--tw-font-display);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Corner brackets: marks the one main panel of a page. No glow. */
+.tw-frame {
+  position: relative;
+}
+.tw-frame::before,
+.tw-frame::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--tw-accent);
+  pointer-events: none;
+}
+.tw-frame::before {
+  top: -2px;
+  left: -2px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.tw-frame::after {
+  right: -2px;
+  bottom: -2px;
+  border-left: 0;
+  border-top: 0;
 }
 .tw-mono {
   font-family: var(--tw-font-mono);
@@ -201,14 +282,30 @@ h2 {
   display: block;
   flex: none;
 }
-.tw-brand .name {
-  font-weight: 500;
-  font-size: 14px;
+.tw-emblem {
+  display: block;
+  flex: none;
 }
-.tw-brand .sub {
-  font-family: var(--tw-font-mono);
-  font-size: 11px;
-  color: var(--tw-fg-2);
+/* The sidebar is 216 px wide: the wordmark fits on one line at 13 px. */
+.tw-brand .tw-wordmark .name {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.tw-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.tw-wordmark .name {
+  font: 700 15px var(--tw-font-display);
+  letter-spacing: 0.12em;
+  color: var(--tw-fg-0);
+}
+.tw-wordmark .sub {
+  font: 500 12px var(--tw-font-mono);
+  letter-spacing: 0.16em;
+  color: var(--tw-accent);
 }
 .tw-nav {
   display: flex;
@@ -228,7 +325,9 @@ h2 {
   padding: 7px 10px;
   border-radius: var(--tw-radius);
   color: var(--tw-fg-1);
-  font-size: 13px;
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   transition:
     background 120ms var(--tw-ease),
     color 120ms var(--tw-ease);
@@ -248,7 +347,7 @@ a.tw-nav-item:hover {
 }
 .tw-nav-badge {
   font-family: var(--tw-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--tw-fg-3);
 }
 .tw-sidebar-foot {
@@ -302,6 +401,23 @@ a.tw-nav-item:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tw-clock {
+  font: 500 13px var(--tw-font-mono);
+  letter-spacing: 0.08em;
+  color: var(--tw-accent);
+}
+.tw-case {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--tw-accent);
+}
+/* A domain name as a heading keeps its exact spelling: no uppercase, mono. */
+h1.tw-mono {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--tw-font-mono);
+  font-weight: 500;
+}
 .tw-topbar-spacer {
   flex: 1;
 }
@@ -344,7 +460,9 @@ a.tw-nav-item:hover {
   height: 32px;
   padding: 0 12px;
   border-radius: var(--tw-radius);
-  font: 500 13px var(--tw-font-sans);
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   border: 1px solid var(--tw-line-strong);
   background: var(--tw-bg-2);
   color: var(--tw-fg-0);
@@ -354,7 +472,8 @@ a.tw-nav-item:hover {
   transition:
     background 120ms var(--tw-ease),
     border-color 120ms var(--tw-ease),
-    color 120ms var(--tw-ease);
+    color 120ms var(--tw-ease),
+    opacity 120ms var(--tw-ease);
 }
 .tw-btn:hover {
   background: var(--tw-bg-3);
@@ -369,6 +488,9 @@ a.tw-nav-item:hover {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
+}
+.tw-btn[aria-busy="true"] {
+  cursor: progress;
 }
 .tw-btn-primary {
   background: var(--tw-accent);
@@ -493,6 +615,32 @@ a.tw-nav-item:hover {
   color: var(--tw-fg-3);
 }
 
+/* === Settings: sub-nav and stacked forms === */
+.tw-subnav {
+  display: flex;
+  overflow-x: auto;
+  margin-bottom: 16px;
+  box-shadow: inset 0 -1px var(--tw-line);
+}
+.tw-subnav .tw-tab[aria-current="page"] {
+  color: var(--tw-fg-0);
+  border-bottom-color: var(--tw-accent);
+}
+.tw-form {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+}
+.tw-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--tw-fg-1);
+}
+.tw-field .tw-help {
+  margin: 0;
+}
+
 /* === Panels === */
 .tw-panel {
   background: var(--tw-bg-1);
@@ -512,7 +660,7 @@ a.tw-nav-item:hover {
   border-bottom: 1px solid var(--tw-line);
 }
 .tw-panel-head .tw-meta {
-  font-size: 11px;
+  font-size: 12px;
 }
 .tw-panel-section {
   padding: 14px 16px;
@@ -545,8 +693,11 @@ a.tw-nav-item:hover {
   padding-right: 16px;
 }
 .tw-table thead th {
+  font-family: var(--tw-font-display);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--tw-fg-2);
   border-bottom: 1px solid var(--tw-line);
   white-space: nowrap;
@@ -583,34 +734,51 @@ a.tw-nav-item:hover {
 .tw-sev {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font: 500 12px var(--tw-font-mono);
+  gap: 7px;
+  font: 600 12px var(--tw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
+/* One shape per level, so severity reads without colour: diamond, triangle, circle, ring. */
 .tw-sev::before {
   content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
+  width: 9px;
+  height: 9px;
   background: currentColor;
   flex: none;
 }
 .tw-sev[data-sev="critical"] {
   color: var(--tw-critical);
-  font-weight: 600;
+  font-weight: 700;
+}
+.tw-sev[data-sev="critical"]::before {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .tw-sev[data-sev="high"] {
   color: var(--tw-warn);
 }
+.tw-sev[data-sev="high"]::before {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
 .tw-sev[data-sev="medium"] {
   color: var(--tw-info);
 }
+.tw-sev[data-sev="medium"]::before {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
 .tw-sev[data-sev="low"] {
   color: var(--tw-fg-2);
+  font-weight: 500;
 }
 .tw-sev[data-sev="low"]::before {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
   background: transparent;
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 /* Evidence: the observed facts of one lookalike, in a fixed order. */
@@ -644,7 +812,7 @@ a.tw-nav-item:hover {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 4px;
-  font: 11px var(--tw-font-mono);
+  font: 12px var(--tw-font-mono);
   background: var(--tw-bg-3);
   color: var(--tw-fg-1);
   white-space: nowrap;
@@ -656,6 +824,23 @@ a.tw-nav-item:hover {
 .tw-chip-info {
   background: var(--tw-info-soft);
   color: var(--tw-info);
+}
+/* Status chips: one meaning per colour on every page, always with a word.
+   ok = working as intended, pending = waiting or in progress, warn = needs you,
+   bad = failed; a plain .tw-chip is closed, expired or not set up. Info (steel blue)
+   stays a fact or medium severity, never a status. */
+.tw-chip-ok {
+  background: var(--tw-safe-soft);
+  color: var(--tw-safe);
+}
+.tw-chip-pending {
+  background: transparent;
+  color: var(--tw-accent);
+  box-shadow: inset 0 0 0 1px var(--tw-accent-line);
+}
+.tw-chip-bad {
+  background: var(--tw-critical-soft);
+  color: var(--tw-critical);
 }
 .tw-chips {
   display: inline-flex;
@@ -683,10 +868,14 @@ a.tw-nav-item:hover {
   border: 0;
   border-bottom: 2px solid transparent;
   color: var(--tw-fg-2);
-  font: 13px var(--tw-font-sans);
+  font: 600 13px var(--tw-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 120ms var(--tw-ease);
+  transition:
+    color 120ms var(--tw-ease),
+    border-color 160ms var(--tw-ease);
 }
 .tw-tab:hover {
   color: var(--tw-fg-0);
@@ -696,7 +885,7 @@ a.tw-nav-item:hover {
   border-bottom-color: var(--tw-accent);
 }
 .tw-tab .count {
-  font: 11px var(--tw-font-mono);
+  font: 12px var(--tw-font-mono);
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--tw-bg-3);
@@ -744,9 +933,16 @@ a.tw-nav-item:hover {
 
 .tw-row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   justify-content: flex-end;
   align-items: center;
+}
+/* In a table, actions wrap onto a few short lines instead of widening the table. */
+.tw-table td .tw-row-actions {
+  min-width: 14rem;
+  max-width: 15rem;
+  margin-left: auto;
 }
 .tw-row-error {
   color: var(--tw-critical);
@@ -872,7 +1068,6 @@ details.tw-panel[open] > summary::after {
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: var(--tw-bg-0);
 }
 
 /* === Small screens: the sidebar becomes a top bar === */
@@ -949,8 +1144,45 @@ details.tw-panel[open] > summary::after {
   .tw-table-stack .tw-empty-row td {
     grid-column: 1 / -1;
   }
-  .tw-table-stack .tw-row-actions {
+  .tw-table-stack td .tw-row-actions {
     justify-content: flex-start;
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
+  }
+  .tw-table-stack tbody tr:hover {
+    background: none;
+  }
+}
+
+/* The lookalike panel stacks its rows by its own width, not the screen's: next to the right
+   rail on a 1280 or 1440 screen the four-column table would scroll sideways. */
+.tw-stack-host {
+  container: stack-host / inline-size;
+}
+@container stack-host (max-width: 860px) {
+  .tw-table-stack thead {
+    display: none;
+  }
+  .tw-table-stack tbody tr {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 12px 16px;
+  }
+  .tw-table-stack tbody td {
+    display: block;
+    padding: 0 !important;
+  }
+  .tw-table-stack tbody td.span,
+  .tw-table-stack .tw-empty-row td {
+    grid-column: 1 / -1;
+  }
+  .tw-table-stack td .tw-row-actions {
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: none;
+    margin-left: 0;
   }
   .tw-table-stack tbody tr:hover {
     background: none;
@@ -971,7 +1203,56 @@ details.tw-panel[open] > summary::after {
   }
 }
 
+/* New since the previous visit: one cyan wash on load, then still. Never loops. */
+@keyframes tw-arrive {
+  from {
+    background-color: rgba(79, 195, 232, 0.2);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+[data-new] {
+  animation: tw-arrive 600ms var(--tw-ease) 1;
+}
+/* State motion: each says what just changed, then stops. Nothing loops. */
+/* A triaged row leaves before the reload, so the eye follows where the click went. */
+@keyframes tw-leave {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.tw-leaving {
+  animation: tw-leave 160ms cubic-bezier(0.5, 0, 0.75, 0) forwards; /* ease-in-quart: exits */
+  pointer-events: none;
+}
+/* A tab the user switches to settles in; never on page load. */
+@keyframes tw-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.tw-panel-in {
+  animation: tw-panel-in 160ms var(--tw-ease);
+}
+.tw-chip-new {
+  background: var(--tw-accent-soft);
+  color: var(--tw-accent);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [data-new],
+  .tw-leaving,
+  .tw-panel-in {
+    animation: none;
+  }
+  .tw-leaving {
+    opacity: 0;
+  }
   *,
   *::before,
   *::after {
@@ -980,4 +1261,37 @@ details.tw-panel[open] > summary::after {
   .tw-btn:active {
     transform: none;
   }
+}
+
+/* === Direct Send check (partials/direct-send.ejs) === */
+.tw-ds-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.tw-ds-sub {
+  margin-top: 14px;
+}
+.tw-steps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--tw-fg-1);
+}
+.tw-steps li + li {
+  margin-top: 10px;
+}
+.tw-cmd {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--tw-bg-2);
+  border: 1px solid var(--tw-line);
+  border-radius: 4px;
+  font: 12px/1.5 var(--tw-font-mono);
+  color: var(--tw-fg-0);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

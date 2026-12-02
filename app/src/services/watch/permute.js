@@ -9,6 +9,21 @@ const WORDS = [
   "mail",
   "help",
   "id",
+  // help-desk voice phishing and sign-in lures
+  "sso",
+  "okta",
+  "myapps",
+  "helpdesk",
+  "servicedesk",
+  "ticket",
+  "vpn",
+  // fake recruiter and payroll lures
+  "hr",
+  "careers",
+  "jobs",
+  "recruit",
+  "onboarding",
+  "payroll",
 ];
 const JOINERS = ["-", ""];
 const TLDS = ["com", "net", "org", "co", "io", "app"];

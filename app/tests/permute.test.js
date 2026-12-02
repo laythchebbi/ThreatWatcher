@@ -11,13 +11,42 @@ test("combosquats cover word, joiner and tld grid", () => {
   assert.ok(out.includes("acme-corp-secure.net"));
   assert.ok(!out.includes("acme-corp.com"));
   assert.equal(new Set(out).size, out.length);
-  assert.equal(out.length, 10 * 2 * 6, "own tld .com is already in the list");
+  assert.equal(out.length, 23 * 2 * 6, "own tld .com is already in the list");
 });
 
 test("combosquats keeps a multi-label tld once", () => {
   const out = combosquats("acme.co.uk");
   assert.ok(out.includes("acme-login.co.uk"));
-  assert.equal(out.filter((d) => d.endsWith(".co.uk")).length, 20);
+  assert.equal(out.filter((d) => d.endsWith(".co.uk")).length, 46);
+});
+
+test("combosquats cover help-desk, sign-in and recruiter words", () => {
+  const out = new Set(combosquats("acme.com"));
+  const words = [
+    "sso",
+    "okta",
+    "myapps",
+    "helpdesk",
+    "servicedesk",
+    "ticket",
+    "vpn",
+    "hr",
+    "careers",
+    "jobs",
+    "recruit",
+    "onboarding",
+    "payroll",
+  ];
+  for (const word of words) {
+    assert.ok(out.has(`acme-${word}.com`), `acme-${word}.com`);
+    assert.ok(out.has(`acme${word}.com`), `acme${word}.com`);
+  }
+});
+
+test("combosquats stay within the per-cycle budget", () => {
+  // Worst case: the protected TLD is not in the built-in list, so it adds a column.
+  // Every candidate costs a DNS lookup each cycle; raise this only on purpose.
+  assert.ok(combosquats("acme.co.uk").length <= 350);
 });
 
 test("permutations drops self and duplicates and prefers the worker", async () => {
