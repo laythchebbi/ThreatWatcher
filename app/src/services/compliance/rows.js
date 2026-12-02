@@ -4,6 +4,8 @@
  * docs/superpowers/specs/2026-11-29-compliance-evidence-design.md
  */
 
+const { LEAK_SOURCES, leakSourceLabel } = require("../../lib/leak-sources");
+const { redactOnion } = require("../darkweb/refs");
 const { FRAMEWORKS, REGISTER_ITEMS } = require("./frameworks");
 const { nis2Deadlines, addYearsUtc } = require("./timeline");
 
@@ -68,8 +70,8 @@ const L = {
       cert_issued: "Certificate Transparency logs",
       page: "Web page fetch",
       posture_weak: "Your SPF, DKIM and DMARC records",
+      ...Object.fromEntries(LEAK_SOURCES.map((s) => [s, leakSourceLabel(s, "en")])),
       darkweb: "Dark web crawl",
-      hibp: "Have I Been Pwned",
     },
     fr: {
       new_lookalike: "Permutations de domaine, journaux de certificats et DNS",
@@ -77,8 +79,8 @@ const L = {
       cert_issued: "Journaux Certificate Transparency",
       page: "Récupération de la page web",
       posture_weak: "Vos enregistrements SPF, DKIM et DMARC",
+      ...Object.fromEntries(LEAK_SOURCES.map((s) => [s, leakSourceLabel(s, "fr")])),
       darkweb: "Exploration du Web clandestin",
-      hibp: "Have I Been Pwned",
     },
   },
 };
@@ -98,7 +100,9 @@ const collectedFrom = (e, lang) => L.collectedFrom[lang][sourceKey(e)] || "";
 
 /** The protected domain itself for posture events, else the lookalike or the leak source. */
 const subjectOf = (e, domainName) =>
-  e.payload?.lookalike || e.payload?.sourceRef || (e.kind === "posture_weak" ? domainName : "");
+  e.payload?.lookalike ||
+  redactOnion(e.payload?.sourceRef) ||
+  (e.kind === "posture_weak" ? domainName : "");
 
 const SUPPORTS = {
   en: (f) => `Supports evidence for ${f.en.short}`,
@@ -338,19 +342,20 @@ function law25Rows(data, lang, f, name, own) {
   return data.mentions
     .filter((x) => own(x.domainId))
     .map((x) => {
-      const source = L.collectedFrom[lang][x.source] || x.source;
+      const source = L.collectedFrom[lang][x.source] || leakSourceLabel(x.source, lang);
+      const ref = redactOnion(x.sourceRef);
       const terms = (x.matchedTerms || []).join(", ") || name(x.domainId);
       const circumstances =
         lang === "fr"
-          ? `Mention de ${terms} trouvée par Threat Watcher dans ${source} (${x.sourceRef}).`
-          : `Mention of ${terms} found by Threat Watcher in ${source} (${x.sourceRef}).`;
+          ? `Mention de ${terms} trouvée par Threat Watcher dans ${source} (${ref}).`
+          : `Mention of ${terms} found by Threat Watcher in ${source} (${ref}).`;
       return [
         f[lang].name,
         SUPPORTS[lang](f),
         String(x._id),
         name(x.domainId),
         source,
-        x.sourceRef,
+        ref,
         x.matchedTerms || [],
         sev(x.severity, lang),
         stateOf(x.state, lang),

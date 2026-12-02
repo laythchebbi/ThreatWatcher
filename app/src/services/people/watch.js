@@ -8,6 +8,7 @@ const PersonMatch = require("../../models/personMatch");
 const { resolveCandidates, probeWildcardTlds, tldOf } = require("../watch/dns");
 const { fetchCertificates, MIN_LABEL } = require("../watch/certs");
 const names = require("./names");
+const { itemRef, redactOnion } = require("../darkweb/refs");
 const { expiresAt } = require("./index");
 
 const MAX_NEW_PER_RUN = 25;
@@ -170,10 +171,13 @@ async function runPersonWatch(person, deps = {}) {
       if (since) query.crawledAt = { $gt: since };
       const pages = await DarkwebPage.find(query).sort({ crawledAt: -1 }).limit(MAX_PAGES).lean();
       for (const page of pages) {
-        const text = `${page.title || ""}\n${page.body || ""}`;
+        // Redact before matching and slicing, so no window edge can leave part of an address.
+        // A Telegram title is the start of the post, so only the body is searched.
+        const title = page.sourceKind === "telegram" ? "" : page.title || "";
+        const text = redactOnion(`${title}\n${page.body || ""}`);
         const match = names.matchText(text, m, brand);
         if (!match) continue;
-        keep("leak", `darkweb:${page.pageUrl}`, match, {
+        keep("leak", itemRef(page), match, {
           text,
           excerpt: excerptAround(text, match.start, match.end),
         });

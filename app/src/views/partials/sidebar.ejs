@@ -13,6 +13,11 @@
         <a class="tw-nav-item" href="<%= n.href %>"<%- (typeof active !== "undefined" && active === n.id) ? ' aria-current="page"' : "" %>><%= n.label %></a>
       <% } %>
     <% }); %>
+    <% if (typeof isAdmin !== "undefined" && isAdmin) { %>
+      <div class="tw-nav-section">Admin</div>
+      <a class="tw-nav-item" href="/admin/sources"<%- (typeof active !== "undefined" && active === "admin-sources") ? ' aria-current="page"' : "" %>>Sources</a>
+      <a class="tw-nav-item" href="/admin/search"<%- (typeof active !== "undefined" && active === "admin-search") ? ' aria-current="page"' : "" %>>Search</a>
+    <% } %>
   </nav>
   <% if (typeof msp !== "undefined" && msp && msp.client) { %>
     <div class="tw-sidebar-foot">

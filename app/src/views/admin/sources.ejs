@@ -1,0 +1,53 @@
+<div class="tw-page-head">
+  <div>
+    <h1>Sources</h1>
+    <p class="tw-lede">Where the app reads for leaked data. Add a link and the kind is detected from it.</p>
+  </div>
+</div>
+
+<% if (error) { %><div class="tw-banner tw-banner-critical" role="alert"><%= error %></div><% } %>
+
+<section class="tw-panel tw-frame" aria-labelledby="rules-h">
+  <div class="tw-panel-head"><h2 id="rules-h">Rules</h2></div>
+  <div class="tw-panel-section">
+    <p class="tw-help" style="margin:0 0 8px">Public pages only. The app never signs in, never posts and never downloads files. For Telegram that means public channels only.</p>
+    <p class="tw-help" style="margin:0">What it cannot see: private Telegram groups and channels, closed or invite-only forums, marketplaces behind a login, and anything inside an attached file or archive. Access for sale shows up only when someone reposts it on a public page.</p>
+  </div>
+</section>
+
+<section class="tw-panel" aria-labelledby="add-h">
+  <div class="tw-panel-head"><h2 id="add-h">Add a source</h2><span class="tw-meta">https link, public t.me channel or .onion address</span></div>
+  <form method="post" action="/admin/sources" class="tw-panel-section tw-form">
+    <label class="tw-field"><span>Link</span><input class="tw-input tw-mono" name="url" type="text" value="<%= form.url %>" required autocomplete="off" placeholder="https://t.me/channelname"></label>
+    <label class="tw-field"><span>Title (optional)</span><input class="tw-input" name="title" type="text" maxlength="120" value="<%= form.title %>"></label>
+    <div><button class="tw-btn tw-btn-primary" type="submit">Add source</button></div>
+  </form>
+</section>
+
+<section class="tw-panel" aria-label="Sources">
+  <div class="tw-panel-body">
+    <table class="tw-table">
+      <thead><tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Status</th><th scope="col" class="tw-hide-sm">Last read (UTC)</th><th scope="col" class="tw-hide-sm">Items last read</th><th scope="col" class="tw-hide-sm">Items kept</th><th scope="col">Last error</th><th scope="col" class="end"><span class="tw-fg-3">Actions</span></th></tr></thead>
+      <tbody>
+      <% sources.forEach(function (s) { %>
+        <tr>
+          <td><%= s.title || s.url %><span class="tw-sub tw-mono"><%= s.url %></span></td>
+          <td><span class="tw-chip"><%= s.kindLabel %></span></td>
+          <td><span class="tw-chip<%= s.enabled ? " tw-chip-info" : " tw-chip-warn" %>"><%= s.enabled ? "enabled" : "disabled" %></span></td>
+          <td class="tw-mono tw-fg-2 tw-nowrap tw-hide-sm"><%= s.lastCrawledAt ? fmtTime(s.lastCrawledAt) : "never" %></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm"><%= s.lastItems || 0 %></td>
+          <td class="tw-mono tw-fg-2 tw-hide-sm" data-kept="<%= s.kept %>"><%= s.kept %></td>
+          <td class="tw-fg-2"><% if (s.lastError) { %><%= s.lastError %><span class="tw-sub tw-mono"><%= fmtTime(s.lastErrorAt) %></span><% } else { %>none<% } %></td>
+          <td class="end">
+            <form method="post" action="/admin/sources/<%= s._id %>/<%= s.enabled ? "disable" : "enable" %>" style="margin:0;display:inline"><button class="tw-btn tw-btn-sm" type="submit"><%= s.enabled ? "Disable" : "Enable" %></button></form>
+            <% if (!s.builtin) { %>
+            <form method="post" action="/admin/sources/<%= s._id %>/delete" style="margin:0;display:inline" onsubmit="return confirm('Delete this source and the items kept from it?')"><button class="tw-btn tw-btn-sm tw-btn-danger" type="submit">Delete</button></form>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (sources.length === 0) { %><tr class="tw-empty-row"><td colspan="8" class="tw-empty">No sources yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

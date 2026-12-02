@@ -1,6 +1,7 @@
-const crypto = require("node:crypto");
-const { compare, bump } = require("./severity");
+const { compare, bump, hashExcerpt } = require("./severity");
+const { writeMentions, leakEventPayload } = require("./mention-writer");
 const { splitDomain } = require("./permute");
+const { itemRef, itemLink, redactOnion, mentionSourceFor } = require("../darkweb/refs");
 
 const EXCERPT_RADIUS = 200;
 const KEYWORDS = /\b(password|passwords|credential|credentials|combo|combolist|dump)\b/i;
@@ -36,24 +37,40 @@ function matchPage(page, terms, domainName) {
 }
 
 /**
+ * Hash of a web or onion page excerpt that ignores what such pages change on every
+ * read (view counters, "3 hours ago"): lower-cased, each digit run as "0", spaces
+ * collapsed. Only the hash is normalised; the stored excerpt stays as read.
+ * @param {string} excerpt
+ */
+function pageExcerptHash(excerpt) {
+  return hashExcerpt(
+    String(excerpt).toLowerCase().replace(/\d+/g, "0").replace(/\s+/g, " ").trim()
+  );
+}
+
+/** The domain itself, optionally as an @domain address, not inside a longer name. */
+function domainRegex(domainName) {
+  return new RegExp(`(^|[^a-z0-9-])@?${escapeRegex(domainName.toLowerCase())}(?![a-z0-9-])`, "i");
+}
+
+/** Search terms for a domain: its label plus the customer's own terms. */
+function watchTerms(domain) {
+  return [...new Set([splitDomain(domain.name).label, ...(domain.terms || [])])];
+}
+
+/**
  * Spec 7.3: customer term = high, auto label = medium; critical only when the
  * excerpt holds an @domain address or the domain itself; leak keywords bump one
  * level at most.
  */
 function mentionSeverity({ matchedTerms, excerpt, domainName, customerTerms = [] }) {
   const text = String(excerpt || "");
-  const domainRe = new RegExp(
-    `(^|[^a-z0-9-])@?${escapeRegex(domainName.toLowerCase())}(?![a-z0-9-])`,
-    "i"
-  );
-  if (domainRe.test(text)) return "critical";
+  if (domainRegex(domainName).test(text)) return "critical";
   const customer = new Set(customerTerms.map((t) => t.toLowerCase()));
   let level = matchedTerms.some((t) => customer.has(String(t).toLowerCase())) ? "high" : "medium";
   if (KEYWORDS.test(text)) level = bump(level);
   return level;
 }
-
-const hashExcerpt = (excerpt) => crypto.createHash("sha256").update(String(excerpt)).digest("hex");
 
 /**
  * Pure diff of mention candidates against stored mentions. A changed excerpt
@@ -65,7 +82,7 @@ function diffMentions(previous, candidates, now) {
   const upserts = [];
   const events = [];
   for (const c of candidates) {
-    const excerptHash = hashExcerpt(c.excerpt);
+    const excerptHash = c.excerptHash || hashExcerpt(c.excerpt);
     const prev = prevByRef.get(c.sourceRef);
     if (prev && prev.excerptHash === excerptHash) continue;
     const next = prev
@@ -94,15 +111,64 @@ function diffMentions(previous, candidates, now) {
       sourceRef: c.sourceRef,
       kind: "leak_mention",
       severity: c.severity,
-      payload: {
-        source: c.source,
-        sourceRef: c.sourceRef,
-        matchedTerms: c.matchedTerms,
-        excerpt: c.excerpt.slice(0, 240),
-      },
+      payload: leakEventPayload(c),
     });
   }
   return { upserts, events };
+}
+
+/**
+ * Mention candidates for stored dark web items. The excerpt is redacted before
+ * anything uses it, so the hash, the stored text, the event payload and the
+ * severity all see the same onion-free string.
+ * @param {any} domain
+ * @param {any[]} items
+ * @param {string[]} [terms]
+ * @returns {import("./mention-writer").MentionCandidate[]}
+ */
+function candidatesForItems(domain, items, terms = watchTerms(domain)) {
+  const customerTerms = domain.terms || [];
+  const customer = new Set(customerTerms.map((t) => String(t).toLowerCase()));
+  const out = [];
+  for (const item of items) {
+    // Redact before slicing, so a window edge can never leave half an address. A
+    // Telegram title is the start of the post, so only the body is searched.
+    const title = item.sourceKind === "telegram" ? "" : redactOnion(item.title);
+    const clean = { ...item, title, body: redactOnion(item.body) };
+    const m = matchPage(clean, terms, domain.name);
+    if (!m) continue;
+    const excerpt = m.excerpt;
+    let severity;
+    if (item.sourceKind === "ransomlook") {
+      const hit =
+        domainRegex(domain.name).test(excerpt) ||
+        m.matchedTerms.some((t) => customer.has(String(t).toLowerCase()));
+      severity = hit ? "critical" : "high";
+    } else {
+      severity = mentionSeverity({
+        matchedTerms: m.matchedTerms,
+        excerpt,
+        domainName: domain.name,
+        customerTerms,
+      });
+    }
+    /** @type {import("./mention-writer").MentionCandidate} */
+    const candidate = {
+      source: mentionSourceFor(item),
+      sourceRef: itemRef(item),
+      excerpt,
+      matchedTerms: m.matchedTerms,
+      severity,
+    };
+    const link = itemLink(item);
+    if (link) candidate.link = link;
+    // Web and onion pages are dynamic; their counters must not re-raise a mention.
+    if (item.sourceKind === "web" || item.sourceKind === "onion") {
+      candidate.excerptHash = pageExcerptHash(excerpt);
+    }
+    out.push(candidate);
+  }
+  return out;
 }
 
 /**
@@ -120,23 +186,7 @@ const darkwebPagesSource = {
     const query = { $or: [{ title: re }, { body: re }] };
     if (since) query.crawledAt = { $gt: since };
     const pages = await models.DarkwebPage.find(query).sort({ crawledAt: -1 }).limit(500).lean();
-    const out = [];
-    for (const page of pages) {
-      const m = matchPage(page, terms, domain.name);
-      if (!m) continue;
-      out.push({
-        source: "darkweb",
-        sourceRef: `darkweb:${page.pageUrl}`,
-        excerpt: m.excerpt,
-        matchedTerms: m.matchedTerms,
-        severity: mentionSeverity({
-          ...m,
-          domainName: domain.name,
-          customerTerms: domain.terms || [],
-        }),
-      });
-    }
-    return out;
+    return candidatesForItems(domain, pages, terms);
   },
 };
 
@@ -159,53 +209,42 @@ async function runLeaks(domain, opts) {
     buckets,
     cache,
   } = opts;
-  const { Mention, Event } = models;
-  const terms = [...new Set([splitDomain(domain.name).label, ...(domain.terms || [])])];
+  const terms = watchTerms(domain);
   const candidates = [];
   for (const source of leakSources) {
     candidates.push(
       ...(await source.find({ domain, terms, since, models, fetchImpl, buckets, cache }))
     );
   }
-  const previous = await Mention.find({ domainId: domain._id }).lean();
-  const { upserts, events } = diffMentions(previous, candidates, now);
-  if (upserts.length) {
-    await Mention.bulkWrite(
-      upserts.map((m) => {
-        const { _id, userId, domainId, createdAt, updatedAt, __v, ...fields } = m;
-        return {
-          updateOne: {
-            filter: { domainId: domain._id, sourceRef: m.sourceRef },
-            update: { $set: fields, $setOnInsert: { userId: domain.userId, domainId: domain._id } },
-            upsert: true,
-          },
-        };
-      }),
-      { ordered: false }
-    );
+  return writeMentions(domain, candidates, { models, now, baseline });
+}
+
+/**
+ * Match a batch of new items against every watched domain (suppliers excluded)
+ * and persist the mentions. Used by the source job.
+ * @param {any[]} items
+ * @param {{ models: any, now?: Date }} opts
+ * @returns {Promise<{ mentions: number, events: number }>}
+ */
+async function matchItemsForAllDomains(items, { models, now = new Date() }) {
+  const total = { mentions: 0, events: 0 };
+  if (!items.length) return total;
+  const domains = await models.Domain.find({ kind: { $ne: "supplier" } }).lean();
+  for (const domain of domains) {
+    const r = await writeMentions(domain, candidatesForItems(domain, items), {
+      models,
+      now,
+      baseline: !domain.baselineDoneAt,
+    });
+    total.mentions += r.mentions;
+    total.events += r.events;
   }
-  if (events.length) {
-    const rows = await Mention.find(
-      { domainId: domain._id, sourceRef: { $in: events.map((e) => e.sourceRef) } },
-      { sourceRef: 1 }
-    ).lean();
-    const idByRef = new Map(rows.map((r) => [r.sourceRef, r._id]));
-    await Event.insertMany(
-      events.map((e) => ({
-        userId: domain.userId,
-        domainId: domain._id,
-        mentionId: idByRef.get(e.sourceRef),
-        kind: e.kind,
-        severity: e.severity,
-        at: now,
-        payload: baseline ? { ...e.payload, baseline: true } : e.payload,
-      }))
-    );
-  }
-  return { mentions: upserts.length, events: events.length };
+  return total;
 }
 
 module.exports = {
+  candidatesForItems,
+  matchItemsForAllDomains,
   termRegex,
   matchPage,
   mentionSeverity,

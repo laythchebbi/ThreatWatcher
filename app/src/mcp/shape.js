@@ -1,5 +1,6 @@
 const net = require("node:net");
 const { z } = require("zod");
+const { LEAK_SOURCES } = require("../lib/leak-sources");
 
 /*
  * What the MCP tools may return. Tool output lands in a language model's context, so nothing
@@ -239,7 +240,7 @@ function mentionSummary(m, domainName, allowedTerms) {
   return {
     id: String(m._id),
     domain: safeHost(domainName) || "",
-    source: m.source === "hibp" ? "hibp" : "darkweb",
+    source: LEAK_SOURCES.includes(m.source) ? m.source : "darkweb",
     matchedTerms: list(m.matchedTerms, (t) =>
       typeof t === "string" && allowed.has(t.toLowerCase()) ? clipText(t, 60) : null
     ),

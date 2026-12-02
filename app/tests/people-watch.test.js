@@ -6,6 +6,7 @@ const { withDb } = require("./helpers/db");
 const WatchedPerson = require("../src/models/watchedPerson");
 const PersonMatch = require("../src/models/personMatch");
 const people = require("../src/services/people");
+const { itemRef } = require("../src/services/darkweb/refs");
 const { runPersonWatch } = require("../src/services/people/watch");
 
 const NOW = new Date("2026-11-29T12:00:00Z");
@@ -132,7 +133,7 @@ test("baseline run finds the name in all four sources", async (t) => {
   assert.equal(by.lookalike.ref, "nadiahaddadlevesque-acme.com");
   assert.equal(by.lookalike.severity, "high");
   assert.equal(by.certificate.ref, "mail.nadia-haddadlevesque.net");
-  assert.equal(by.leak.ref, "darkweb:http://forum.onion/t/1");
+  assert.equal(by.leak.ref, itemRef({ pageUrl: "http://forum.onion/t/1" }));
   assert.equal(by.leak.severity, "critical");
   assert.match(by.leak.excerpt, /Nadia Haddad-Lévesque/);
   assert.ok(by.leak.excerpt.length <= 200);
@@ -188,7 +189,7 @@ test("a common name only counts next to the brand", async (t) => {
     "no bare-name registrations for a common name"
   );
   const refs = (await PersonMatch.find().lean()).map((x) => x.ref).sort();
-  assert.deepEqual(refs, ["darkweb:p2", "jeantremblay-acmecorp.com"]);
+  assert.deepEqual(refs, [itemRef({ pageUrl: "p2" }), "jeantremblay-acmecorp.com"].sort());
 });
 
 test("a second run refreshes matches, adds new ones outside the baseline, reads only new pages", async (t) => {
@@ -212,10 +213,26 @@ test("a second run refreshes matches, adds new ones outside the baseline, reads 
   assert.equal(reg.lastSeenAt.toISOString(), later.toISOString());
   assert.equal(reg.firstSeenAt.toISOString(), NOW.toISOString());
   assert.equal(reg.baseline, true);
-  const added = rows.find((x) => x.ref === "darkweb:new");
+  const added = rows.find((x) => x.ref === itemRef({ pageUrl: "new" }));
   assert.equal(added.baseline, false);
   assert.equal(added.variant, "reversed");
   assert.equal(added.alertedAt, null);
+});
+
+test("a telegram leak excerpt holds the post text once", async (t) => {
+  const m = await setup(t, { scope: ["leak"] });
+  const body = "combo: Nadia Haddad-Lévesque (acme-corp.com) shared in this channel today";
+  await m.DarkwebPage.create({
+    sourceUrl: "https://t.me/s/acmeleaks",
+    pageUrl: "https://t.me/acmeleaks/9",
+    sourceKind: "telegram",
+    title: body.slice(0, 80),
+    body,
+    crawledAt: new Date(NOW.getTime() - HOUR),
+  });
+  await runPersonWatch(m.person, deps());
+  const row = await PersonMatch.findOne({ source: "leak" }).lean();
+  assert.equal(row.excerpt.split("Nadia Haddad-Lévesque").length - 1, 1, row.excerpt);
 });
 
 test("wildcard TLDs are not counted as registrations", async (t) => {

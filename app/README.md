@@ -125,8 +125,6 @@ src/mcp/              MCP endpoint: router (bearer auth), tools, shape (what may
 src/views/            EJS, Console look; styles in public/css/styles.css
 ml/url_classifier.py  worker; ml/requirements.txt
 data/warninglists/    vendored MISP lists (npm run update:warninglists)
-data/darkweb-sources.json  crawl targets (npm run seed:sources)
-scripts/darkweb_crawl.py   Tor crawler (hourly timer), scripts/seed-sources.js
 src/services/people/  executive name watch: consent, name matching, its own scheduler and 180-day purge
                       (Settings, People; spec docs/superpowers/specs/2026-11-29-exec-name-watch-design.md)
 ```

@@ -78,6 +78,11 @@ const buckets = {
   npm: createBucket({ perMinute: 60 }),
   pypi: createBucket({ perMinute: 60 }),
   nuget: createBucket({ perMinute: 60 }),
+  // Dark web monitoring (spec 2026-11-30-dark-web-monitoring-design).
+  ransomlook: createBucket({ perMinute: 2 }),
+  telegram: createBucket({ perMinute: 10 }),
+  web: createBucket({ perMinute: 20 }),
+  onion: createBucket({ perMinute: 10 }),
 };
 
 const labelCache = createCache({ ttlMs: 6 * 3600_000 });

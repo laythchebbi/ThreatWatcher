@@ -8,6 +8,12 @@ const darkwebPageSchema = new Schema(
     title: { type: String, default: "" },
     body: { type: String, default: "" },
     bodyHash: { type: String, index: true },
+    sourceKind: { type: String, enum: ["ransomlook", "telegram", "web", "onion"] },
+    ref: { type: String, index: true },
+    link: { type: String, default: null },
+    group: { type: String, default: "" },
+    publishedAt: { type: Date },
+    textHash: { type: String },
     crawledAt: { type: Date, default: Date.now },
   },
   { timestamps: true, collection: "darkweb_pages" }
